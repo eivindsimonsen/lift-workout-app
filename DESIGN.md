@@ -47,7 +47,7 @@ Fargene er i dag hex-verdier i scoped CSS, ikke variabler. Bruk verdiene under, 
 | Pause | `#f59e0b` | Bare som tilstand på klokka |
 
 - **Muskelgrupper** har faste farger i [muscle-groups.json](src/data/muscle-groups.json). Hent fargene derfra, ikke hardkod dem.
-- **Malfarger** er de samme åtte kodene (`templateColors.ts` leser dem fra samme fil). Malfargen brukes på malflisa og i arket for malen, i panelet for aktiv økt, som prikk i Historikk og under «Økter denne uken» på Ukesmål-siden, og i kalenderen i Statistikk. En mal uten farge, og en økt fra en slettet mal, er grå `#475569` — unntatt i kalenderen, der de blir oransje så en treningsdag aldri ser utrent ut, og i panelet for aktiv økt, der de blir oransje (cyan for bare kondisjon) så panelet aldri ser dødt ut.
+- **Malfarger** er de samme åtte kodene (`templateColors.ts` leser dem fra samme fil). Malfargen brukes på malflisa og i arket for malen, i nedtellingen ved start, i panelet for aktiv økt, som prikk i Historikk og under «Økter denne uken» på Ukesmål-siden, og i kalenderen i Statistikk. En mal uten farge, og en økt fra en slettet mal, er grå `#475569` — unntatt i kalenderen, der de blir oransje så en treningsdag aldri ser utrent ut, i startknappen og nedtellingen, som beholder oransje, og i panelet for aktiv økt, der de blir oransje (cyan for bare kondisjon) så panelet aldri ser dødt ut.
 - Bryst bruker samme oransje som styrkeaksenten. Det er greit, siden gruppen alltid står med navn ved siden av.
 - Grønt og rødt betyr status (fullført og opp, slett og ned). Bruk dem aldri til å vise størrelse, for eksempel anstrengelse.
 
@@ -185,6 +185,19 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 
   Grupperingen er bare visning, og økta følger rekkefølgen i malen.
 - **Rekkefølge:** hold inne og dra en flis for å endre den. [useGridReorder.ts](src/composables/useGridReorder.ts) setter flisa inn der fingeren er, og flisene imellom flytter seg ett hakk, som på en hjemskjerm. Flisa løftes med skygge og svak forstørrelse. Rekkefølgen lagres på telefonen per bruker (`templateOrder.ts`), og nye maler havner nederst.
+
+### Nedtelling ved start
+
+- [StartCountdown.vue](src/components/StartCountdown.vue) står i App.vue og ikke på forsiden, så den kan tone ut over øktsiden etter at forsiden er borte. Forsiden ber om den med [useStartCountdown.ts](src/composables/useStartCountdown.ts).
+- Den vises i det «Start økt» trykkes. Økta opprettes i bakgrunnen mens den teller, så ingenting venter på databasen først.
+- En svart flate (90 %) dekker alt, også bunnmenyen. I midten står en ring (13.5rem) som fylles jevnt over de tre sekundene, med tallet inni (6rem / 700). Ring og tall har malfargen, og en mal uten farge er oransje, som startknappen. Sporet er `#1f2937`.
+- Under ringen står ordet (2.25rem / 700, `#fff`) og en linje under (1.125rem, `#cbd5e1`): «Fokus!», «Nesten der!» og «Løft!». Teksten står i en luke med fast høyde, så ingenting flytter seg når den byttes.
+- **Bevegelse:**
+  - Tallene glir over i hverandre: det nye kommer inn fra litt større, og det gamle krymper bort. Teksten tones ut oppover og inn nedenfra.
+  - Det finnes ingen «0». «1» løftes bort (forstørres og tones ut), øktsiden tegnes under, og nedtellingen tones ut over den.
+  - Under `prefers-reduced-motion: reduce` tones alt bare inn og ut, uten zoom og glidning.
+- «Avbryt» er en tekstknapp nederst. Den sletter økta, også når den fortsatt opprettes. Feiler starten, lukkes nedtellingen med en gang og feilmeldingen vises.
+- Telefonen vibrerer ved start, ved hvert tall og ved slutten.
 
 ### Streak på forsiden
 

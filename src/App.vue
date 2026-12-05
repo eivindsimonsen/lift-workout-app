@@ -255,6 +255,9 @@
   <!-- Update Notification -->
   <UpdateNotification />
 
+  <!-- The countdown before a session: here rather than on the home page, so it can fade out over the workout page -->
+  <StartCountdown />
+
   <!-- Test component for development -->
 </template>
 
@@ -265,6 +268,7 @@ import { useHybridData } from '@/composables/useHybridData'
 import ErrorBoundary from '@/components/ErrorBoundary.vue'
 import ErrorToast from '@/components/ErrorToast.vue'
 import UpdateNotification from '@/components/UpdateNotification.vue'
+import StartCountdown from '@/components/StartCountdown.vue'
 
 import OfflineIndicator from '@/components/OfflineIndicator.vue'
 import MobileBrowserBanner from '@/components/MobileBrowserBanner.vue'

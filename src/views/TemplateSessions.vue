@@ -1,6 +1,5 @@
 <script setup lang="ts">
   import { ref, computed, onUnmounted, watch } from "vue";
-  import { useRouter } from "vue-router";
   import { useHybridData } from "@/composables/useHybridData";
   import { useWeekStats, WEEK_DAYS, getTodayIndex } from "@/composables/useWeekStats";
   import { useTrainingGoals } from "@/composables/useTrainingGoals";
@@ -17,16 +16,11 @@
   import { useGridReorder } from "@/composables/useGridReorder";
   import { useTemplateStats } from "@/composables/useTemplateStats";
   import { loadTemplateOrder, orderTemplates, saveTemplateOrder } from "@/composables/templateOrder";
+  import { useStartCountdown } from "@/composables/useStartCountdown";
   import type { WorkoutTemplate } from "@/types/workout";
 
-  const router = useRouter();
   const workoutData = useHybridData();
-
-  // Countdown state
-  const showCountdown = ref(false);
-  const countdownNumber = ref(3);
-  const countdownInterval = ref<number | null>(null);
-  const pendingSessionId = ref<string | null>(null);
+  const { startCountdown } = useStartCountdown();
 
   // Computed properties
   const filteredTemplates = computed(() => {
@@ -105,66 +99,6 @@
   const PLACEHOLDER_NAME_WIDTHS = ["w-20", "w-16", "w-24", "w-14"];
 
   // Methods
-  const getMotivationalText = (): string => {
-    const texts = ["Gjør deg klar!", "Fokus!", "Nesten der!", "Løft!"];
-    return texts[4 - countdownNumber.value] || "Gjør deg klar!";
-  };
-
-  const getMotivationalSubtext = (): string => {
-    const subtexts = ["Treningsøkten starter snart", "Konsentrer deg på formen", "Beregn deg for å løfte", "La oss gjøre dette!"];
-    return subtexts[4 - countdownNumber.value] || "Treningsøkten starter snart";
-  };
-
-  const startCountdown = (sessionId: string) => {
-    pendingSessionId.value = sessionId;
-    showCountdown.value = true;
-    countdownNumber.value = 3;
-
-    // Haptic feedback on mobile
-    vibrate(100);
-
-    countdownInterval.value = window.setInterval(() => {
-      countdownNumber.value--;
-
-      // Haptic feedback for each countdown number
-      if (countdownNumber.value > 0) vibrate(50);
-
-      if (countdownNumber.value <= 0) {
-        clearInterval(countdownInterval.value!);
-        countdownInterval.value = null;
-
-        // Final haptic feedback
-        vibrate([100, 50, 100]);
-
-        // Navigate to workout after a brief pause
-        setTimeout(() => {
-          showCountdown.value = false;
-          router.push(`/workout/${sessionId}`);
-        }, 500);
-      }
-    }, 1000);
-  };
-
-  const cancelCountdown = async () => {
-    if (countdownInterval.value) {
-      clearInterval(countdownInterval.value);
-      countdownInterval.value = null;
-    }
-    showCountdown.value = false;
-
-    // Cancel the workout session in the backend
-    if (pendingSessionId.value) {
-      try {
-        await workoutData.abandonWorkoutSession(pendingSessionId.value);
-      } catch (error) {
-        console.error("Error abandoning workout session:", error);
-      }
-      pendingSessionId.value = null;
-    }
-
-    // Haptic feedback for cancellation
-    vibrate([200, 100, 200]);
-  };
 
   /** Swiped left: asks first, then deletes the session, as «Avbryt» in the session does. */
   const abandonActiveSession = async (sessionId: string) => {
@@ -184,30 +118,6 @@
     } catch {
       // Nothing to clean up without storage
     }
-  };
-
-  const startWorkout = async (templateId: string) => {
-    // 1) Do ONLY the primary action in a guarded try/catch
-    let session: { id: string } | null = null;
-    try {
-      session = await workoutData.startWorkoutSession(templateId);
-    } catch (error) {
-      console.error("Error starting workout:", error);
-      alert("Kunne ikke starte økt. Prøv igjen.");
-      return;
-    }
-
-    if (!session) {
-      // explicit null/undefined -> primary action failed
-      alert("Kunne ikke starte økt. Prøv igjen.");
-      return;
-    }
-
-    // 2) Kick off a best-effort refresh, but don't block UX or show alerts if it fails
-    workoutData.refreshUIData?.().catch((e: unknown) => console.warn("refreshUIData failed (non-fatal):", e));
-
-    // 3) Proceed with UX
-    startCountdown(session.id);
   };
 
   // ---------------------------------------------------------------------------
@@ -310,10 +220,10 @@
   const openTemplateId = ref<string | null>(null);
   const openTemplate = computed(() => (openTemplateId.value ? (templatesById.value.get(openTemplateId.value) ?? null) : null));
 
-  /** Start from the sheet: close it first so the countdown isn't behind it. */
+  /** Start from the sheet: it closes while the countdown (StartCountdown in App.vue) creates the session. */
   const startFromSheet = (templateId: string) => {
     openTemplateId.value = null;
-    startWorkout(templateId);
+    startCountdown(templateId);
   };
 
   // ---------------------------------------------------------------------------
@@ -321,9 +231,6 @@
   // ---------------------------------------------------------------------------
 
   onUnmounted(() => {
-    if (countdownInterval.value) {
-      clearInterval(countdownInterval.value);
-    }
     if (celebrationTimer) clearTimeout(celebrationTimer);
   });
 </script>
@@ -523,36 +430,6 @@
       @edit-goals="openGoalSettings" />
 
     <WeekGoalsSettings v-model:visible="showGoalSettings" />
-
-    <!-- Countdown Modal -->
-    <div v-if="showCountdown" class="fixed inset-0 bg-black/90 flex items-center justify-center z-50" @click="cancelCountdown">
-      <div class="w-full h-full flex flex-col items-center justify-center text-center p-8" @click.stop>
-        <!-- Countdown Number -->
-        <div class="mb-8">
-          <div class="text-9xl md:text-[12rem] font-bold text-primary-500 transition-all duration-300" :class="countdownNumber === 0 ? 'scale-110' : ''">
-            {{ countdownNumber }}
-          </div>
-        </div>
-
-        <!-- Motivational Text -->
-        <div class="mb-12">
-          <h3 class="text-4xl md:text-5xl font-bold text-white mb-4">
-            {{ getMotivationalText() }}
-          </h3>
-          <p class="text-xl md:text-2xl text-dark-300">
-            {{ getMotivationalSubtext() }}
-          </p>
-        </div>
-
-        <!-- Progress Bar -->
-        <div class="w-full max-w-md bg-dark-700 rounded-full h-3 mb-8">
-          <div class="bg-primary-500 h-3 rounded-full transition-all duration-1000 ease-out" :style="{ width: `${((4 - countdownNumber) / 4) * 100}%` }"></div>
-        </div>
-
-        <!-- Cancel Button -->
-        <button @click="cancelCountdown" class="text-dark-400 hover:text-white transition-colors text-lg px-6 py-3 rounded-lg hover:bg-dark-700/50 transition-all">Avbryt</button>
-      </div>
-    </div>
   </div>
 </template>
 
