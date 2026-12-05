@@ -2,8 +2,17 @@
   // ---------------------------------------------------------------------------
   // Imports
   // ---------------------------------------------------------------------------
-  import { ref, computed } from "vue";
+  import { ref, computed, watch } from "vue";
   import { useHybridData } from "@/composables/useHybridData";
+  import {
+    DEFAULT_HISTORY_SORT,
+    loadHistoryGroups,
+    loadHistorySearch,
+    loadHistorySort,
+    saveHistoryGroups,
+    saveHistorySearch,
+    saveHistorySort,
+  } from "@/composables/historyFilter";
   import FilterModal from "@/components/FilterModal.vue";
   import type { WorkoutSession } from "@/types/workout";
   import { formatDistance, formatDuration, isCardioExercise, isSetCounted, setDistance, setDuration } from "@/composables/useSetMetrics";
@@ -11,9 +20,28 @@
   import { templateColorOf } from "@/composables/templateColors";
   import * as muscleGroupsData from "@/data/muscle-groups.json";
 
+  type SortOption = {
+    value: string;
+    label: string;
+  };
+
   // ---------------------------------------------------------------------------
   // State
   // ---------------------------------------------------------------------------
+
+  const SORT_OPTIONS: SortOption[] = [
+    { value: "date", label: "Dato (nyeste først)" },
+    { value: "date-asc", label: "Dato (eldste først)" },
+    { value: "volume", label: "Volum (høyest først)" },
+    { value: "volume-asc", label: "Volum (lavest først)" },
+    { value: "duration", label: "Varighet (lengst først)" },
+    { value: "duration-asc", label: "Varighet (kortest først)" },
+    { value: "exercises", label: "Antall øvelser" },
+    { value: "sets", label: "Antall sett" },
+    { value: "name", label: "Navn (A-Å)" },
+    { value: "name-desc", label: "Navn (Å-A)" },
+  ];
+  const sortValues = SORT_OPTIONS.map((option) => option.value);
 
   const workoutData = useHybridData();
 
@@ -22,7 +50,7 @@
   const searchQuery = ref("");
   /** Muscle group names ("Bryst", "Kondisjon", …); a session must have all of them. */
   const selectedGroups = ref<string[]>([]);
-  const sortBy = ref("date");
+  const sortBy = ref(DEFAULT_HISTORY_SORT);
   const showFilterModal = ref(false);
 
   /** Sessions shown before "Last inn flere". */
@@ -42,6 +70,38 @@
     templateColorOf(session.templateId ? templatesById.value.get(session.templateId) : null);
 
   const muscleGroups = muscleGroupsData.muscleGroups;
+  const muscleGroupNames = muscleGroups.map((group) => group.name);
+
+  // The search, the groups and the sort are remembered per user (historyFilter.ts).
+  const userId = computed(() => workoutData.currentUser.value?.id as string | undefined);
+
+  watch(
+    userId,
+    (id) => {
+      selectedGroups.value = id ? loadHistoryGroups(id, muscleGroupNames) : [];
+      searchQuery.value = id ? loadHistorySearch(id) : "";
+      sortBy.value = id ? loadHistorySort(id, sortValues) : DEFAULT_HISTORY_SORT;
+    },
+    { immediate: true },
+  );
+
+  watch(sortBy, (sort) => {
+    if (userId.value) {
+      saveHistorySort(userId.value, sort);
+    }
+  });
+
+  watch(selectedGroups, (groups) => {
+    if (userId.value) {
+      saveHistoryGroups(userId.value, groups);
+    }
+  });
+
+  watch(searchQuery, (search) => {
+    if (userId.value) {
+      saveHistorySearch(userId.value, search);
+    }
+  });
 
   /**
    * Muscle groups each completed session trained, keyed by session id. An exercise
@@ -68,6 +128,11 @@
    * it has loaded once) every session would drop out, so the empty state says why.
    */
   const groupFilterUnavailable = computed(() => selectedGroups.value.length > 0 && workoutData.exerciseIndex.value.size === 0);
+
+  // A remembered group filter waits behind the skeleton while the library loads,
+  // so the message above only shows when the load has failed.
+  const isWaitingForExercises = computed(() => groupFilterUnavailable.value && workoutData.isLoadingExercises.value);
+  const showSkeleton = computed(() => isLoading.value || isWaitingForExercises.value);
 
   const filteredSessions = computed(() => {
     let sessions = workoutData.completedSessions.value;
@@ -117,6 +182,20 @@
 
   const hasActiveFilters = computed(() => Boolean(searchQuery.value) || selectedGroups.value.length > 0);
 
+  // A changed sort gets a tag and lights the Filtre button, but it hides no sessions,
+  // so it doesn't count as «filtrert».
+  const isSortChanged = computed(() => sortBy.value !== DEFAULT_HISTORY_SORT);
+  const hasChoices = computed(() => hasActiveFilters.value || isSortChanged.value);
+
+  const sortLabel = computed(() => {
+    const option = SORT_OPTIONS.find((candidate) => candidate.value === sortBy.value);
+    return option?.label ?? "";
+  });
+
+  const resetSort = () => {
+    sortBy.value = DEFAULT_HISTORY_SORT;
+  };
+
   const addGroup = (name: string) => {
     if (!selectedGroups.value.includes(name)) selectedGroups.value = [...selectedGroups.value, name];
   };
@@ -133,7 +212,7 @@
   const clearAllFilters = () => {
     searchQuery.value = "";
     selectedGroups.value = [];
-    sortBy.value = "date";
+    sortBy.value = DEFAULT_HISTORY_SORT;
     showFilterModal.value = false;
   };
 
@@ -237,23 +316,23 @@
         </div>
         <div class="min-w-0">
           <h1 class="hx-title">Historikk</h1>
-          <p v-if="!isLoading" class="hx-meta">
+          <p v-if="!showSkeleton" class="hx-meta">
             {{ filteredSessions.length }} {{ filteredSessions.length === 1 ? "økt" : "økter" }}<template v-if="hasActiveFilters"> · filtrert</template>
           </p>
         </div>
       </div>
 
-      <button type="button" class="hx-filter-btn" :class="{ 'hx-filter-btn--active': hasActiveFilters }" @click="showFilterModal = true">
+      <button type="button" class="hx-filter-btn" :class="{ 'hx-filter-btn--active': hasChoices }" @click="showFilterModal = true">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.207A1 1 0 013 6.5V4z" />
         </svg>
         Filtre
-        <span v-if="hasActiveFilters" class="hx-filter-btn__dot"></span>
+        <span v-if="hasChoices" class="hx-filter-btn__dot"></span>
       </button>
     </header>
 
-    <!-- Active filters -->
-    <div v-if="hasActiveFilters" class="flex flex-wrap items-center gap-2">
+    <!-- Active filters and sort -->
+    <div v-if="hasChoices" class="flex flex-wrap items-center gap-2">
       <button v-if="searchQuery" type="button" class="hx-pill" @click="searchQuery = ''">
         «{{ searchQuery }}»
         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -266,11 +345,20 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
+      <button v-if="isSortChanged" type="button" class="hx-pill" @click="resetSort">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7.5 7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+        </svg>
+        {{ sortLabel }}
+        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
       <button type="button" class="hx-clear" @click="clearAllFilters">Nullstill</button>
     </div>
 
     <!-- Loading -->
-    <div v-if="isLoading" class="hx-panel animate-pulse">
+    <div v-if="showSkeleton" class="hx-panel animate-pulse">
       <div v-for="i in 6" :key="i" class="hx-row hx-row--skeleton">
         <div class="space-y-2 flex-1">
           <div class="h-4 bg-dark-700 rounded w-32"></div>
@@ -366,16 +454,7 @@
       <div>
         <label class="block text-sm font-medium text-white mb-2">Sorter etter</label>
         <select v-model="sortBy" class="input-field w-full">
-          <option value="date">Dato (nyeste først)</option>
-          <option value="date-asc">Dato (eldste først)</option>
-          <option value="volume">Volum (høyest først)</option>
-          <option value="volume-asc">Volum (lavest først)</option>
-          <option value="duration">Varighet (lengst først)</option>
-          <option value="duration-asc">Varighet (kortest først)</option>
-          <option value="exercises">Antall øvelser</option>
-          <option value="sets">Antall sett</option>
-          <option value="name">Navn (A-Å)</option>
-          <option value="name-desc">Navn (Å-A)</option>
+          <option v-for="option in SORT_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
         </select>
       </div>
     </FilterModal>

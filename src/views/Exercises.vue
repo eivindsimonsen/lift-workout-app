@@ -8,8 +8,10 @@ import { useHybridData } from '@/composables/useHybridData'
 import { useExercises } from '@/composables/useExercises'
 import {
   loadExerciseCategories,
+  loadExerciseSearch,
   loadExerciseStarred,
   saveExerciseCategories,
+  saveExerciseSearch,
   saveExerciseStarred,
 } from '@/composables/exerciseFilter'
 import ExerciseForm from '@/components/ExerciseForm.vue'
@@ -64,13 +66,14 @@ const CATEGORY_COLORS: Record<string, string> = {
 /** Returns the accent color for a given category name. */
 const getCategoryColor = (category: string): string => CATEGORY_COLORS[category] ?? '#6b7280'
 
-// The ticked filter survives a visit to an exercise and a restart (see exerciseFilter.ts)
+// The filter and the search survive a visit to an exercise and a restart (see exerciseFilter.ts)
 const userId = computed(() => workoutData.currentUser.value?.id as string | undefined)
 watch(
   userId,
   (id) => {
     selectedCategories.value = id ? loadExerciseCategories(id, availableCategories.value) : []
     onlyStarred.value = id ? loadExerciseStarred(id) : false
+    searchQuery.value = id ? loadExerciseSearch(id) : ''
   },
   { immediate: true }
 )
@@ -80,6 +83,16 @@ watch(selectedCategories, (categories) => {
 watch(onlyStarred, (starred) => {
   if (userId.value) saveExerciseStarred(userId.value, starred)
 })
+watch(searchQuery, (search) => {
+  if (userId.value) {
+    saveExerciseSearch(userId.value, search)
+  }
+})
+
+/** The × in the search field. The keyboard stays as it was: up while typing, down otherwise. */
+const clearSearch = () => {
+  searchQuery.value = ''
+}
 
 /** All exercises enriched with session stats (totalSessions, oneRepMax). */
 const enrichedExercises = computed(() => {
@@ -292,9 +305,22 @@ const saveNewVariant = async (exercise: ExerciseData) => {
       <input
         v-model="searchQuery"
         type="text"
-        class="input-field w-full pl-10 text-base"
+        class="input-field w-full pl-10 pr-11 text-base"
         placeholder="Søk etter øvelse..."
       />
+      <!-- mousedown.prevent: tapping × doesn't take the focus, so an open keyboard stays open -->
+      <button
+        v-if="searchQuery.length > 0"
+        type="button"
+        class="exercises-view__search-clear"
+        aria-label="Tøm søket"
+        @mousedown.prevent
+        @click="clearSearch"
+      >
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
     </div>
 
     <!-- Category filters -->
@@ -587,6 +613,31 @@ const saveNewVariant = async (exercise: ExerciseData) => {
   height: 1rem;
   color: #6b7280;
   pointer-events: none;
+}
+
+/* Over the field's right edge; the field's full height is the tap target */
+.exercises-view__search-clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 100%;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.exercises-view__search-clear svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+@media (hover: hover) {
+  .exercises-view__search-clear:hover {
+    color: #fff;
+  }
 }
 
 /* ── Category filters ────────────────────────────────────────────────────── */

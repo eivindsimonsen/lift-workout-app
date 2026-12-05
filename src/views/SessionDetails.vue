@@ -132,20 +132,36 @@
     });
   });
 
-  /** Share of the session's volume per muscle group. */
+  /**
+   * Share of the session's sets per muscle group. Sets and not volume: kilos can't be compared
+   * across groups (a leg press set outweighs a curl), while a set counts the same everywhere, as in the weekly goals.
+   */
   const muscleGroups = computed(() => {
-    const byGroup = new Map<string, number>();
-    strengthExercises.value.forEach((ex) => {
+    const setsByGroup = new Map<string, number>();
+
+    for (const ex of strengthExercises.value) {
       const group = workoutData.exerciseIndex.value.get(Number(ex.exerciseId))?.category;
-      if (!group) return;
-      const volume = countedSets(ex).reduce((sum, set) => sum + setVolume(ex, set), 0);
-      byGroup.set(group, (byGroup.get(group) ?? 0) + volume);
+      if (!group) {
+        continue;
+      }
+
+      const sets = countedSets(ex).length;
+      setsByGroup.set(group, (setsByGroup.get(group) ?? 0) + sets);
+    }
+
+    const totalSets = [...setsByGroup.values()].reduce((sum, sets) => sum + sets, 0) || 1;
+
+    const rows = [...setsByGroup.entries()].map(([name, sets]) => {
+      return {
+        name,
+        color: MUSCLE_GROUP_COLORS[name] ?? "#6b7280",
+        sets,
+        pct: Math.round((sets / totalSets) * 100),
+      };
     });
 
-    const total = [...byGroup.values()].reduce((sum, v) => sum + v, 0) || 1;
-    return [...byGroup.entries()]
-      .map(([name, volume]) => ({ name, color: MUSCLE_GROUP_COLORS[name] ?? "#6b7280", pct: Math.round((volume / total) * 100) }))
-      .sort((a, b) => b.pct - a.pct);
+    // Most sets first; equal counts by name, so the order is the same every time
+    return rows.sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "no"));
   });
 
   /** Share of sets in each rep range. */

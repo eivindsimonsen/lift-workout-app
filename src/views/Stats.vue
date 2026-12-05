@@ -216,22 +216,42 @@
     ];
   });
 
-  /** Share of the period's volume per strength muscle group — untrained groups stay in at 0 %. */
+  /**
+   * Share of the period's sets per strength muscle group; untrained groups stay in at 0 %.
+   * Sets and not volume: kilos can't be compared across groups (a leg press set outweighs a curl),
+   * while a set counts the same everywhere, as in the weekly goals and on a session's details.
+   */
   const muscleGroups = computed(() => {
-    const byGroup = new Map<string, number>(STRENGTH_MUSCLE_GROUP_NAMES.map((name) => [name, 0]));
-    filteredSessions.value.forEach((session) =>
-      session.exercises.forEach((ex) => {
-        if (isCardioExercise(ex)) return;
+    const setsByGroup = new Map<string, number>(STRENGTH_MUSCLE_GROUP_NAMES.map((name) => [name, 0]));
+
+    for (const session of filteredSessions.value) {
+      for (const ex of session.exercises) {
+        if (isCardioExercise(ex)) {
+          continue;
+        }
+
         const group = workoutData.exerciseIndex.value.get(Number(ex.exerciseId))?.category;
-        if (!group || !byGroup.has(group)) return;
-        const volume = ex.sets.reduce((sum, set) => (isSetCounted(ex, set) ? sum + setVolume(ex, set) : sum), 0);
-        byGroup.set(group, (byGroup.get(group) ?? 0) + volume);
-      }),
-    );
-    const total = [...byGroup.values()].reduce((sum, v) => sum + v, 0) || 1;
-    return [...byGroup.entries()]
-      .map(([name, volume]) => ({ name, color: MUSCLE_GROUP_COLORS[name] ?? "#6b7280", volume, pct: Math.round((volume / total) * 100) }))
-      .sort((a, b) => b.volume - a.volume || a.name.localeCompare(b.name, "no"));
+        if (!group || !setsByGroup.has(group)) {
+          continue;
+        }
+
+        const sets = ex.sets.filter((set) => isSetCounted(ex, set)).length;
+        setsByGroup.set(group, (setsByGroup.get(group) ?? 0) + sets);
+      }
+    }
+
+    const totalSets = [...setsByGroup.values()].reduce((sum, sets) => sum + sets, 0) || 1;
+
+    const rows = [...setsByGroup.entries()].map(([name, sets]) => {
+      return {
+        name,
+        color: MUSCLE_GROUP_COLORS[name] ?? "#6b7280",
+        sets,
+        pct: Math.round((sets / totalSets) * 100),
+      };
+    });
+
+    return rows.sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "no"));
   });
 
   /** Share of reps in each range, strength sets only. */
@@ -404,7 +424,7 @@
       trainedMonths.add(`${d.getFullYear()}-${d.getMonth()}`);
     });
 
-    const trained = muscleGroups.value.filter((g) => g.volume > 0);
+    const trained = muscleGroups.value.filter((g) => g.sets > 0);
     const topShare = trained.reduce((m, g) => Math.max(m, g.pct), 0);
     const groupsAbove15 = trained.filter((g) => g.pct >= 15).length;
     const ranges = repRanges.value;
@@ -594,9 +614,9 @@
 
         <div class="st-divider">
           <h3 class="st-sub-title">Muskelgrupper</h3>
-          <p class="st-sub-hint">Andel av volumet</p>
+          <p class="st-sub-hint">Andel av settene</p>
           <div class="st-rows">
-            <div v-for="group in muscleGroups" :key="group.name" class="st-share" :class="{ 'st-share--muted': group.volume === 0 }">
+            <div v-for="group in muscleGroups" :key="group.name" class="st-share" :class="{ 'st-share--muted': group.sets === 0 }">
               <div class="st-share__top">
                 <span class="st-dot" :style="{ backgroundColor: group.color }"></span>
                 <span class="st-share__name">{{ group.name }}</span>
