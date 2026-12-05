@@ -17,6 +17,7 @@ import { useSwipeToDelete } from '@/composables/useSwipeToDelete'
 import { useLongPressReorder } from '@/composables/useLongPressReorder'
 import { useSheetDrag } from '@/composables/useSheetDrag'
 import { useBodyScrollLock } from '@/composables/useBodyScrollLock'
+import { openGoogleSearch } from '@/composables/googleSearch'
 import {
   isCardioExercise,
   isSetCounted,
@@ -129,10 +130,23 @@ function closeExerciseQuickView() {
   isExerciseQuickViewOpen.value = false
 }
 
-/** The exercise's own page, with all its history; the Google search lives at the bottom there. */
+/** The exercise's own page, with all its history. */
 function openQuickViewExercisePage() {
   if (exerciseQuickViewId === null) return
   router.push(`/exercise/${exerciseQuickViewId}`)
+}
+
+/** Searches under the library's current name, since the session keeps the name it was started with. */
+function searchQuickViewExerciseOnGoogle() {
+  if (exerciseQuickViewId === null) {
+    return
+  }
+
+  const libraryEntry = workoutData.exerciseIndex.value.get(exerciseQuickViewId)
+  const name = libraryEntry?.name ?? exerciseQuickViewTitle.value
+  const trackingType = libraryEntry?.trackingType ?? 'strength'
+
+  openGoogleSearch(name, trackingType)
 }
 
 // Computed
@@ -1834,9 +1848,14 @@ watch(() => route.params.id, async (newId, oldId) => {
         <div v-else class="text-sm text-dark-300">Laster…</div>
 
         <template #footer>
-          <button type="button" class="btn-primary w-full" @click="openQuickViewExercisePage">
-            Åpne øvelsessiden
-          </button>
+          <div class="qv-actions">
+            <button type="button" class="btn-secondary qv-actions__google" @click="searchQuickViewExerciseOnGoogle">
+              Google ↗
+            </button>
+            <button type="button" class="btn-primary qv-actions__page" @click="openQuickViewExercisePage">
+              Åpne øvelsessiden
+            </button>
+          </div>
         </template>
       </SlideOver>
 
@@ -2797,6 +2816,30 @@ watch(() => route.params.id, async (newId, oldId) => {
   font-size: 0.8125rem;
   color: #9ca3af;
   white-space: nowrap;
+}
+
+/* ── Quick view footer ────────────────────────────────────────────────────── */
+
+/* One row in a panel 85% of the screen wide: tighter padding keeps both labels on one line on a 375 px phone */
+.qv-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.qv-actions .btn-secondary,
+.qv-actions .btn-primary {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
+
+.qv-actions__google {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.qv-actions__page {
+  flex: 1;
+  min-width: 0;
 }
 
 /* ── Weekly goal in the summary box ───────────────────────────────────────── */

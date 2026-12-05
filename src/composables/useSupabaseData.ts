@@ -3,9 +3,15 @@ import { useSupabase } from "./useSupabase";
 import { useErrorHandler } from "@/composables/useErrorHandler";
 import { useIndexedDB } from "@/composables/useIndexedDB";
 import { useExercises } from "./useExercises";
-import type { WorkoutTemplate, WorkoutSession, ExerciseTrackingType } from "@/types/workout";
+import type { WorkoutTemplate, WorkoutSession, ExerciseTrackingType, ExerciseData, ExerciseVariant } from "@/types/workout";
 import { isSetCounted, setDuration, setVolume, startingSetCount } from "./useSetMetrics";
 import { finalDurationMinutes, minutesSince } from "./longSession";
+
+/** A library exercise, plus the variant when the id points at one. */
+type LibraryMatch = {
+  exercise: ExerciseData;
+  variant?: ExerciseVariant;
+};
 
 // ------- tiny logger ----------
 const logSupabaseAccess = (operation: string, details?: any) => {
@@ -120,19 +126,46 @@ const createSupabaseData = () => {
   const indexedDB = useIndexedDB();
   const exercisesStore = useExercises();
 
+  /** Finds an exercise id in the library, whether it names an exercise or a variant. */
+  const findInLibrary = (exerciseId: number | string): LibraryMatch | null => {
+    const numId = Number(exerciseId);
+
+    for (const exercise of exercisesStore.exercises.value) {
+      if (exercise.id === numId) {
+        return { exercise };
+      }
+
+      const variant = exercise.variants?.find((v) => v.id === numId);
+      if (variant) {
+        return { exercise, variant };
+      }
+    }
+
+    return null;
+  };
+
   /**
    * How an exercise is measured, looked up when a session is created so the
    * session can carry the answer with it. Defaults to strength for anything the
    * library doesn't know about.
    */
   const resolveTrackingType = (exerciseId: number | string): ExerciseTrackingType => {
-    const numId = Number(exerciseId);
-    for (const exercise of exercisesStore.exercises.value) {
-      if (exercise.id === numId || exercise.variants?.some((v) => v.id === numId)) {
-        return exercise.trackingType ?? "strength";
-      }
+    const match = findInLibrary(exerciseId);
+
+    return match?.exercise.trackingType ?? "strength";
+  };
+
+  /**
+   * The exercise's current name in the library, so a renamed exercise starts with
+   * its new name. Falls back to the template's copy when the library doesn't know it.
+   */
+  const resolveExerciseName = (exerciseId: number | string, storedName: string): string => {
+    const match = findInLibrary(exerciseId);
+    if (!match) {
+      return storedName;
     }
-    return "strength";
+
+    return match.variant?.name ?? match.exercise.name;
   };
 
   // state
@@ -1005,7 +1038,7 @@ const createSupabaseData = () => {
           const setCount = trackingType === "cardio" ? 1 : startingSetCount(sessions.value, ex.exerciseId);
           return {
             exerciseId: ex.exerciseId,
-            name: ex.name,
+            name: resolveExerciseName(ex.exerciseId, ex.name),
             trackingType,
             sets: Array.from({ length: setCount }, (_, setIndex) => ({
               id: `set-${sessionSeed}-${exerciseIndex}-${setIndex}`,

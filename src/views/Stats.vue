@@ -34,8 +34,6 @@
     return workoutData.completedSessions.value.filter((s) => new Date(s.date).getFullYear() === year);
   });
 
-  const periodLabel = computed(() => (selectedYear.value === "all" ? "Hele perioden" : String(selectedYear.value)));
-
   // ---------------------------------------------------------------------------
   // Formatting
   // ---------------------------------------------------------------------------
@@ -494,7 +492,7 @@
 <template>
   <div class="space-y-5 pb-24 md:pb-8">
     <!-- Header -->
-    <!-- Wraps on the narrowest phones (320px), where icon, title and «Hele perioden» don't fit on one line -->
+    <!-- Wraps only on the narrowest phones (320px), where icon, title and the period picker don't fit on one line -->
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <!-- Same icon as the bottom navigation, like the other main pages -->
@@ -505,7 +503,8 @@
         </div>
         <div class="min-w-0">
           <h1 class="st-title">Statistikk</h1>
-          <p v-if="!isLoading" class="st-meta">{{ periodLabel }} · {{ filteredSessions.length }} {{ filteredSessions.length === 1 ? "økt" : "økter" }}</p>
+          <!-- Just the count: the period stands in the picker beside it, and repeating it pushed the picker onto its own line -->
+          <p v-if="!isLoading" class="st-meta">{{ filteredSessions.length }} {{ filteredSessions.length === 1 ? "økt" : "økter" }}</p>
         </div>
       </div>
 

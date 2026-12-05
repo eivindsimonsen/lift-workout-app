@@ -24,6 +24,7 @@ import {
 } from '@/composables/useSetMetrics'
 import { startOfIsoWeek, getIsoWeekNumber } from '@/composables/useWeekStats'
 import { MUSCLE_GROUP_COLORS } from '@/composables/useTrainingGoals'
+import { openGoogleSearch } from '@/composables/googleSearch'
 import {
   MIN_PACE_DISTANCE_M,
   activityPace,
@@ -146,11 +147,13 @@ const goBack = () => {
   else router.push('/exercises')
 }
 
-const openGoogleSearch = () => {
-  if (!exercise.value?.name) return
-  const kind = isCardio.value ? 'cardio' : 'strength training'
-  const searchQuery = encodeURIComponent(`${exercise.value.name} ${kind} exercise`)
-  window.open(`https://www.google.com/search?q=${searchQuery}&tbm=isch`, '_blank')
+const searchExerciseOnGoogle = () => {
+  if (!exercise.value) {
+    return
+  }
+
+  const trackingType = isCardio.value ? 'cardio' : 'strength'
+  openGoogleSearch(exercise.value.name, trackingType)
 }
 
 // ---------------------------------------------------------------------------
@@ -606,6 +609,16 @@ onMounted(() => {
       </button>
     </header>
 
+    <!-- Right under the header: it's used often, and at the bottom it was a long scroll away -->
+    <button
+      v-if="exercise"
+      type="button"
+      class="btn-secondary w-full"
+      @click="searchExerciseOnGoogle"
+    >
+      Åpne i Google ↗
+    </button>
+
     <!-- Unified edit drawer for both variants and groups -->
     <ExerciseEditForm
       v-model:visible="showEditForm"
@@ -839,24 +852,15 @@ onMounted(() => {
         </div>
       </section>
     </template>
-
-    <!-- Last on the page, for both strength and cardio: a look outside the app comes after the exercise's own numbers -->
-    <button
-      v-if="exercise && !isLoading"
-      type="button"
-      class="btn-secondary w-full"
-      @click="openGoogleSearch"
-    >
-      Åpne i Google
-    </button>
   </div>
 </template>
 
 <style scoped>
 /* ── Header ──────────────────────────────────────────────────────────────── */
 
+/* A notch below the other page titles: exercise names are long, and the longest are still cut with «…» */
 .ed-title {
-  font-size: 1.5rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.2;
   color: #fff;

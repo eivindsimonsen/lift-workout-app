@@ -66,6 +66,7 @@ Fonten er Inter (Google Fonts, se `index.html`) og brukes overalt. Tallene forma
 | Radnavn | 0.9375rem / 600 | `#f1f5f9` |
 | Metatekst i rad | 0.75rem | `#64748b` |
 
+- Øvelsessiden har sidetittel på 1.25rem, under de andre, fordi øvelsesnavn ofte er lange. Navn som likevel ikke får plass, kuttes med «…».
 - `tabular-nums` brukes bare der tall står under hverandre (lister, akser) og på klokker som teller live. Store, enkeltstående tall bruker vanlige siffer.
 - Enheten står etter tallet i mindre, dempet tekst: «4 700 <small>kg</small>».
 - Tid: én aktivitet skrives som klokke («1:32:12»), og summer som tekst («3 t 5 min»). Se `formatDuration` og `formatTotalTime`.
@@ -208,6 +209,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 - `btn-primary`: én hovedhandling per visning.
 - `btn-secondary`: andre handlinger.
 - `btn-sm`: kompakte varianter.
+- **Google-søket** (bildesøk som viser hvordan øvelsen gjøres, [googleSearch.ts](src/composables/googleSearch.ts)) er en `btn-secondary` i full bredde rett under headeren på øvelsessiden, med teksten «Åpne i Google ↗». I hurtigvisningen i aktiv økt står det som en smal «Google ↗» til venstre for «Åpne øvelsessiden», på samme rad.
 - Sletting er en tekstknapp (`#f87171`), ikke en stor rød knapp, med mindre sletting er hele poenget med visningen.
 
 ### Kalender (Statistikk)
