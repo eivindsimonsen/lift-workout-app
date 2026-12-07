@@ -1,4 +1,7 @@
 -- 09_open_exercise_permissions.sql
+-- ⚠ Superseded by 15_private_exercises.sql. Don't run this again: it opens
+--   every user's exercises and variants to everyone.
+--
 -- Purpose: Allow any authenticated user to INSERT, UPDATE and DELETE any exercise
 --          or variant, regardless of who originally created it.
 --

@@ -49,7 +49,7 @@ PR-øyeblikk for kondisjon: raskeste 5 km og 10 km, beste tempo og lengste dista
 Biblioteket lagres ikke på telefonen i dag. Uten dekning vises verken streaken eller målene, og Ukesmål-siden står på «Laster øvelser…».
 
 - [useExercises](src/composables/useExercises.ts) henter rett fra Supabase. Biblioteket kan lagres i IndexedDB (`LIFTDB`), som maler og økter.
-- Biblioteket er felles for begge brukerne (RLS er åpen), så en endring fra den ene må nå den andres kopi.
+- Biblioteket er privat per bruker (`15_`), akkurat som maler og økter, så kopien på telefonen trenger bare brukerens egne øvelser.
 - Dette er nærmest en feilretting og bør trolig komme først.
 
 ### Eksport og backup til CSV

@@ -247,7 +247,7 @@ export const useExercises = () => {
 
       if (!data || data.length === 0) {
         throw new Error(
-          "Ingen rader ble slettet. Kjør supabase-setup/10_fix_all_permissions.sql i Supabase SQL-editoren."
+          "Ingen rader ble slettet: øvelsen finnes ikke, eller den tilhører en annen bruker."
         );
       }
 
@@ -388,7 +388,7 @@ export const useExercises = () => {
 
       if (!data || data.length === 0) {
         throw new Error(
-          "Ingen rader ble slettet. Kjør supabase-setup/10_fix_all_permissions.sql i Supabase SQL-editoren."
+          "Ingen rader ble slettet: varianten finnes ikke, eller den tilhører en annen bruker."
         );
       }
 

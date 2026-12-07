@@ -50,7 +50,7 @@ Boot order: `main.ts` → `initSupabase` → `useHybridData().initializeAuth()` 
 - `workout_templates` and `workout_sessions` have snake_case columns, with `exercises` stored as camelCase JSONB. The column-to-TypeScript mapping lives in `useSupabaseData` (`formatSessions` and the CRUD functions). Types are in `src/types/workout.ts`.
 - A template has an optional `color` (column since `14_`): one of the muscle-group colours, picked by the user; `NULL` means none and shows grey (`templateColors.ts`). It colours the dot and a fade on the template tile on the home page, the dot and the «Start økt» button in its sheet (orange fallback), the ring and number of the start countdown (`StartCountdown.vue`, orange fallback), the active-session panel on the home page (thin border, ring and live dot; orange/cyan when the template has no colour), the dot before each session in History and in WeekDetails' session list (grey fallback) and the days in the Stats calendar (orange fallback, split when a day has sessions from several templates), nothing else.
 - A template is a name plus exercises. There is no workout type (Push/Pull/…) any more: what a template or session trains follows from its exercises' muscle groups. The old `workout_type` columns are still in the database (nullable since `13_`) but the app neither reads nor writes them.
-- `exercises` and `exercise_variants` hold the shared library. `user_id IS NULL` marks a global exercise. RLS on these two tables is deliberately open to every authenticated user (`09_`, `10_` SQL), so editing or deleting a library exercise affects both users.
+- `exercises` and `exercise_variants` hold each user's own exercise library. Like sessions and templates, it is private: RLS (`15_`) lets a user see, create, change and delete only their own rows, and add a variant only under their own exercise. A new user starts with an empty library.
 - Profile data and training goals live in Supabase Auth `user_metadata`; there are no profile tables. Goals are also mirrored in `localStorage` (`useTrainingGoals`).
 - Muscle groups and their colours come from `src/data/muscle-groups.json`. Category names are Norwegian (`Bryst`, `Rygg`, `Ben`, …), and cardio exercises use the category `Kondisjon`.
 
@@ -88,7 +88,7 @@ Boot order: `main.ts` → `initSupabase` → `useHybridData().initializeAuth()` 
 
 ## Database changes (`supabase-setup/`)
 
-There is no migration tooling. The SQL files are numbered and run by hand in the Supabase SQL editor; a new change gets the next number (`15_…`). Some existing files are destructive: `04_` truncates all workouts and `11_` wipes the exercise library. Never run or suggest running them without explicit confirmation.
+There is no migration tooling. The SQL files are numbered and run by hand in the Supabase SQL editor; a new change gets the next number (`16_…`). Some existing files are destructive: `04_` truncates all workouts and `11_` wipes the exercise library. `09_` and `10_` open the exercise library to every user, so running either again undoes `15_`. Never run or suggest running them without explicit confirmation.
 
 The Node scripts there (`node supabase-setup/<name>.mjs`) read `.env.local` and prompt for a login. `migrate-exercise-ids.mjs` is a dry run unless you pass `--apply`.
 

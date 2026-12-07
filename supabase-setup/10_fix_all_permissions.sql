@@ -1,4 +1,7 @@
 -- 10_fix_all_permissions.sql
+-- ⚠ Superseded by 15_private_exercises.sql. Don't run this again: it opens
+--   every user's exercises and variants to everyone.
+--
 -- Purpose: Replace all restrictive RLS policies with open "any authenticated user"
 --          policies so that every logged-in user can view, insert, update, and delete
 --          any exercise or variant.
