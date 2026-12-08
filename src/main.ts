@@ -8,9 +8,8 @@ import { useHybridData } from "@/composables/useHybridData";
 import { initSupabase } from "@/composables/useSupabase";
 
 async function bootstrap() {
-  // Initialize Supabase once, picking persistence based on last choice
-  const persistPref = localStorage.getItem("rememberMe") === "false" ? "session" : "local";
-  initSupabase(persistPref);
+  // The one Supabase client; where it keeps the session follows «Husk meg» (see useSupabase)
+  initSupabase();
 
   const app = createApp(App);
   app.use(router);

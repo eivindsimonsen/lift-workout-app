@@ -32,7 +32,7 @@ The service worker is enabled in dev (`devOptions.enabled` in `vite.config.ts`, 
 
 Three layers. Views and components should use the top layer.
 
-1. **`useSupabase`**: a module-level singleton Supabase client. All fetches have a 10s timeout. The session is stored in `localStorage` or `sessionStorage` depending on the `rememberMe` choice from Login (storage key `lift-auth`). `main.ts` calls `initSupabase()` before anything else.
+1. **`useSupabase`**: a module-level singleton Supabase client. All fetches have a 10s timeout. The session is stored in `localStorage` or `sessionStorage` depending on the `rememberMe` choice from Login (storage key `lift-auth`). That choice is read on every write (`rememberMeStorage`), so the client is created once and never replaced: other modules keep the client they got at setup, and a second client once left sign-out unable to remove the session. Sign-out uses `scope: "local"`, so it ends only the current device's session. `main.ts` calls `initSupabase()` before anything else.
 2. **`useSupabaseData`**: a module-level singleton that owns `templates`, `sessions` and the current user, together with offline caching and sync. **`useExercises`**: separate module-level state for the exercise library, loaded straight from Supabase and *not* cached offline. It loads once per signed-in user as soon as the user is known (`ensureExercisesLoaded`, wired in `useHybridData`), in parallel with the cache read and sync, and a failed load is retried on `online` and when the app comes back into view.
 3. **`useHybridData`**: the facade that views call. It isn't a singleton itself, but it wraps the singletons, so it's cheap to call in any component. It adds exercise lookups (`getExerciseById`, `exerciseIndex`, `getFlattenedExercises`).
 

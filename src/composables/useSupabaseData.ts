@@ -627,7 +627,8 @@ const createSupabaseData = () => {
   // ---- sign out / reset / cleanup ----
   const signOut = async () => {
     try {
-      const result = await supabase.auth.signOut();
+      // Only this device: signing out on the PC mustn't sign out the phone and clear its unsent saves.
+      const result = await supabase.auth.signOut({ scope: "local" });
       if (result.error) console.error("Error signing out:", result.error);
       currentUser.value = null;
       isAuthenticated.value = false;

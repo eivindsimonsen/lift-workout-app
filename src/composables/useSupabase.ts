@@ -116,6 +116,29 @@ const getPersistPref = (): AuthPersistence => {
 
 const storageFor = (pref: AuthPersistence): Storage => (pref === "local" ? window.localStorage : window.sessionStorage);
 
+/**
+ * Auth storage that follows «Husk meg». The choice is read on every write, so one client serves
+ * both: the login page saves the choice before signing in. A session is only ever kept in one
+ * place and removed from both, so sign-out can't leave a copy behind.
+ */
+const rememberMeStorage = {
+  getItem: (key: string): string | null => {
+    const storage = storageFor(getPersistPref());
+    return storage.getItem(key);
+  },
+  setItem: (key: string, value: string): void => {
+    const pref = getPersistPref();
+    const otherPref: AuthPersistence = pref === "local" ? "session" : "local";
+
+    storageFor(pref).setItem(key, value);
+    storageFor(otherPref).removeItem(key);
+  },
+  removeItem: (key: string): void => {
+    window.localStorage.removeItem(key);
+    window.sessionStorage.removeItem(key);
+  },
+};
+
 /** -----------------------------
  *  Singletons
  *  ----------------------------- */
@@ -170,26 +193,27 @@ const wireAutoRefreshVisibilityGuards = (supabase: any) => {
 };
 
 /** -----------------------------
- *  Init / Re-init helpers
+ *  Init
  *  ----------------------------- */
-const createOptions = (persist: AuthPersistence): SupabaseClientOptions<"public"> => ({
+const createOptions = (): SupabaseClientOptions<"public"> => ({
   auth: {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: false, // SPA friendly unless you host an OAuth callback here
     flowType: "pkce",
-    storage: storageFor(persist), // <-- key bit
+    storage: rememberMeStorage,
     storageKey: "lift-auth",
   },
   global: { fetch: fetchWithTimeout },
 });
 
-/** Create or replace the client using the chosen persistence. */
-export const initSupabase = (persist?: AuthPersistence) => {
+/**
+ * Creates the app's one client. Never replace it: modules keep the client they got, so a second
+ * client would leave them signed in with an old copy of the session.
+ */
+export const initSupabase = () => {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-  const pref = persist ?? getPersistPref();
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.warn("⚠️ Missing Supabase env. Using mock client.");
@@ -197,35 +221,10 @@ export const initSupabase = (persist?: AuthPersistence) => {
     return supabaseInstance;
   }
 
-  supabaseInstance = createClient<Database>(supabaseUrl, supabaseAnonKey, createOptions(pref));
+  supabaseInstance = createClient<Database>(supabaseUrl, supabaseAnonKey, createOptions());
   wireAutoRefreshVisibilityGuards(supabaseInstance);
 
   return supabaseInstance;
-};
-
-/**
- * OPTIONAL: switch persistence at runtime without a full reload.
- * - Copies the current session into the new client so the user stays logged in.
- */
-export const reinitSupabase = async (persist: AuthPersistence) => {
-  const current = supabaseInstance;
-  const previousSession = current ? (await current.auth.getSession()).data.session : null;
-
-  // stop background refresh on old client (best-effort)
-  current?.auth.stopAutoRefresh?.();
-
-  // replace client
-  const next = initSupabase(persist);
-
-  // if we had a session, move it into the new storage
-  if (previousSession) {
-    await next.auth.setSession({
-      access_token: previousSession.access_token,
-      refresh_token: previousSession.refresh_token,
-    });
-  }
-
-  return next;
 };
 
 /** -----------------------------
@@ -236,7 +235,7 @@ export const useSupabase = () => {
   const error = ref<string | null>(null);
 
   if (!supabaseInstance) {
-    initSupabase(); // uses saved rememberMe pref or defaults to 'local'
+    initSupabase();
     isInitialized.value = true;
 
     if ((supabaseInstance as any)?.__isMock) {
@@ -277,7 +276,5 @@ export const useSupabase = () => {
     error,
     isMockClient,
     getAuthStatus,
-    /** expose reinit for runtime switching (optional) */
-    reinitSupabase,
   };
 };

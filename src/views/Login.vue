@@ -190,7 +190,6 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSupabase } from '@/composables/useSupabase'
-import { reinitSupabase } from '@/composables/useSupabase'
 import { useErrorHandler } from '@/composables/useErrorHandler'
 import { useSignupProtection } from '@/composables/useSignupProtection'
 
@@ -319,6 +318,9 @@ const handleRegister = async () => {
 
 const handleLogin = async () => {
   try {
+    // Saved before signing in: the auth storage reads it to decide where the session goes.
+    localStorage.setItem('rememberMe', rememberMe.value ? 'true' : 'false')
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.value,
       password: password.value
@@ -330,17 +332,12 @@ const handleLogin = async () => {
     }
 
     if (data.user) {
-      // Remember preference + email (optional). Never store password.
+      // Remember the email (never the password).
       if (rememberMe.value) {
-        localStorage.setItem('rememberMe', 'true')
         localStorage.setItem('rememberedEmail', email.value)
       } else {
-        localStorage.setItem('rememberMe', 'false')
         localStorage.removeItem('rememberedEmail')
       }
-
-      // OPTIONAL: immediately apply chosen persistence for this session
-      await reinitSupabase(rememberMe.value ? 'local' : 'session')
 
       // Redirect to økter
       router.push('/')
