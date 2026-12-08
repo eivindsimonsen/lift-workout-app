@@ -196,6 +196,18 @@ export const useIndexedDB = () => {
     });
   };
 
+  // Every queued change holds the whole row, so a newer save of the same row replaces the older ones.
+  const removePendingChangesFor = async (type: string, rowId: string): Promise<void> => {
+    const pending = await getPendingChanges();
+    const outdated = pending.filter((change) => change.type === type && change.data?.id === rowId);
+
+    for (const change of outdated) {
+      if (change.id !== undefined) {
+        await removePendingChange(change.id);
+      }
+    }
+  };
+
   // ----- maintenance -----
   const cleanupExpiredCache = async (): Promise<void> => {
     return;
@@ -230,5 +242,6 @@ export const useIndexedDB = () => {
     storePendingChange,
     getPendingChanges,
     removePendingChange,
+    removePendingChangesFor,
   };
 };

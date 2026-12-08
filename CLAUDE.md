@@ -40,9 +40,9 @@ Boot order: `main.ts` → `initSupabase` → `useHybridData().initializeAuth()` 
 
 ### Offline-first sync (`useSupabaseData` + `useIndexedDB`)
 
-- IndexedDB database `LIFTDB` has two stores: `userData` (a per-user snapshot of templates, sessions and user) and `pendingChanges` (a queue of writes that failed).
-- `loadData` reads the cache first. It only goes to the network when forced, or when 30 minutes have passed since the last sync, and **never while pending changes exist**. Sessions are fetched 300 per page, with the remaining pages backfilled in the background.
-- Writes are optimistic: update the reactive state, write the IndexedDB snapshot, then call Supabase. If the Supabase call fails, the change goes into `pendingChanges` and is replayed when the app comes back online.
+- IndexedDB database `LIFTDB` has two stores: `userData` (a per-user snapshot of templates, sessions and user) and `pendingChanges` (a queue of template and session saves not yet in Supabase).
+- `loadData` reads the cache first, then sends any queued saves. It only pulls from the network when forced, or when 30 minutes have passed since the last sync, and **never while pending changes exist**. Sessions are fetched 300 per page, with the remaining pages backfilled in the background.
+- Template and session saves (`updateTemplateOffline`, `updateWorkoutSessionOffline`, and completing a session) are optimistic: update the reactive state, write the IndexedDB snapshot, then queue the whole row in `pendingChanges`, replacing any older entry for that row. The queue is sent right away when online, and again at start, when the app comes back into view and when the connection returns. An entry leaves the queue only when Supabase accepts it; it is never dropped. The replay (`writeTemplateRow`/`writeSessionRow`) writes only to Supabase, never to the local state. Starting, resuming, deleting and abandoning a session, and creating or deleting a template, still call Supabase directly and need a connection.
 - Every mutation must also update the IndexedDB snapshot. Skipping it makes completed sessions show up as active again after the app reopens (see `fixed-bugs/CACHING_FIX_README.md`). The existing CRUD functions already do this, so follow their pattern.
 
 ### Data model

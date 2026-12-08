@@ -304,6 +304,11 @@ const createSupabaseData = () => {
         }
       }
 
+      // Queued saves are sent first; the pull below still waits while any are left.
+      if (isOnline.value) {
+        await syncPendingChanges();
+      }
+
       // decide to sync: only on explicit force OR throttle window passed AND no pending local changes
       let hasPendingChanges = false;
       if (indexedDB.isSupported.value) {
@@ -575,6 +580,11 @@ const createSupabaseData = () => {
         const handleVisibilityChange = () => {
           if (document.visibilityState === "visible") {
             refreshOnResume().catch((e) => console.warn("resume cache refresh failed:", e));
+
+            // Only uses the network when something is queued, for example a save that timed out.
+            if (isOnline.value) {
+              void syncPendingChanges();
+            }
           }
         };
         document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -696,85 +706,101 @@ const createSupabaseData = () => {
         }
       }
 
-      if (isOnline.value) {
-        const res = await performSupabaseOperation(operation, data);
-        await refreshPendingChangesCount();
-        return res;
-      } else {
-        if (indexedDB.isSupported.value) {
-          try {
-            const serializableData = ensureSerializable(data);
-            if (!serializableData) {
-              await refreshPendingChangesCount();
-              return { success: true, offline: true, cacheFailed: true };
-            }
-            await indexedDB.storePendingChange(operation, serializableData);
-            await refreshPendingChangesCount();
-            return { success: true, offline: true };
-          } catch (e) {
-            await refreshPendingChangesCount();
-            return { success: true, offline: true, cacheFailed: true };
-          }
-        } else {
+      // Every save goes through the queue and leaves it only when Supabase has it, so a weak
+      // signal or a timeout delays the save instead of failing it.
+      const isQueued = indexedDB.isSupported.value && (await queuePendingChange(operation, data));
+
+      if (!isQueued) {
+        // Nothing could be queued, so the save goes straight to Supabase.
+        if (!isOnline.value) {
           await refreshPendingChangesCount();
           return { success: true, offline: true, cacheFailed: true };
         }
+
+        const result = await performSupabaseOperation(operation, data);
+        await refreshPendingChangesCount();
+        return result;
       }
+
+      if (isOnline.value) {
+        // Not awaited: the change is safe in the queue, so the screen doesn't wait for the network.
+        void syncPendingChanges();
+      }
+
+      return { success: true, queued: true };
     } catch (e) {
       console.error(`❌ Error in offline-first save (${operation}):`, e);
       throw e;
     }
   };
 
+  // Queues the whole row. An older queued save of the same row is dropped, since this one includes it.
+  const queuePendingChange = async (operation: string, data: any): Promise<boolean> => {
+    try {
+      const serializableData = ensureSerializable(data);
+      if (!serializableData) {
+        return false;
+      }
+
+      await indexedDB.removePendingChangesFor(operation, data.id);
+      await indexedDB.storePendingChange(operation, serializableData);
+      return true;
+    } catch (e) {
+      console.warn(`⚠️ Failed to queue ${operation} change:`, e);
+      return false;
+    } finally {
+      await refreshPendingChangesCount();
+    }
+  };
+
   const performSupabaseOperation = async (operation: string, data: any) => {
     switch (operation) {
       case "template":
-        return await updateTemplate(data.id, data);
+        return await writeTemplateRow(data.id, data);
       case "session":
-        return await updateWorkoutSession(data.id, data);
+        return await writeSessionRow(data.id, data);
       default:
         throw new Error(`Unknown operation: ${operation}`);
     }
   };
 
-  // Sync pending changes when back online
+  let pendingSyncRun: Promise<void> | null = null;
+
+  // Sends the queued changes. One run at a time: a caller that arrives during a run waits for it
+  // and then starts a new one, so changes queued in the meantime are sent too.
   const syncPendingChanges = async () => {
-    if (!isOnline.value || !currentUser.value || !indexedDB.isSupported.value) return;
+    while (pendingSyncRun) {
+      await pendingSyncRun;
+    }
+
+    pendingSyncRun = sendPendingChanges();
+
+    try {
+      await pendingSyncRun;
+    } finally {
+      pendingSyncRun = null;
+    }
+  };
+
+  // Never rejects, so callers waiting on a run aren't broken by it.
+  const sendPendingChanges = async () => {
+    if (!isOnline.value || !currentUser.value || !indexedDB.isSupported.value) {
+      return;
+    }
 
     try {
       const pendingChanges = await indexedDB.getPendingChanges();
-      if (pendingChanges.length === 0) {
-        pendingChangesCount.value = 0;
-        return;
-      }
 
       for (const change of pendingChanges) {
-        // Narrow the ID (it should exist for rows read from IDB, but TS needs proof)
-        const hasId = typeof (change as any).id === "number";
         try {
           await performSupabaseOperation(change.type, change.data);
 
-          if (hasId) {
-            await indexedDB.removePendingChange((change as any).id as number);
-          } else {
-            console.warn("⚠️ Pending change had no ID; cannot remove. Skipping cleanup.", change);
+          if (change.id !== undefined) {
+            await indexedDB.removePendingChange(change.id);
           }
         } catch (error) {
+          // It stays queued and is sent again later. A queued change is never dropped.
           console.error(`❌ Failed to sync pending change: ${change.type}`, error);
-
-          // Increment retry count (in-memory copy only; removal logic below still works)
-          change.retryCount = (change.retryCount || 0) + 1;
-          if (change.retryCount > 3) {
-            if (hasId) {
-              try {
-                await indexedDB.removePendingChange((change as any).id as number);
-              } catch (removeError) {
-                console.warn("⚠️ Failed to remove failed pending change:", removeError);
-              }
-            } else {
-              console.warn("⚠️ Failed pending change has no ID; cannot remove. It may reappear.");
-            }
-          }
         }
       }
     } catch (error) {
@@ -928,7 +954,9 @@ const createSupabaseData = () => {
     }
   };
 
-  const updateTemplate = async (id: string, updates: Partial<WorkoutTemplate>) => {
+  // Writes a template to Supabase and leaves the local state alone: a queued change is already
+  // there. Throws, so a queued change stays queued and is sent again later.
+  const writeTemplateRow = async (id: string, updates: Partial<WorkoutTemplate>) => {
     logSupabaseAccess("Update template", id);
     const { error } = await supabase
       .from("workout_templates")
@@ -942,10 +970,13 @@ const createSupabaseData = () => {
       .eq("id", id);
 
     if (error) {
-      // Thrown like updateWorkoutSession: the form reports it, and a queued change is retried instead of dropped.
       console.error("Error updating template:", error);
       throw error;
     }
+  };
+
+  const updateTemplate = async (id: string, updates: Partial<WorkoutTemplate>) => {
+    await writeTemplateRow(id, updates);
 
     const idx = templates.value.findIndex((t) => t.id === id);
     if (idx !== -1) templates.value[idx] = { ...templates.value[idx], ...updates };
@@ -1009,6 +1040,9 @@ const createSupabaseData = () => {
       console.error("❌ Template not found:", templateId);
       return null;
     }
+
+    // Queued saves go first, so a queued copy of an older session can't make it active again afterwards.
+    await syncPendingChanges();
 
     try {
       const { error: updateError } = await supabase.from("workout_sessions").update({ is_completed: true, updated_at: new Date().toISOString() }).eq("user_id", currentUser.value.id).eq("is_completed", false);
@@ -1100,7 +1134,9 @@ const createSupabaseData = () => {
     }
   };
 
-  const updateWorkoutSession = async (sessionId: string, updates: Partial<WorkoutSession>) => {
+  // Writes a session to Supabase and leaves the local state alone: a queued change is already
+  // there, and its copy has the date as text. Throws, so a queued change stays queued.
+  const writeSessionRow = async (sessionId: string, updates: Partial<WorkoutSession>) => {
     logSupabaseAccess("Update session", sessionId);
     if (updates.exercises) {
       updates.exercises.forEach((ex: any) => {
@@ -1113,21 +1149,25 @@ const createSupabaseData = () => {
       });
     }
 
-    try {
-      const updateData: any = {
-        template_name: updates.templateName,
-        exercises: updates.exercises,
-        is_completed: updates.isCompleted,
-        updated_at: new Date().toISOString(),
-      };
-      if (updates.duration !== undefined) updateData.duration = Math.round(Number(updates.duration) || 0);
-      if (updates.totalVolume !== undefined) updateData.total_volume = Math.round(Number(updates.totalVolume) || 0);
+    const updateData: any = {
+      template_name: updates.templateName,
+      exercises: updates.exercises,
+      is_completed: updates.isCompleted,
+      updated_at: new Date().toISOString(),
+    };
+    if (updates.duration !== undefined) updateData.duration = Math.round(Number(updates.duration) || 0);
+    if (updates.totalVolume !== undefined) updateData.total_volume = Math.round(Number(updates.totalVolume) || 0);
 
-      const { error } = await supabase.from("workout_sessions").update(updateData).eq("id", sessionId);
-      if (error) {
-        console.error("❌ Error updating session in database:", error);
-        throw error;
-      }
+    const { error } = await supabase.from("workout_sessions").update(updateData).eq("id", sessionId);
+    if (error) {
+      console.error("❌ Error updating session in database:", error);
+      throw error;
+    }
+  };
+
+  const updateWorkoutSession = async (sessionId: string, updates: Partial<WorkoutSession>) => {
+    try {
+      await writeSessionRow(sessionId, updates);
 
       const idx = sessions.value.findIndex((s) => s.id === sessionId);
       if (idx !== -1) {
@@ -1167,28 +1207,13 @@ const createSupabaseData = () => {
       );
       const duration = finalDurationMinutes(wallClockMinutes, activeSeconds, durationMinutes);
 
-      const idx = sessions.value.findIndex((s) => s.id === sessionId);
-      if (idx !== -1) {
-        sessions.value[idx] = { ...sessions.value[idx], isCompleted: true, totalVolume, duration };
-      }
-
-      await updateWorkoutSession(sessionId, { isCompleted: true, totalVolume, duration });
-
-      if (indexedDB.isSupported.value && currentUser.value) {
-        try {
-          const serializableUser = createSerializableUser(currentUser.value);
-          if (serializableUser) {
-            await indexedDB.storeUserData(currentUser.value.id, {
-              templates: ensureSerializable([...templates.value]),
-              sessions: ensureSerializable([...sessions.value]),
-              lastSync: Date.now(),
-              user: serializableUser,
-            });
-          }
-        } catch (e) {
-          console.warn("⚠️ Failed to update cache after completion:", e);
-        }
-      }
+      // Through the queue like other saves: it updates the local state and the cache, and reaches
+      // Supabase when there's a connection, so finishing also works offline.
+      await updateWorkoutSessionOffline(sessionId, {
+        isCompleted: true,
+        totalVolume,
+        duration,
+      });
     } catch (e) {
       console.error("❌ Error in completeWorkoutSession:", e);
       throw e;
@@ -1203,6 +1228,10 @@ const createSupabaseData = () => {
       return;
     }
     logSupabaseAccess("Mark session active", sessionId);
+
+    // Queued saves go first, so a queued copy of this session can't mark it completed again afterwards.
+    await syncPendingChanges();
+
     try {
       const { error: updateError } = await supabase.from("workout_sessions").update({ is_completed: true, updated_at: new Date().toISOString() }).eq("user_id", currentUser.value.id).neq("id", sessionId).eq("is_completed", false);
       if (updateError) {

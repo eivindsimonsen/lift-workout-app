@@ -27,7 +27,23 @@
         </div>
 
         <div class="card">
-          <form @submit.prevent="handleSubmit" class="space-y-6">
+          <p v-if="linkState === 'checking'" class="text-dark-300 text-center">
+            Sjekker lenken...
+          </p>
+
+          <div v-else-if="linkState === 'invalid'" class="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
+            <p class="text-red-400 text-sm">
+              Lenken er ugyldig eller utløpt. Be om en ny fra innloggingssiden.
+            </p>
+          </div>
+
+          <div v-else-if="isDone" class="bg-green-500/10 border border-green-500/20 rounded-lg p-3">
+            <p class="text-green-400 text-sm">
+              Passordet er endret. Bruker du LIFT på telefonen, åpner du appen fra hjemskjermen.
+            </p>
+          </div>
+
+          <form v-else @submit.prevent="handleSubmit" class="space-y-6">
             <div>
               <label for="password" class="block text-sm font-medium text-white mb-2">
                 Nytt passord
@@ -92,10 +108,6 @@
               <p class="text-red-400 text-sm">{{ errorMessage }}</p>
             </div>
 
-            <div v-if="successMessage" class="bg-green-500/10 border border-green-500/20 rounded-lg p-3">
-              <p class="text-green-400 text-sm">{{ successMessage }}</p>
-            </div>
-
             <button
               type="submit"
               class="btn-primary w-full"
@@ -113,7 +125,15 @@
           </form>
 
           <div class="mt-6 text-center">
-            <router-link 
+            <router-link
+              v-if="isDone"
+              to="/"
+              class="text-primary-500 hover:text-primary-400 transition-colors font-medium"
+            >
+              Gå til LIFT
+            </router-link>
+            <router-link
+              v-else
               to="/login"
               class="text-primary-500 hover:text-primary-400 transition-colors font-medium"
             >
@@ -127,11 +147,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useSupabase } from '@/composables/useSupabase'
 import { useErrorHandler } from '@/composables/useErrorHandler'
 
+type LinkState = 'checking' | 'ready' | 'invalid'
+
+const route = useRoute()
 const router = useRouter()
 const { supabase } = useSupabase()
 const { showError, handleAuthError } = useErrorHandler()
@@ -141,7 +164,8 @@ const password = ref('')
 const confirmPassword = ref('')
 const isLoading = ref(false)
 const errorMessage = ref('')
-const successMessage = ref('')
+const isDone = ref(false)
+const linkState = ref<LinkState>('checking')
 
 // Password visibility
 const showPassword = ref(false)
@@ -150,6 +174,46 @@ const showConfirmPassword = ref(false)
 // Computed
 const isFormValid = computed(() => {
   return password.value.length >= 6 && password.value === confirmPassword.value
+})
+
+// The email link carries a one-time token. Confirming it signs the user in, which updateUser needs.
+// It works in any browser, also when the link opens in Safari instead of the installed app.
+const confirmResetLink = async (): Promise<boolean> => {
+  const tokenHash = route.query.token_hash
+  if (typeof tokenHash === 'string' && tokenHash) {
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: 'recovery'
+    })
+
+    return !error
+  }
+
+  // Emails sent before the template change carry a code instead. It only works in the browser that asked for the reset.
+  const code = route.query.code
+  if (typeof code === 'string' && code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+
+    return !error
+  }
+
+  // Opened without a link: fine when already signed in.
+  const { data } = await supabase.auth.getSession()
+
+  return Boolean(data.session)
+}
+
+onMounted(async () => {
+  try {
+    const isConfirmed = await confirmResetLink()
+    linkState.value = isConfirmed ? 'ready' : 'invalid'
+  } catch (error) {
+    console.error('Reset link check failed:', error)
+    linkState.value = 'invalid'
+  }
+
+  // The token is used up, so keep it out of the address bar and history.
+  router.replace({ path: route.path })
 })
 
 // Methods
@@ -161,7 +225,6 @@ const handleSubmit = async () => {
 
   isLoading.value = true
   errorMessage.value = ''
-  successMessage.value = ''
 
   try {
     const { error } = await supabase.auth.updateUser({
@@ -171,12 +234,7 @@ const handleSubmit = async () => {
     if (error) {
       errorMessage.value = error.message
     } else {
-      successMessage.value = 'Passordet ditt er tilbakestilt! Du blir omdirigert til innlogging...'
-      
-      // Redirect to login after 2 seconds
-      setTimeout(() => {
-        router.push('/login')
-      }, 2000)
+      isDone.value = true
     }
   } catch (error: any) {
     console.error('Password reset error:', error)

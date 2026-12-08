@@ -1,6 +1,6 @@
 <template>
   <!-- Mobile Browser Blocker - Full Screen -->
-  <div v-if="showBlocker" class="mobile-browser-banner fixed inset-0 z-[9999] bg-dark-900 flex items-center justify-center overflow-hidden px-6 py-8">
+  <div v-if="isBlocking" class="mobile-browser-banner fixed inset-0 z-[9999] bg-dark-900 flex items-center justify-center overflow-hidden px-6 py-8">
     <div class="max-w-md w-full text-center">
       <!-- App Icon -->
       <div class="w-24 h-24 bg-primary-500 rounded-2xl mx-auto mb-8 flex items-center justify-center">
@@ -88,8 +88,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 
+// The password reset link in the email opens in the phone's browser, not in the installed app.
+const routesAllowedInBrowser = ['ResetPassword']
+
+const route = useRoute()
 const showBlocker = ref(false)
 const deferredPrompt = ref<any>(null)
 const isIOSSafari = ref(false)
@@ -100,6 +105,22 @@ const isAndroid = ref(false)
 const isDevelopment = computed(() => {
   return import.meta.env.DEV
 })
+
+const isAllowedInBrowser = computed(() => {
+  const routeName = String(route.name ?? '')
+  return routesAllowedInBrowser.includes(routeName)
+})
+
+const isBlocking = computed(() => showBlocker.value && !isAllowedInBrowser.value)
+
+// The page behind the blocker must not scroll, but the allowed pages must.
+watch(
+  isBlocking,
+  (blocking) => {
+    document.body.classList.toggle('overflow-hidden', blocking)
+  },
+  { immediate: true }
+)
 
 // Check if user is on mobile browser (not PWA)
 const isMobileBrowser = () => {
@@ -163,7 +184,6 @@ onMounted(() => {
   // TODO: Uncomment this when we have a production build
   if (isMobileBrowser() && !hasInstalledPWA() && !isDevelopment.value) {
       showBlocker.value = true
-      document.body.classList.add('overflow-hidden')
   }
   
   window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
