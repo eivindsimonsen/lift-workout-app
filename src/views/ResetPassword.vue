@@ -55,8 +55,8 @@
                   :type="showPassword ? 'text' : 'password'"
                   required
                   class="input-field w-full pr-10"
-                  placeholder="Minst 6 tegn"
-                  minlength="6"
+                  :placeholder="`Minst ${MIN_PASSWORD_LENGTH} tegn`"
+                  :minlength="MIN_PASSWORD_LENGTH"
                 />
                 <button
                   type="button"
@@ -86,7 +86,7 @@
                   required
                   class="input-field w-full pr-10"
                   placeholder="Skriv inn passord igjen"
-                  minlength="6"
+                  :minlength="MIN_PASSWORD_LENGTH"
                 />
                 <button
                   type="button"
@@ -151,6 +151,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSupabase } from '@/composables/useSupabase'
 import { useErrorHandler } from '@/composables/useErrorHandler'
+import { MIN_PASSWORD_LENGTH } from '@/composables/passwordRules'
 
 type LinkState = 'checking' | 'ready' | 'invalid'
 
@@ -173,7 +174,7 @@ const showConfirmPassword = ref(false)
 
 // Computed
 const isFormValid = computed(() => {
-  return password.value.length >= 6 && password.value === confirmPassword.value
+  return password.value.length >= MIN_PASSWORD_LENGTH && password.value === confirmPassword.value
 })
 
 // The email link carries a one-time token. Confirming it signs the user in, which updateUser needs.

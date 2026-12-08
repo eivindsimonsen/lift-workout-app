@@ -64,8 +64,8 @@
                   :type="showPassword ? 'text' : 'password'"
                   required
                   class="input-field w-full pr-10"
-                  :placeholder="isRegistering ? 'Minst 6 tegn' : 'Skriv inn passord'"
-                  minlength="6"
+                  :placeholder="isRegistering ? `Minst ${MIN_PASSWORD_LENGTH} tegn` : 'Skriv inn passord'"
+                  :minlength="isRegistering ? MIN_PASSWORD_LENGTH : 6"
                   autocomplete="current-password"
                 />
                 <button
@@ -97,7 +97,7 @@
                   required
                   class="input-field w-full pr-10"
                   placeholder="Skriv inn passord igjen"
-                  minlength="6"
+                  :minlength="MIN_PASSWORD_LENGTH"
                   autocomplete="new-password"
                 />
                 <button
@@ -192,6 +192,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useSupabase } from '@/composables/useSupabase'
 import { useErrorHandler } from '@/composables/useErrorHandler'
 import { useSignupProtection } from '@/composables/useSignupProtection'
+import { MIN_PASSWORD_LENGTH } from '@/composables/passwordRules'
 
 const router = useRouter()
 const route = useRoute()
@@ -235,7 +236,7 @@ const isFormValid = computed(() => {
   if (isRegistering.value) {
     return !!(name.value.trim() &&
       email.value.trim() &&
-      password.value.length >= 6 &&
+      password.value.length >= MIN_PASSWORD_LENGTH &&
       password.value === confirmPassword.value)
   }
   return !!(email.value.trim() && password.value.length >= 6)
