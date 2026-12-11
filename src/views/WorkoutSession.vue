@@ -11,7 +11,7 @@ import * as muscleGroupsData from '@/data/muscle-groups.json'
 import SlideOver from '@/components/SlideOver.vue'
 import CardioActivity from '@/components/CardioActivity.vue'
 import LongSessionSheet from '@/components/LongSessionSheet.vue'
-import { capRunningStints, isLongSession, minutesSince, templateAverageMinutes } from '@/composables/longSession'
+import { capRoundSeconds, isLongSession, minutesSince, templateAverageMinutes } from '@/composables/longSession'
 import { vibrate } from '@/composables/useHaptics'
 import { useSwipeToDelete } from '@/composables/useSwipeToDelete'
 import { useLongPressReorder } from '@/composables/useLongPressReorder'
@@ -39,6 +39,7 @@ import {
   isSetRunning,
   liveExerciseSeconds,
   pauseTimer,
+  setRoundSeconds,
 } from '@/composables/useCardioTimer'
 import { summarizeCardioExercise } from '@/composables/useCardioActivities'
 import { useTrainingGoals, MUSCLE_GROUP_COLORS, CARDIO_GROUP_NAME } from '@/composables/useTrainingGoals'
@@ -433,25 +434,36 @@ onUnmounted(() => clearInterval(clockTicker))
 /** A running clock counts: completing the session banks it first. */
 const canComplete = computed(() => completedSets.value > 0 || anyCardioRunning.value)
 
-/** Banks every running stopwatch, so the logged time is final. */
 /**
- * With `durationMinutes` (the long-session sheet), a stint still running is cut
- * to what's left of that duration after the time already banked: a stopwatch
- * left running on a forgotten session would otherwise bank the whole stretch.
+ * Banks every running stopwatch, so the logged time is final. With
+ * `durationMinutes` (the long-session sheet), the rounds are then cut to fit
+ * that duration, whether the clock was running or already paused: a stopwatch
+ * left on a forgotten session would otherwise keep the whole stretch.
  */
 const stopCardioTimers = (durationMinutes?: number) => {
   if (!session.value) return
   const stoppedAt = Date.now()
   const cardio = session.value.exercises.filter(ex => isCardioExercise(ex))
-  if (durationMinutes !== undefined) {
-    const running = cardio.flatMap(ex => ex.sets.filter(set => isSetRunning(set)))
-    const banked = cardio.reduce((sum, ex) => sum + ex.sets.reduce((s, set) => s + (Number(set.duration) || 0), 0), 0)
-    const stints = running.map(set => Math.max(0, (stoppedAt - (set.timerStartedAt as number)) / 1000))
-    const kept = capRunningStints(stints, banked, durationMinutes)
-    // Moving the start forward makes pauseTimer bank only what's kept
-    running.forEach((set, i) => { set.timerStartedAt = stoppedAt - kept[i] * 1000 })
-  }
   cardio.forEach(ex => pauseTimer(ex, stoppedAt))
+
+  if (durationMinutes === undefined) {
+    return
+  }
+
+  // Rounds in order across the activities, so the latest are cut first
+  const roundSeconds = cardio.flatMap(exercise => exercise.sets.map(set => Number(set.duration) || 0))
+  const keptSeconds = capRoundSeconds(roundSeconds, durationMinutes)
+
+  let roundIndex = 0
+  for (const exercise of cardio) {
+    for (let setIndex = 0; setIndex < exercise.sets.length; setIndex++) {
+      if (keptSeconds[roundIndex] < roundSeconds[roundIndex]) {
+        setRoundSeconds(exercise, setIndex, keptSeconds[roundIndex])
+      }
+
+      roundIndex++
+    }
+  }
 }
 
 /**
@@ -1040,7 +1052,7 @@ const handleCompleteWorkout = () => {
   // The sheet replaces the confirm box, so the note about removed sets goes there
   const elapsedMinutes = session.value ? minutesSince(session.value.date, Date.now()) : 0
   if (session.value && isLongSession(elapsedMinutes)) {
-    // Cardio time already banked is kept whatever is entered; a running stint isn't (see stopCardioTimers)
+    // Banked cardio time can raise where the fields start (see suggestedMinutes); saving cuts it to fit (see stopCardioTimers)
     const loggedSeconds = session.value.exercises.reduce(
       (sum, ex) => sum + ex.sets.reduce((s, set) => (isSetCounted(ex, set) ? s + setDuration(ex, set) : s), 0),
       0

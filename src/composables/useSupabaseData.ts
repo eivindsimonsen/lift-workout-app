@@ -1199,8 +1199,8 @@ const createSupabaseData = () => {
         }, 0)
       );
 
-      // Wall clock from start (or the duration the user gave), unless the
-      // logged activity time says more.
+      // The duration the user gave, or else the wall clock from the start
+      // unless the logged activity time says more.
       const wallClockMinutes = minutesSince(session.date, Date.now());
       const activeSeconds = session.exercises.reduce(
         (sum, ex) => sum + ex.sets.reduce((s, set) => (isSetCounted(ex, set) ? s + setDuration(ex, set) : s), 0),

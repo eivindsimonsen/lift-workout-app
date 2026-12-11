@@ -3,13 +3,14 @@
   import { useSheetDrag } from "@/composables/useSheetDrag";
   import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
   import { formatTotalTime } from "@/composables/useCardioActivities";
-  import { finalDurationMinutes, minutesFromFields, startedLabel, suggestedMinutes } from "@/composables/longSession";
+  import { minutesFromFields, startedLabel, suggestedMinutes } from "@/composables/longSession";
 
   /**
    * Shown instead of the «are you sure» box when a session is completed more
    * than three hours after it started — usually one left running. The fields
-   * start at the template's usual duration: «Lagre» saves what they say, «Ja, …
-   * stemmer» keeps the time since the start. Closing it does nothing.
+   * start at the template's usual duration: «Lagre» saves what they say, with
+   * the stopwatch cut to fit, and «Ja, … stemmer» keeps the time since the start.
+   * Closing it does nothing.
    */
   const props = defineProps<{
     open: boolean;
@@ -19,7 +20,7 @@
     elapsedMinutes: number;
     /** The template's usual duration; null when there's no history to go on. */
     averageMinutes: number | null;
-    /** Cardio time already banked, which is kept whatever is entered. */
+    /** Cardio time already banked; the fields start there when it's longer than usual, but within the limit. */
     loggedSeconds: number;
     /** What incomplete sets the save removes, as the confirm box says it; null when none. */
     removalNote: string | null;
@@ -55,9 +56,13 @@
   const hint = computed(() =>
     props.averageMinutes === null ? "" : `Snittet ditt for ${props.templateName} er ${formatTotalTime(props.averageMinutes * 60)}.`,
   );
-  // What will actually be saved: never less than the logged time (the wall clock doesn't apply with an entered value)
-  const savedMinutes = computed(() => finalDurationMinutes(0, props.loggedSeconds, enteredMinutes.value));
-  const saveLabel = computed(() => (enteredMinutes.value > 0 ? `Lagre ${formatTotalTime(savedMinutes.value * 60)}` : "Lagre"));
+  const saveLabel = computed(() => {
+    if (enteredMinutes.value === 0) {
+      return "Lagre";
+    }
+
+    return `Lagre ${formatTotalTime(enteredMinutes.value * 60)}`;
+  });
 
   /** Digits only, minutes at most 59 — written back to the field, so what you see is what's saved. */
   const onFieldInput = (event: Event, field: "hours" | "minutes") => {

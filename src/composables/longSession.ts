@@ -32,21 +32,34 @@ export const templateAverageMinutes = (sessions: WorkoutSession[], templateId: s
   return Math.round(usable.reduce((sum, s) => sum + s.duration, 0) / usable.length);
 };
 
-/** What the fields start at: the template's usual duration, but never less than the time already logged. */
-export const suggestedMinutes = (averageMinutes: number | null, loggedSeconds: number): number =>
-  Math.max(averageMinutes ?? FALLBACK_MINUTES, Math.round(loggedSeconds / 60));
+/**
+ * What the fields start at: the template's usual duration, or the time already
+ * logged when that's longer. Logged time over the limit is left out, since it's
+ * usually a stopwatch that ran through the forgotten stretch.
+ */
+export const suggestedMinutes = (averageMinutes: number | null, loggedSeconds: number): number => {
+  const usualMinutes = averageMinutes ?? FALLBACK_MINUTES;
+  const loggedMinutes = Math.round(loggedSeconds / 60);
+
+  if (isLongSession(loggedMinutes)) {
+    return usualMinutes;
+  }
+
+  return Math.max(usualMinutes, loggedMinutes);
+};
 
 /**
- * Stopwatch stints still running when the session is saved with an entered
- * duration share what's left of it after the time already banked, in order —
- * a clock left running on a forgotten session can't outlast the workout.
+ * Cardio rounds cut to fit a duration entered in the sheet, kept in order and
+ * the latest cut first. Running or paused, a stopwatch left on a forgotten
+ * session can't outlast the workout.
  */
-export const capRunningStints = (stintSeconds: number[], bankedSeconds: number, overrideMinutes: number): number[] => {
-  let left = Math.max(0, overrideMinutes * 60 - bankedSeconds);
-  return stintSeconds.map((stint) => {
-    const kept = Math.min(stint, left);
-    left -= kept;
-    return kept;
+export const capRoundSeconds = (roundSeconds: number[], durationMinutes: number): number[] => {
+  let secondsLeft = durationMinutes * 60;
+
+  return roundSeconds.map((seconds) => {
+    const keptSeconds = Math.min(seconds, secondsLeft);
+    secondsLeft -= keptSeconds;
+    return keptSeconds;
   });
 };
 
@@ -71,9 +84,15 @@ export const startedLabel = (start: Date, now: Date): string => {
 };
 
 /**
- * The duration to save: what the user entered, or the wall clock from the
- * start, but never less than the logged active time — a 90-minute match logged
- * afterwards took 90 minutes, not the one it took to type in.
+ * The duration to save: what the user entered in the sheet, as entered. Else the
+ * wall clock from the start, but never less than the logged active time — a
+ * 90-minute match logged afterwards took 90 minutes, not the one it took to type in.
  */
-export const finalDurationMinutes = (wallClockMinutes: number, activeSeconds: number, overrideMinutes?: number): number =>
-  Math.max(overrideMinutes ?? wallClockMinutes, Math.round(activeSeconds / 60));
+export const finalDurationMinutes = (wallClockMinutes: number, activeSeconds: number, overrideMinutes?: number): number => {
+  if (overrideMinutes !== undefined) {
+    return overrideMinutes;
+  }
+
+  const activeMinutes = Math.round(activeSeconds / 60);
+  return Math.max(wallClockMinutes, activeMinutes);
+};
