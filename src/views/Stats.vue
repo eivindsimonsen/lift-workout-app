@@ -5,9 +5,8 @@
   import { computed, ref, watch } from "vue";
   import { useHybridData } from "@/composables/useHybridData";
   import type { WorkoutSession } from "@/types/workout";
-  import { isCardioExercise, isSetCounted, setReps, setVolume, setProgressKg, formatDuration, formatDistance, formatPace } from "@/composables/useSetMetrics";
-  import { STRENGTH_MUSCLE_GROUP_NAMES, MUSCLE_GROUP_COLORS, useTrainingGoals } from "@/composables/useTrainingGoals";
-  import { useGoalStreak } from "@/composables/useGoalStreak";
+  import { isCardioExercise, isSetCounted, setReps, setVolume, formatDuration, formatDistance } from "@/composables/useSetMetrics";
+  import { STRENGTH_MUSCLE_GROUP_NAMES, MUSCLE_GROUP_COLORS } from "@/composables/useTrainingGoals";
   import { averageEffort, cardioRecords, cardioWeeks, collectCardioActivities, formatTotalTime, type CardioActivity } from "@/composables/useCardioActivities";
   import CardioWeeklyChart from "@/components/CardioWeeklyChart.vue";
   import { DEFAULT_TEMPLATE_COLOR, templateColorOf } from "@/composables/templateColors";
@@ -288,37 +287,25 @@
   // Cardio
   // ---------------------------------------------------------------------------
 
-  /** Cardio totals for the period, set by set — the achievements read these. */
+  /** Cardio totals for the period, set by set. */
   const cardioStats = computed(() => {
     let seconds = 0;
     let metres = 0;
     let sets = 0;
-    let longestDistance = 0;
-    let longestDuration = 0;
-    /** Fastest pace in seconds per km — lower is better. */
-    let bestPaceSecPerKm = Infinity;
-    const sessionIds = new Set<string>();
 
     filteredSessions.value.forEach((session) => {
       session.exercises.forEach((exercise) => {
         if (!isCardioExercise(exercise)) return;
         exercise.sets.forEach((set) => {
           if (!isSetCounted(exercise, set)) return;
-          const duration = Number(set.duration) || 0;
-          const distance = Number(set.distance) || 0;
-          seconds += duration;
-          metres += distance;
+          seconds += Number(set.duration) || 0;
+          metres += Number(set.distance) || 0;
           sets += 1;
-          longestDistance = Math.max(longestDistance, distance);
-          longestDuration = Math.max(longestDuration, duration);
-          // Only drags long enough for pace to mean anything.
-          if (distance >= 1000 && duration > 0) bestPaceSecPerKm = Math.min(bestPaceSecPerKm, (duration / distance) * 1000);
-          sessionIds.add(session.id);
         });
       });
     });
 
-    return { hasData: sets > 0, seconds, metres, sets, sessions: sessionIds.size, longestDistance, longestDuration, bestPaceSecPerKm, pace: formatPace(seconds, metres) };
+    return { hasData: sets > 0, seconds, metres };
   });
 
   /** Cardio as activities — one per cardio exercise per session — for the period. */
@@ -383,130 +370,6 @@
     if (records.bestWeek) tiles.push({ label: "Beste uke", value: formatTotalTime(records.bestWeek.seconds), detail: `Uke ${records.bestWeek.weekNumber}` });
     return tiles;
   });
-
-  // ---------------------------------------------------------------------------
-  // Achievements
-  // ---------------------------------------------------------------------------
-
-  type Achievement = { id: string; icon: string; title: string; description: string; earned: boolean };
-
-  const { hasGoals } = useTrainingGoals();
-  const { best: bestGoalStreak } = useGoalStreak();
-
-  const achievements = computed<Achievement[]>(() => {
-    const sessions = filteredSessions.value;
-    const totalSessions = sessions.length;
-    const { sets: totalSets, reps: totalReps, volume: totalVolume } = strengthTotals.value;
-
-    const uniqueExerciseIds = new Set<number>();
-    sessions.forEach((s) => s.exercises.forEach((e) => uniqueExerciseIds.add(e.exerciseId)));
-
-    const oneRmExercises = new Set<number>();
-    sessions.forEach((s) =>
-      s.exercises.forEach((e) =>
-        e.sets.forEach((set) => {
-          if (set.isCompleted && set.reps === 1 && setProgressKg(e, set) > 0) oneRmExercises.add(e.exerciseId);
-        }),
-      ),
-    );
-
-    let morningCount = 0;
-    let nightCount = 0;
-    sessions.forEach((s) => {
-      const h = new Date(s.date).getHours();
-      if (h >= 5 && h < 9) morningCount++;
-      if (h >= 20 && h <= 23) nightCount++;
-    });
-
-    const trainedMonths = new Set<string>();
-    sessions.forEach((s) => {
-      const d = new Date(s.date);
-      trainedMonths.add(`${d.getFullYear()}-${d.getMonth()}`);
-    });
-
-    const trained = muscleGroups.value.filter((g) => g.sets > 0);
-    const topShare = trained.reduce((m, g) => Math.max(m, g.pct), 0);
-    const groupsAbove15 = trained.filter((g) => g.pct >= 15).length;
-    const ranges = repRanges.value;
-
-    const all: Achievement[] = [
-      { id: "first-workout", icon: "🎬", title: "Første økt", description: "Du fullførte din første økt!", earned: totalSessions >= 1 },
-      { id: "workouts-10", icon: "🔟", title: "10 økter", description: "To-sifret antall økter!", earned: totalSessions >= 10 },
-      { id: "workouts-50", icon: "🏅", title: "50 økter", description: "Solid mengde arbeid!", earned: totalSessions >= 50 },
-      { id: "workouts-100", icon: "🥇", title: "100 økter", description: "Tresifret — imponerende!", earned: totalSessions >= 100 },
-      { id: "sets-500", icon: "⚙️", title: "500 sett", description: "Du har fullført 500 sett!", earned: totalSets >= 500 },
-      { id: "sets-2000", icon: "⚙️", title: "2000 sett", description: "Maskineri i arbeid!", earned: totalSets >= 2000 },
-      { id: "reps-1000", icon: "💪", title: "1000 reps", description: "Fire siffer med reps!", earned: totalReps >= 1000 },
-      { id: "reps-5000", icon: "💪", title: "5000 reps", description: "Fem siffer med reps!", earned: totalReps >= 5000 },
-      { id: "volume-1m", icon: "🏆", title: "1 000 000 kg totalvolum", description: "En million kilo løftet!", earned: Math.round(totalVolume) >= 1000000 },
-      { id: "1rm-first", icon: "🧱", title: "Første 1RM", description: "Du har logget en 1RM-økt (1 rep).", earned: oneRmExercises.size >= 1 },
-      { id: "1rm-5-exercises", icon: "🏋️", title: "1RM på 5 øvelser", description: "Bred styrketesting!", earned: oneRmExercises.size >= 5 },
-      { id: "variety-10", icon: "🧩", title: "Variasjon 10+", description: "Du har trent 10 forskjellige øvelser.", earned: uniqueExerciseIds.size >= 10 },
-      { id: "variety-20", icon: "🧩", title: "Variasjon 20+", description: "Bredt øvelsesutvalg!", earned: uniqueExerciseIds.size >= 20 },
-      { id: "balanced-training", icon: "⚖️", title: "Balansert trening", description: "God fordeling mellom muskelgrupper.", earned: trained.length >= 3 && topShare <= 40 && groupsAbove15 >= 3 },
-      { id: "power-lifter", icon: "💥", title: "Powerlifter", description: "Logget 1RM på alle 4 hovedøvelser.", earned: oneRmExercises.size >= 4 },
-      { id: "volume-king", icon: "👑", title: "Volumkonge", description: "Løftet over 500 000 kg totalt!", earned: Math.round(totalVolume) >= 500000 },
-      { id: "endurance-master", icon: "🏃", title: "Utholdenhetsmester", description: "Over 50 % av reps i utholdenhetsområdet.", earned: ranges.endurance >= 50 },
-      { id: "strength-focused", icon: "💪", title: "Styrke-fokusert", description: "Over 50 % av reps i styrkeområdet.", earned: ranges.strength >= 50 },
-      { id: "hypertrophy-expert", icon: "🎯", title: "Hypertrofi-ekspert", description: "Over 50 % av reps i hypertrofiområdet.", earned: ranges.hypertrophy >= 50 },
-      { id: "marathon-session", icon: "⏰", title: "Maratonøkt", description: "En økt som varte over 2 timer.", earned: sessions.some((s) => s.duration >= 120) },
-      { id: "quick-session", icon: "⚡", title: "Hurtigøkt", description: "En økt under 30 minutter.", earned: sessions.some((s) => s.duration <= 30) },
-      { id: "consistency-champion", icon: "🎖️", title: "Konsistensmester", description: "Trent i 3 forskjellige måneder.", earned: trainedMonths.size >= 3 },
-      { id: "morning-trainer", icon: "🌅", title: "Morgenhelt", description: "5 økter før kl 09.", earned: morningCount >= 5 },
-      { id: "night-owl", icon: "🌙", title: "Nattugle", description: "5 økter etter kl 20.", earned: nightCount >= 5 },
-      { id: "months-6", icon: "🗓️", title: "6 aktive måneder", description: "Halvt år med aktivitet!", earned: trainedMonths.size >= 6 },
-      { id: "months-12", icon: "🗓️", title: "12 aktive måneder", description: "Et helt år med trening!", earned: trainedMonths.size >= 12 },
-    ];
-
-    // Best streak over all history, not the year filter — a streak across New Year stays whole.
-    if (hasGoals.value) {
-      const best = bestGoalStreak.value;
-      all.push(
-        { id: "goal-streak-3", icon: "🔥", title: "3 uker på rad", description: "Ukesmålet nådd tre uker på rad.", earned: best >= 3 },
-        { id: "goal-streak-5", icon: "🔥", title: "5 uker på rad", description: "Fem uker på rad — nå er det en vane.", earned: best >= 5 },
-        { id: "goal-streak-10", icon: "⭐", title: "10 uker på rad", description: "Ti uker på rad uten å slippe.", earned: best >= 10 },
-        { id: "goal-streak-15", icon: "🌟", title: "15 uker på rad", description: "Femten uker på rad. Solid!", earned: best >= 15 },
-        { id: "goal-streak-30", icon: "💎", title: "30 uker på rad", description: "Tretti uker på rad. Respekt.", earned: best >= 30 },
-      );
-    }
-
-    // Cardio badges only appear once there's cardio to earn them with — otherwise
-    // a pure strength user would stare at a wall of permanently grey running icons.
-    const c = cardioStats.value;
-    if (c.hasData) {
-      const minutes = c.seconds / 60;
-      const km = c.metres / 1000;
-      all.push(
-        { id: "cardio-first", icon: "🏃", title: "Første kondisjonsøkt", description: "Du logget ditt første kondisjonsdrag!", earned: c.sets >= 1 },
-        { id: "cardio-10-sessions", icon: "👟", title: "10 kondisjonsøkter", description: "Kondisjon er blitt en vane.", earned: c.sessions >= 10 },
-        { id: "cardio-minutes-60", icon: "⏱️", title: "1 time kondisjon", description: "Totalt 60 minutter logget.", earned: minutes >= 60 },
-        { id: "cardio-minutes-600", icon: "⏱️", title: "10 timer kondisjon", description: "Totalt 600 minutter logget.", earned: minutes >= 600 },
-        { id: "cardio-minutes-3000", icon: "⌛", title: "50 timer kondisjon", description: "Det begynner å bli en del tid på beina.", earned: minutes >= 3000 },
-        { id: "cardio-km-10", icon: "📍", title: "10 km totalt", description: "De første ti kilometerne er unnagjort.", earned: km >= 10 },
-        { id: "cardio-km-100", icon: "🗺️", title: "100 km totalt", description: "Tresifret distanse!", earned: km >= 100 },
-        { id: "cardio-km-500", icon: "🧭", title: "500 km totalt", description: "Oslo–Trondheim på egne bein.", earned: km >= 500 },
-        { id: "cardio-long-5k", icon: "🏅", title: "5 km i strekk", description: "Ett enkelt drag på 5 km eller mer.", earned: c.longestDistance >= 5000 },
-        { id: "cardio-long-10k", icon: "🥇", title: "10 km i strekk", description: "Ett enkelt drag på 10 km eller mer.", earned: c.longestDistance >= 10000 },
-        { id: "cardio-half", icon: "🏔️", title: "Halvmaraton", description: "21,1 km i ett strekk!", earned: c.longestDistance >= 21097 },
-        { id: "cardio-marathon", icon: "🎽", title: "Maraton", description: "42,2 km i ett strekk. Respekt.", earned: c.longestDistance >= 42195 },
-        { id: "cardio-long-hour", icon: "🕐", title: "Timesøkta", description: "Ett drag på over en time.", earned: c.longestDuration >= 3600 },
-        { id: "cardio-pace-6", icon: "💨", title: "Under 6:00 per km", description: "Holdt tempoet på et drag over 1 km.", earned: c.bestPaceSecPerKm <= 360 },
-        { id: "cardio-pace-5", icon: "⚡", title: "Under 5:00 per km", description: "Det begynner å gå fort.", earned: c.bestPaceSecPerKm <= 300 },
-        { id: "cardio-pace-4", icon: "🚀", title: "Under 4:00 per km", description: "Rått tempo!", earned: c.bestPaceSecPerKm <= 240 },
-      );
-    }
-
-    return all;
-  });
-
-  /** Earned first, in their original order; the rest after. */
-  const sortedAchievements = computed(() => [...achievements.value.filter((a) => a.earned), ...achievements.value.filter((a) => !a.earned)]);
-  const earnedCount = computed(() => achievements.value.filter((a) => a.earned).length);
-
-  /** How many badges show before "Vis alle". */
-  const ACHIEVEMENTS_PREVIEW = 8;
-  const showAllAchievements = ref(false);
-  const visibleAchievements = computed(() => (showAllAchievements.value ? sortedAchievements.value : sortedAchievements.value.slice(0, ACHIEVEMENTS_PREVIEW)));
 </script>
 
 <template>
@@ -700,28 +563,6 @@
             </div>
           </dl>
         </div>
-      </section>
-
-      <!-- ── Achievements ───────────────────────────────────────────────── -->
-      <section class="st-panel">
-        <div class="st-section-head">
-          <h2 class="st-section-title">Prestasjoner</h2>
-          <span class="st-section-meta">{{ earnedCount }} av {{ achievements.length }}</span>
-        </div>
-
-        <ul class="st-badges">
-          <li v-for="badge in visibleAchievements" :key="badge.id" class="st-badge" :class="{ 'st-badge--locked': !badge.earned }">
-            <span class="st-badge__icon" aria-hidden="true">{{ badge.icon }}</span>
-            <span class="st-badge__text">
-              <span class="st-badge__title">{{ badge.title }}</span>
-              <span class="st-badge__desc">{{ badge.description }}</span>
-            </span>
-          </li>
-        </ul>
-
-        <button v-if="sortedAchievements.length > ACHIEVEMENTS_PREVIEW" type="button" class="st-more" @click="showAllAchievements = !showAllAchievements">
-          {{ showAllAchievements ? "Vis færre" : `Vis alle (${sortedAchievements.length})` }}
-        </button>
       </section>
     </template>
   </div>
@@ -1118,71 +959,5 @@
 
   .st-day--today {
     box-shadow: inset 0 0 0 2px #f1f5f9;
-  }
-
-  /* ── Achievements ────────────────────────────────────────────────────────── */
-
-  .st-badges {
-    display: grid;
-    gap: 0.25rem 1rem;
-    margin-top: 0.75rem;
-  }
-
-  @media (min-width: 640px) {
-    .st-badges {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  .st-badge {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0;
-  }
-
-  .st-badge__icon {
-    flex-shrink: 0;
-    width: 2rem;
-    font-size: 1.375rem;
-    line-height: 1;
-    text-align: center;
-  }
-
-  .st-badge__text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .st-badge__title {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: #f1f5f9;
-  }
-
-  .st-badge__desc {
-    font-size: 0.75rem;
-    color: #64748b;
-  }
-
-  /* Not yet earned: still readable as a goal, clearly not a trophy. */
-  .st-badge--locked .st-badge__icon {
-    filter: grayscale(1);
-    opacity: 0.4;
-  }
-
-  .st-badge--locked .st-badge__title {
-    color: #64748b;
-  }
-
-  .st-more {
-    min-height: auto;
-    margin-top: 0.5rem;
-    padding: 0.25rem 0;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #f97316;
-    cursor: pointer;
   }
 </style>

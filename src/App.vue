@@ -31,6 +31,7 @@
                     'nav-link-active':
                       $route.path === '/' ||
                       $route.path === '/week' ||
+                      $route.path === '/level' ||
                       $route.path.startsWith('/workout/') ||
                       $route.path.startsWith('/template/'),
                   }"
@@ -153,6 +154,7 @@
                   'nav-link-active':
                     $route.path === '/' ||
                     $route.path === '/week' ||
+                    $route.path === '/level' ||
                     $route.path.startsWith('/workout/') ||
                     $route.path.startsWith('/template/'),
                 }"
@@ -258,6 +260,9 @@
   <!-- The countdown before a session: here rather than on the home page, so it can fade out over the workout page -->
   <StartCountdown />
 
+  <!-- The XP after a session: here so it can stay over the session page -->
+  <SessionXpMoment />
+
   <!-- Test component for development -->
 </template>
 
@@ -269,13 +274,19 @@ import ErrorBoundary from '@/components/ErrorBoundary.vue'
 import ErrorToast from '@/components/ErrorToast.vue'
 import UpdateNotification from '@/components/UpdateNotification.vue'
 import StartCountdown from '@/components/StartCountdown.vue'
+import SessionXpMoment from '@/components/SessionXpMoment.vue'
 
 import OfflineIndicator from '@/components/OfflineIndicator.vue'
 import MobileBrowserBanner from '@/components/MobileBrowserBanner.vue'
 import { useErrorHandler } from '@/composables/useErrorHandler'
+import { useSessionXpSaver } from '@/composables/useSessionXpSaver'
 
 const route = useRoute()
 const workoutData = useHybridData()
+
+// Scores completed sessions that have no XP yet (levels)
+useSessionXpSaver()
+
 const { handleAuthError } = useErrorHandler()
 
 // Refs

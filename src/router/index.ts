@@ -16,6 +16,7 @@ import Profile from "@/views/Profile.vue";
 import ExerciseDetail from "@/views/ExerciseDetail.vue";
 import Exercises from "@/views/Exercises.vue";
 import WeekDetails from "@/views/WeekDetails.vue";
+import LevelDetails from "@/views/LevelDetails.vue";
 
 // Route configuration
 const routes = [
@@ -32,6 +33,7 @@ const routes = [
   { path: "/exercise/:id", name: "ExerciseDetail", component: ExerciseDetail, meta: { requiresAuth: true } },
   { path: "/exercises", name: "Exercises", meta: { requiresAuth: true }, component: Exercises },
   { path: "/week", name: "WeekDetails", component: WeekDetails, meta: { requiresAuth: true } },
+  { path: "/level", name: "LevelDetails", component: LevelDetails, meta: { requiresAuth: true } },
   // Catch-all
   { path: "/:pathMatch(.*)*", redirect: "/login" },
 ];

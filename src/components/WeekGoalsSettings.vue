@@ -5,6 +5,7 @@
   import { ref, computed, watch } from "vue";
   import SlideOver from "@/components/SlideOver.vue";
   import { useTrainingGoals, TRAINING_PLANS, STRENGTH_MUSCLE_GROUP_NAMES, MUSCLE_GROUP_COLORS, CARDIO_GROUP_NAME, type TrainingGoals, type TrainingPlanId } from "@/composables/useTrainingGoals";
+  import { getIsoWeekNumber, startOfIsoWeek } from "@/composables/useWeekStats";
 
   // ---------------------------------------------------------------------------
   // Props / Emits
@@ -21,7 +22,7 @@
   // State
   // ---------------------------------------------------------------------------
 
-  const { goals, buildFromPlan, saveGoals } = useTrainingGoals();
+  const { goals, savedGoals, isWeekLocked, hasGoals, hasStreakTarget, buildFromPlan, saveGoals } = useTrainingGoals();
 
   const MAX_SETS = 60;
   const MAX_SESSIONS = 14;
@@ -48,7 +49,7 @@
     () => props.visible,
     (open) => {
       if (!open) return;
-      draft.value = cloneGoals(goals.value);
+      draft.value = cloneGoals(savedGoals.value);
       showStrengthSets.value = false;
       isSaving.value = false;
     },
@@ -74,6 +75,59 @@
   );
 
   const activePlanName = computed(() => TRAINING_PLANS.find((p) => p.id === draft.value.planId)?.name ?? "Ingen plan valgt");
+
+  /** After the week's first session, changes wait for next Monday (the same rule as planGoalSave). */
+  const isChangeDeferred = computed(() => {
+    const hasThisWeeksGoals = hasGoals.value || hasStreakTarget.value;
+    return isWeekLocked.value && hasThisWeeksGoals;
+  });
+
+  const nextWeekNumber = computed(() => {
+    const nextMonday = startOfIsoWeek(new Date());
+    nextMonday.setDate(nextMonday.getDate() + 7);
+
+    return getIsoWeekNumber(nextMonday);
+  });
+
+  /** True when the draft's set or cardio targets differ from this week's goals. */
+  const hasTargetChanges = computed(() => {
+    const current = goals.value;
+    const groups = new Set([...Object.keys(current.setsPerMuscleGroup), ...Object.keys(draft.value.setsPerMuscleGroup)]);
+
+    for (const group of groups) {
+      const currentSets = current.setsPerMuscleGroup[group] ?? 0;
+      const draftSets = draft.value.setsPerMuscleGroup[group] ?? 0;
+
+      if (currentSets !== draftSets) {
+        return true;
+      }
+    }
+
+    const isMinutesChanged = current.cardio.minutesPerWeek !== draft.value.cardio.minutesPerWeek;
+    const isKmChanged = current.cardio.kilometresPerWeek !== draft.value.cardio.kilometresPerWeek;
+
+    return isMinutesChanged || isKmChanged;
+  });
+
+  // A session count turned on from 0 applies at once, the rest waits (planGoalSave)
+  const deferredNote = computed(() => {
+    if (!isChangeDeferred.value) {
+      return "";
+    }
+
+    const monday = `mandag (uke ${nextWeekNumber.value})`;
+    const isTurningOnStreak = goals.value.sessionsPerWeek === 0 && draft.value.sessionsPerWeek > 0;
+
+    if (!isTurningOnStreak) {
+      return `Du har trent denne uka, så endringene gjelder fra ${monday}.`;
+    }
+
+    if (!hasTargetChanges.value) {
+      return "Antall økter per uke gjelder med en gang.";
+    }
+
+    return `Antall økter per uke gjelder med en gang. Resten gjelder fra ${monday}, siden du har trent denne uka.`;
+  });
 
   const getColor = (group: string): string => MUSCLE_GROUP_COLORS[group] ?? "#6b7280";
 
@@ -333,6 +387,7 @@
     </div>
 
     <template #footer>
+      <p v-if="deferredNote" class="goals__deferred">{{ deferredNote }}</p>
       <div class="flex gap-3">
         <button
           type="button"
@@ -366,6 +421,13 @@
     font-size: 0.75rem;
     line-height: 1.4;
     color: #64748b;
+  }
+
+  .goals__deferred {
+    margin-bottom: 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: #94a3b8;
   }
 
   .goals__total {

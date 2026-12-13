@@ -45,10 +45,13 @@ import { summarizeCardioExercise } from '@/composables/useCardioActivities'
 import { useTrainingGoals, MUSCLE_GROUP_COLORS, CARDIO_GROUP_NAME } from '@/composables/useTrainingGoals'
 import { useGoalStreak, addSessionToTally, emptyTally } from '@/composables/useGoalStreak'
 import { sessionGoalRows, weekKeyOf, type SessionGoalRow } from '@/composables/goalStreak'
+import { getCompletionXp } from '@/composables/useSessionXpSaver'
+import { useSessionXpMoment } from '@/composables/useSessionXpMoment'
 
 const route = useRoute()
 const router = useRouter()
 const workoutData = useHybridData()
+const { showSessionXpMoment } = useSessionXpMoment()
 const { handleAuthError } = useErrorHandler()
 
 // State
@@ -1186,10 +1189,14 @@ const completeWorkout = async (durationMinutes?: number) => {
       exercises: exercisesToPersist
     })
 
-    await workoutData.completeWorkoutSession(sessionId, durationMinutes)
+    // The XP is saved together with the completion
+    await workoutData.completeWorkoutSession(sessionId, durationMinutes, getCompletionXp)
 
     clearLocalChanges(sessionId)
     console.log('✅ Workout completed and synced successfully')
+
+    // The XP moment shows over the session page
+    showSessionXpMoment(sessionId)
     router.push(`/session/${sessionId}`)
   } catch (error: any) {
     console.error("❌ Error completing workout:", error)

@@ -82,6 +82,31 @@ export interface WorkoutSession {
   exercises: WorkoutExercise[];
   totalVolume?: number;
   isCompleted: boolean;
+  /** XP earned, saved when the session is completed and never recomputed. Null until scored, and before the user's level start. */
+  xp?: WorkoutSessionXp | null;
+}
+
+/** What a line of a session's XP came from. */
+export type WorkoutSessionXpKind = "session" | "minutes" | "strengthSets" | "cardioMinutes" | "record" | "target" | "weekGoal" | "achievement";
+
+export type WorkoutSessionXpRecordKind = "weight" | "distance" | "duration" | "pace";
+
+/** One line of what a session earned. */
+export interface WorkoutSessionXpEntry {
+  kind: WorkoutSessionXpKind;
+  /** Exercise, target («Bryst», «Kondisjon», «Distanse») or achievement title; "" otherwise. */
+  name: string;
+  /** Minutes, sets, kg, metres, seconds, seconds per km, the target or the week number — after `kind`. */
+  amount: number;
+  recordKind: WorkoutSessionXpRecordKind | null;
+  achievementId: string | null;
+  xp: number;
+}
+
+/** The XP a session earned, stored in `workout_sessions.xp`. */
+export interface WorkoutSessionXp {
+  version: 1;
+  entries: WorkoutSessionXpEntry[];
 }
 
 export interface WorkoutExercise {

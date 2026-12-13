@@ -9,7 +9,7 @@
    */
   const props = defineProps<{
     open: boolean;
-    /** Weeks in a row with every weekly goal met. */
+    /** Weeks in a row with the planned number of sessions. */
     current: number;
     /** The longest streak so far. */
     best: number;
@@ -73,9 +73,9 @@
           </dl>
 
           <ul class="streak-sheet__rules">
-            <li><span>Nå <strong>alle ukesmålene innen søndag</strong>, så øker streaken med én.</span></li>
-            <li><span>Hvert mål teller for seg. Er du langt over på ett, veier det ikke opp for et annet.</span></li>
-            <li><span>Mangler ett mål når uka er over, starter streaken på nytt.</span></li>
+            <li><span>Fullfør <strong>antall økter du har satt for uka</strong> innen søndag, så øker streaken med én.</span></li>
+            <li><span>Alle økter med noe logget teller, både styrke og kondisjon.</span></li>
+            <li><span>Har du færre økter enn målet når uka er over, starter streaken på nytt.</span></li>
           </ul>
 
           <button type="button" class="streak-sheet__edit" @click="emit('edit-goals')">Endre ukesmål</button>

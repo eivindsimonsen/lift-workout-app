@@ -12,6 +12,7 @@
   import WeekGoalsSettings from "@/components/WeekGoalsSettings.vue";
   import ActiveSessionButton from "@/components/ActiveSessionButton.vue";
   import SwipeableCard from "@/components/SwipeableCard.vue";
+  import LevelBadge from "@/components/LevelBadge.vue";
   import { vibrate } from "@/composables/useHaptics";
   import { useGridReorder } from "@/composables/useGridReorder";
   import { useTemplateStats } from "@/composables/useTemplateStats";
@@ -137,26 +138,24 @@
   };
 
   // ---------------------------------------------------------------------------
-  // Weekly goal streak
+  // Session streak — weeks in a row with the planned number of sessions
   // ---------------------------------------------------------------------------
 
-  const { hasGoals } = useTrainingGoals();
+  const { hasGoals, hasStreakTarget } = useTrainingGoals();
   const {
-    ready: streakReady,
+    streakReady,
     current: streakCurrent,
     best: streakBest,
     chain: streakChain,
-    thisWeek,
     thisWeekKey,
     thisWeekTally,
+    thisWeekStreak,
   } = useGoalStreak();
 
-  /**
-   * The streak needs both the sessions and the exercise library; until then it's a
-   * placeholder, so a reload never flashes "0" or a half-counted week.
-   */
+  /** A placeholder until the sessions are read, so a reload never flashes "0". */
   const streakDataReady = computed(() => localReady.value && streakReady.value);
-  const showStreak = computed(() => hasGoals.value && streakDataReady.value);
+  const hasStreak = computed(() => hasGoals.value && hasStreakTarget.value);
+  const showStreak = computed(() => hasStreak.value && streakDataReady.value);
   const fadeStreak = !streakDataReady.value;
 
   const weeksLabel = (n: number): string => (n === 1 ? "uke på rad" : "uker på rad");
@@ -166,7 +165,7 @@
 
   const chainLabel = computed(() => {
     const met = streakChain.value.filter((link) => link.approved).length;
-    return `${met} av de siste ${streakChain.value.length} ukene nådd`;
+    return `${met} av de siste ${streakChain.value.length} ukene med alle øktene`;
   });
 
   // The week's first look after it's secured: show the old number, then pop to
@@ -176,7 +175,7 @@
   let celebrationTimer: number | null = null;
 
   watch(
-    () => showStreak.value && thisWeek.value.approved,
+    () => showStreak.value && thisWeekStreak.value.isReached,
     (approved) => {
       if (!approved) return;
       const marker = `${workoutData.currentUser.value?.id ?? ""}:${thisWeekKey.value}`;
@@ -248,6 +247,7 @@
           </svg>
         </div>
         <h1 class="text-2xl font-bold text-white">Økter</h1>
+        <LevelBadge class="ml-auto" />
       </div>
     </div>
 
@@ -270,8 +270,8 @@
         </span>
       </div>
 
-      <!-- Streak placeholder until both the sessions and the exercise library are in -->
-      <div v-if="hasGoals && !streakDataReady" class="week-card__streak" aria-hidden="true">
+      <!-- Streak placeholder until the sessions are read -->
+      <div v-if="hasStreak && !streakDataReady" class="week-card__streak" aria-hidden="true">
         <div class="week-card__streak-head">
           <span class="week-card__flame skeleton skeleton--circle"></span>
           <span class="week-card__streak-num"><span class="week-card__ph-bar skeleton w-5"></span></span>
@@ -285,7 +285,7 @@
         </div>
       </div>
 
-      <!-- Weekly goal streak — the chain of recent weeks, current week last -->
+      <!-- Session streak — the chain of recent weeks, current week last -->
       <div v-else-if="showStreak" :class="['week-card__streak', { 'fade-in': fadeStreak }]">
         <div class="week-card__streak-head">
           <svg class="week-card__flame" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -338,11 +338,11 @@
 
       <!--
         With goals the card ends at the day track: what is left this week lives on
-        the Ukesmål page, and each template tile shows what it adds. Without goals
-        a single line says they exist and opens the settings.
+        the Ukesmål page, and each template tile shows what it adds. Without goals,
+        or without a number of sessions for the streak, a single line opens the settings.
       -->
-      <p v-if="!hasGoals" class="week-card__setup">
-        Ingen ukesmål ennå.
+      <p v-if="!hasGoals || !hasStreakTarget" class="week-card__setup">
+        {{ hasGoals ? "Sett antall økter per uke for å starte en streak." : "Ingen ukesmål ennå." }}
         <button type="button" class="week-card__setup-btn" @click="showGoalSettings = true">
           Sett opp
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

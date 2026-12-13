@@ -15,7 +15,8 @@ export default defineConfig({
         clientsClaim: true,
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/.*/i,
+            // Not auth: an offline getUser() must fail, never return an old user from the cache
+            urlPattern: /^https:\/\/.*\.supabase\.co\/(?!auth\/).*/i,
             handler: "NetworkFirst",
             options: {
               cacheName: "supabase-cache",

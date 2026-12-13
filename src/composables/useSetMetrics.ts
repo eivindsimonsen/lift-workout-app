@@ -61,6 +61,16 @@ export const isSetLogged = (exercise: ExerciseLike, set: SetLike): boolean =>
 export const isSetCounted = (exercise: ExerciseLike, set: SetLike & { isCompleted?: unknown }): boolean =>
   Boolean(set?.isCompleted) && isSetLogged(exercise, set);
 
+/** A session counts for the streak, XP and achievements once it has a counted set. */
+export const sessionHasCountedSets = (session: Pick<WorkoutSession, "exercises">): boolean => {
+  const exercises = session.exercises ?? [];
+
+  return exercises.some((exercise) => {
+    const sets = exercise.sets ?? [];
+    return sets.some((set) => isSetCounted(exercise, set));
+  });
+};
+
 /** The weight on the bar or machine, in kg — body weight not included. */
 const typedKg = (set: SetLike): number => (weightUnitOf(set) === "lbs" ? num(set?.weight) * LBS_TO_KG : num(set?.weight));
 

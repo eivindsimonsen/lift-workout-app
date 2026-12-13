@@ -1,19 +1,34 @@
 import { computed } from "vue";
-import { useHybridData, type ExerciseIndexEntry } from "./useHybridData";
-import type { WorkoutSession } from "@/types/workout";
-import { useTrainingGoals, CARDIO_GROUP_NAME } from "./useTrainingGoals";
+import { useHybridData } from "./useHybridData";
+import { useTrainingGoals, type TrainingGoals } from "./useTrainingGoals";
 import { startOfIsoWeek } from "./useWeekStats";
-import { isSetCounted, setDuration, setDistance, isCardioExercise } from "./useSetMetrics";
+import { sessionHasCountedSets } from "./useSetMetrics";
 import {
+  addSessionToTally,
+  emptyTally,
   CHAIN_LENGTH,
   evaluateWeek,
   goalsForWeek,
+  isStreakWeekReached,
   nextMilestone as milestoneAfter,
   streakFromWeeks,
+  streakWeekProgress,
   weekKeyOf,
-  type WeekEvaluation,
-  type WeekTally,
 } from "./goalStreak";
+
+/** One week of the streak: its sessions and the goals it was judged by. */
+type StreakWeek = {
+  key: string;
+  sessions: number;
+  goals: TrainingGoals;
+  isReached: boolean;
+};
+
+export type ThisWeekStreak = {
+  sessions: number;
+  target: number;
+  isReached: boolean;
+};
 
 export interface ChainLink {
   key: string;
@@ -22,43 +37,38 @@ export interface ChainLink {
   progress: number;
 }
 
-export const emptyTally = (): WeekTally => ({ setsByGroup: {}, cardioSeconds: 0, cardioMetres: 0 });
-
-/** Adds a session's counted sets to `tally` — the one counting rule the streak and the live session share. */
-export const addSessionToTally = (tally: WeekTally, session: Pick<WorkoutSession, "exercises">, index: Map<number, ExerciseIndexEntry>): void => {
-  session.exercises?.forEach((exercise: any) => {
-    const cardio = isCardioExercise(exercise);
-    const category = cardio ? null : index.get(Number(exercise?.exerciseId))?.category;
-    exercise.sets?.forEach((set: any) => {
-      if (!isSetCounted(exercise, set)) return;
-      tally.cardioSeconds += setDuration(exercise, set);
-      tally.cardioMetres += setDistance(exercise, set);
-      if (category && category !== CARDIO_GROUP_NAME) tally.setsByGroup[category] = (tally.setsByGroup[category] ?? 0) + 1;
-    });
-  });
-};
+// The counting rules live in goalStreak; re-exported for WorkoutSession.vue.
+export { addSessionToTally, emptyTally };
 
 /**
- * Consecutive weeks where every weekly target was met, each week judged by the
- * goals that applied to it. Counting follows the same rules as `useWeekStats`.
+ * The session streak — consecutive weeks with the planned number of sessions,
+ * each week judged by the goals that applied to it — and this week's goal
+ * tallies, which count the same way as `useWeekStats`.
  */
 export const useGoalStreak = () => {
   const workoutData = useHybridData();
   const { goals, goalHistory } = useTrainingGoals();
 
-  /** Nothing resolves to a muscle group until the exercise library is loaded. */
+  /** The goal tallies need muscle groups, so they wait for the exercise library. */
   const ready = computed(() => workoutData.exerciseIndex.value.size > 0);
 
-  /** Week key → what that week contained, from one pass over every completed session. */
-  const tallies = computed(() => {
-    const byWeek = new Map<string, WeekTally>();
-    const index = workoutData.exerciseIndex.value;
+  /** The streak only counts sessions, so the sessions read from the phone are enough. */
+  const streakReady = computed(() => workoutData.localDataReady.value);
 
-    workoutData.sessions.value.forEach((session) => {
-      if (!session.isCompleted) return;
+  const completedSessions = computed(() => workoutData.sessions.value.filter((session) => session.isCompleted));
+
+  /** Week key → completed sessions with something logged. */
+  const sessionCounts = computed(() => {
+    const byWeek = new Map<string, number>();
+
+    for (const session of completedSessions.value) {
+      if (!sessionHasCountedSets(session)) {
+        continue;
+      }
+
       const key = weekKeyOf(new Date(session.date));
-      addSessionToTally(byWeek.get(key) ?? byWeek.set(key, emptyTally()).get(key)!, session, index);
-    });
+      byWeek.set(key, (byWeek.get(key) ?? 0) + 1);
+    }
 
     return byWeek;
   });
@@ -66,43 +76,84 @@ export const useGoalStreak = () => {
   /** Every week from the first session (or at least a full chain back) to now, oldest first. */
   const weeks = computed(() => {
     const thisMonday = startOfIsoWeek(new Date());
+    const currentKey = weekKeyOf(thisMonday);
+
     const first = new Date(thisMonday);
     first.setDate(first.getDate() - (CHAIN_LENGTH - 1) * 7);
 
-    tallies.value.forEach((_, key) => {
-      const [y, m, d] = key.split("-").map(Number);
-      const monday = new Date(y, m - 1, d);
-      if (monday < first) first.setTime(monday.getTime());
-    });
+    for (const key of sessionCounts.value.keys()) {
+      const [year = 0, month = 1, day = 1] = key.split("-").map(Number);
+      const monday = new Date(year, month - 1, day);
 
-    const currentKey = weekKeyOf(thisMonday);
-    const result: { key: string; evaluation: WeekEvaluation }[] = [];
+      if (monday < first) {
+        first.setTime(monday.getTime());
+      }
+    }
+
+    const result: StreakWeek[] = [];
     for (const monday = first; monday <= thisMonday; monday.setDate(monday.getDate() + 7)) {
       const key = weekKeyOf(monday);
+      const sessions = sessionCounts.value.get(key) ?? 0;
       const weekGoals = goalsForWeek(goalHistory.value, goals.value, key, currentKey);
-      result.push({ key, evaluation: evaluateWeek(tallies.value.get(key) ?? emptyTally(), weekGoals) });
+
+      result.push({
+        key,
+        sessions,
+        goals: weekGoals,
+        isReached: isStreakWeekReached(sessions, weekGoals),
+      });
     }
+
     return result;
   });
 
-  const streak = computed(() => streakFromWeeks(weeks.value.map((w) => w.evaluation.approved)));
+  const streak = computed(() => streakFromWeeks(weeks.value.map((week) => week.isReached)));
   const current = computed(() => streak.value.current);
   const best = computed(() => streak.value.best);
   const nextMilestone = computed(() => milestoneAfter(current.value));
 
-  const chain = computed<ChainLink[]>(() =>
-    weeks.value.slice(-CHAIN_LENGTH).map((w, i, all) => ({
-      key: w.key,
-      approved: w.evaluation.approved,
-      isCurrent: i === all.length - 1,
-      progress: w.evaluation.progress,
-    })),
-  );
+  const chain = computed<ChainLink[]>(() => {
+    const recent = weeks.value.slice(-CHAIN_LENGTH);
 
-  const thisWeek = computed(() => weeks.value[weeks.value.length - 1].evaluation);
-  const thisWeekKey = computed(() => weeks.value[weeks.value.length - 1].key);
+    return recent.map((week, i) => ({
+      key: week.key,
+      approved: week.isReached,
+      isCurrent: i === recent.length - 1,
+      progress: streakWeekProgress(week.sessions, week.goals),
+    }));
+  });
+
+  const currentWeek = computed(() => weeks.value[weeks.value.length - 1]);
+
+  const thisWeekStreak = computed<ThisWeekStreak>(() => {
+    const week = currentWeek.value;
+
+    return {
+      sessions: week.sessions,
+      target: week.goals.sessionsPerWeek,
+      isReached: week.isReached,
+    };
+  });
+
+  const thisWeekKey = computed(() => currentWeek.value.key);
+
   /** Completed sessions so far this week — the live session adds itself on top. */
-  const thisWeekTally = computed(() => tallies.value.get(thisWeekKey.value) ?? emptyTally());
+  const thisWeekTally = computed(() => {
+    const tally = emptyTally();
+    const index = workoutData.exerciseIndex.value;
 
-  return { ready, current, best, nextMilestone, chain, thisWeek, thisWeekKey, thisWeekTally };
+    for (const session of completedSessions.value) {
+      const isThisWeek = weekKeyOf(new Date(session.date)) === thisWeekKey.value;
+      if (isThisWeek) {
+        addSessionToTally(tally, session, index);
+      }
+    }
+
+    return tally;
+  });
+
+  /** This week's goals, judged against what the week holds so far. */
+  const thisWeek = computed(() => evaluateWeek(thisWeekTally.value, goals.value));
+
+  return { ready, streakReady, current, best, nextMilestone, chain, thisWeek, thisWeekKey, thisWeekTally, thisWeekStreak };
 };

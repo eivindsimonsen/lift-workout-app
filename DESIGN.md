@@ -42,7 +42,7 @@ Fargene er i dag hex-verdier i scoped CSS, ikke variabler. Bruk verdiene under, 
 |---|---|---|
 | Styrke, hovedhandling og valgt | `#f97316` (`primary-500`), trykket `#ea580c` | bakgrunn `#f9731618`, kant `#f9731640`, tekst `#fdba74` |
 | Kondisjon | `#06b6d4`, levende og tekst `#22d3ee` | bakgrunn `#06b6d414`, kant `#06b6d440` |
-| Fullført og mål nådd | `#22c55e` / `#4ade80` | bakgrunn `#16a34a1a`, kant `#16a34a50` |
+| Fullført, mål nådd og XP | `#22c55e` / `#4ade80`, dempet `#1f6b3a` (nivået før økta i søyler) | bakgrunn `#16a34a1a`, kant `#16a34a50` |
 | Sletting og nedgang | `#ef4444` / `#f87171` | trykket `#7f1d1d40` |
 | Pause | `#f59e0b` | Bare som tilstand på klokka |
 
@@ -199,16 +199,36 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 - «Avbryt» er en tekstknapp nederst. Den sletter økta, også når den fortsatt opprettes. Feiler starten, lukkes nedtellingen med en gang og feilmeldingen vises.
 - Telefonen vibrerer ved start, ved hvert tall og ved slutten.
 
+### Øyeblikket etter økta
+
+- [SessionXpMoment.vue](src/components/SessionXpMoment.vue) er bokstøtten til nedtellingen og står også i App.vue. «Fullfør økt» ber om det med [useSessionXpMoment.ts](src/composables/useSessionXpMoment.ts) rett før øktsiden åpnes, så det ligger over øktsiden.
+- Samme flate som nedtellingen (svart 90 % over alt, også bunnmenyen) og samme ring (13.5rem), men grønn: spor `#1f2937`, nivået før økta i dempet `#1f6b3a` og den nye XP-en i `#22c55e`. Nivåtallet står i midten (6rem / 700, `#4ade80`) med «NIVÅ» under.
+- Ringen fylles fra nivået før økta til nivået etter. Ved nytt nivå fylles den helt, tallet ruller opp til det nye nivået, og ringen fortsetter fra null. Ringen bruker høyst 2,6 sekunder, med en kort pause på full ring ved hvert nytt nivå (220 ms, men høyst 440 ms til sammen, så et hopp over mange nivåer går like fort).
+- Under ringen står «+1 300 XP» (2.25rem / 700, `#fff`) og én linje (1.125rem, `#cbd5e1`), den første som passer: «Ukesmålet nådd · 520 XP til nivå 13», «5 av 5 økter · 7 uker på rad» når økta nådde ukas antall, «Nytt nivå!», eller «520 XP til nivå 13». Så kommer brikker (`#1f2937`, tekst `#cbd5e1`, «+XP» i `#4ade80`) for hver post utenom prestasjoner.
+- **Nye prestasjoner** kommer etter tur når ringen er ferdig, som et kort i tonet grønt (`#16a34a1a`, kant `#16a34a50`): emoji, «NY PRESTASJON», tittel, beskrivelse og «+750».
+- «Fortsett» er en tekstknapp nederst. Den viser neste prestasjon, eller toner ut øyeblikket. Trykkes den mens ringen fylles, hopper ringen til slutten og den første prestasjonen vises.
+- Telefonen vibrerer når øyeblikket vises, ved nytt nivå og ved hver prestasjon. Under `prefers-reduced-motion: reduce` vises sluttilstanden med en gang, og alt bare tones inn og ut.
+- Får økta XP først senere (biblioteket er ikke lastet), eller er den ikke lagret innen 3 sekunder, vises ikke øyeblikket. «Opptjent» på øktsiden viser XP-en når den er der.
 ### Streak på forsiden
 
 - **Panelet heter «Ukesmål»** og har streaken (flamme, tall, «uker på rad», «Rekord N» når rekorden er høyere), kjeden og dagsporet. Et trykk hvor som helst i panelet åpner Ukesmål-siden. Lenka er et usynlig lag over hele panelet, og knappene i panelet ligger over laget, så de aldri havner inne i en lenke.
+- **Streaken teller økter:** en uke er nådd når den har like mange fullførte økter som «økter per uke» i ukas mål. Kjeden fylles med økter mot antallet, og feiringen kommer når antallet nås. Sett, minutter og km gir XP, men påvirker ikke streaken.
 - **(i) etter «uker på rad»** (eller «Start en ny streak»): et info-merke på 12 px i `#64748b`, hevet som en fotnote. Trykkflaten er en usynlig sirkel på 44 px. Den vises bare når den ekte streaken står der, ikke på plassholderen.
 - **Arket «Ukestreak»** ([StreakInfoSheet.vue](src/components/StreakInfoSheet.vue)) er et bunnark i arkets farger:
   - to nøkkeltall, «På rad nå» og «Rekord» (rekord 0 vises som «–»);
-  - reglene: alle ukesmålene innen søndag, hvert mål for seg (er du langt over på ett, veier det ikke opp for et annet), og ett mål som mangler når uka er over, starter streaken på nytt;
+  - reglene: antall økter du har satt for uka innen søndag, alle økter med noe logget teller (styrke og kondisjon), og færre økter enn målet når uka er over starter streaken på nytt;
   - «Endre ukesmål» i feltfargene, som lukker arket og åpner målinnstillingene.
 - **Uten ukesmål** slutter panelet med én linje: «Ingen ukesmål ennå. Sett opp ›». «Sett opp» åpner målinnstillingene direkte.
+- **Med mål, men uten antall økter per uke** finnes ingen streak. Panelet slutter da med «Sett antall økter per uke for å starte en streak. Sett opp ›», i samme stil.
+- **Målinnstillingene etter ukas første økt:** endringer gjelder fra neste mandag. Over lagre-knappen står «Du har trent denne uka, så endringene gjelder fra mandag (uke 51).» i 0.75rem, `#94a3b8`. Unntaket er antall økter per uke slått på fra 0, som gjelder med en gang: da står «Antall økter per uke gjelder med en gang.», eller med andre endringer også «Resten gjelder fra mandag (uke 51), siden du har trent denne uka.».
 - **Ukesmål-siden** viser ikke streaken. Hva som gjenstår denne uka, står i målpanelene der.
+
+### Nivåmerket (forsiden)
+
+- [LevelBadge.vue](src/components/LevelBadge.vue) står til høyre på linja med «Økter». Det er en pille (radius 999px, `#111827`, kant `#1f2937`, 36 px høy) med en liten ring og «Nivå 12» (0.75rem / 600, `#f1f5f9`). Ingen «XP igjen».
+- **Ringen** ([LevelRing.vue](src/components/LevelRing.vue), 1.6rem) fylles mot neste nivå med `#22c55e` på spor `#1f2937`, fra toppen og med runde ender. Nivåtallet står i midten (0.625rem / 700, `#fff`). Samme komponent i stor utgave (4.6rem, tall 1.75rem / 700 `#4ade80`) står på Nivå-siden.
+- Et trykk åpner Nivå-siden. Trykkflaten er 44 px høy (`::before`), selv om pillen er 36 px.
+- Til øktene og startdatoen for nivåene er lest, står samme pille med en sirkel og en strek som plassholdere.
 
 ### Panel for aktiv økt (forsiden)
 
@@ -232,11 +252,30 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 - Dagens dato får en hvit ring. Dager utenfor måneden er nesten usynlige.
 - Måneden har pilknapper i samme stil som ikonknappene. Over rutenettet står antall treningsdager og hviledager i måneden, fram til i dag. Hviledager vises som et nøytralt tall, ikke som et brudd.
 
-### Prestasjoner
+### Opptjent (øktsiden)
 
-- Kompakte rader med emoji, tittel og beskrivelse. Oppnådde merker kommer først.
-- Ikke oppnådde merker vises i gråtoner med dempet tittel, så de leses som mål og ikke som trofeer.
-- Bare de første vises, med «Vis alle (N)» for resten.
+- [SessionXpPanel.vue](src/components/SessionXpPanel.vue) er det første panelet på øktsiden, før styrke og kondisjon. Det vises bare for økter med lagret XP, ikke for økter fra før nivåene startet.
+- **Lukket som standard:** bare tittel, sum og søyle vises, så panelet tar lite plass over treningen. Hele denne delen er én knapp (inne i overskriften, med `aria-expanded`) som åpner og lukker radene under. En pil (`#64748b`) til høyre for summen snus når radene er åpne.
+- Seksjonstittelen «Opptjent» til venstre, og til høyre «+1 300» (1.25rem / 700, `#4ade80`) med enheten «XP» og pila.
+- **Søyla** viser nivået slik det var rundt økta: nivået før i dempet grønt `#1f6b3a`, det økta la til i `#22c55e`, på innfelt spor. Ga økta nytt nivå, starter søyla fra null i det nye nivået. Under står «Nivå 12 · 2 080 / 2 600 XP» («Nivå 12» i `#4ade80`) og til høyre «520 XP til nivå 13» i `#64748b`. På en smal telefon går den høyre delen hel ned på neste linje, aldri delt.
+- **Radene** følger «Rader i lister», én per post: navnet, detaljen dempet under og «+XP» til høyre i `#4ade80`. En rekord får PR-pillen, og et delmål og hele ukesmålet får den grønne pillen «Mål nådd» (bakgrunn `#16a34a1a`, kant `#16a34a50`). Prestasjoner kommer sist, med emoji og «Ny prestasjon». Summen øverst er alltid summen av radene.
+- Før nivådataene er lest, står en plassholder i panelets form, men bare for en økt som har lagret XP. Eldre økter får aldri panelet eller plassholderen.
+
+### Prestasjoner (Nivå-siden)
+
+- [LevelAchievementList.vue](src/components/LevelAchievementList.vue): kompakte rader med emoji, tittel og beskrivelse, og XP til høyre. Oppnådde merker kommer først, nyeste øverst, med «Oppnådd 3. nov.» under beskrivelsen (året bare når det ikke er i år) og «+500» i `#4ade80`.
+- Ikke oppnådde merker vises i gråtoner med dempet tittel, så de leses som mål og ikke som trofeer. XP-en de ville gitt, står i `#475569`.
+- De første 8 vises, med «Vis alle (N)» / «Vis færre».
+- Prestasjonene står bare på Nivå-siden, ikke på Statistikk. Alle starter på null ved nivåstarten, så de teller økter fra startuka, ikke hele historikken eller årsfilteret.
+
+### Nivå-siden
+
+- [LevelDetails.vue](src/views/LevelDetails.vue) på `/level`, åpnet fra nivåmerket på forsiden. Header som Ukesmål-siden: brødsmuler «Økter › Nivå», tilbake til forsiden, tittelen «Nivå» og metalinja «18 340 XP totalt».
+- **Første panel:** den store ringen ([LevelRing.vue](src/components/LevelRing.vue), 4.6rem) med nivåtallet, og ved siden av «Nivå 12» (1.25rem / 700), nivånavnet (0.875rem / 600, `#4ade80`), og så to linjer: «2 080 / 2 600 XP» (`#94a3b8`) og «520 XP til nivå 13» (`#64748b`), alltid hver for seg så teksten aldri brytes midt i. Så nøkkeltallene «Denne uka» og «Snitt per uke» med enheten «XP», og til slutt «XP per uke».
+- **XP per uke** ([LevelWeeklyChart.vue](src/components/LevelWeeklyChart.vue)) følger diagramreglene: grønne søyler (`#22c55e`) fra null for de siste 12 ukene, og uka som pågår i `#22c55e80`. Aksen navngir bare første og siste uke («Uke 39», «Uke 50»). Under står «Beste uke: 1 030 XP i uke 49».
+- **Prestasjoner** med «21 av 47» til høyre i grønt, se over.
+- **«Slik får du XP»:** rader med hva som gir XP til venstre og XP-en til høyre i `#4ade80`, hentet fra `LEVEL_XP_RULES`, så tallene aldri skiller seg fra reglene.
+- Til dataene er klare, står plassholdere i innholdets form: ring, streker, et diagramfelt og 8 prestasjonsrader. «Slik får du XP» står fra start.
 
 ### Skjema (Profil)
 

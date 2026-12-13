@@ -3,7 +3,7 @@ import { useSupabase } from "./useSupabase";
 import { useErrorHandler } from "@/composables/useErrorHandler";
 import { useIndexedDB } from "@/composables/useIndexedDB";
 import { useExercises } from "./useExercises";
-import type { WorkoutTemplate, WorkoutSession, ExerciseTrackingType, ExerciseData, ExerciseVariant } from "@/types/workout";
+import type { WorkoutTemplate, WorkoutSession, WorkoutSessionXp, ExerciseTrackingType, ExerciseData, ExerciseVariant } from "@/types/workout";
 import { isSetCounted, setDuration, setVolume, startingSetCount } from "./useSetMetrics";
 import { finalDurationMinutes, minutesSince } from "./longSession";
 
@@ -199,6 +199,38 @@ const createSupabaseData = () => {
    */
   const localDataReady = ref(false);
 
+  /**
+   * True once every session is loaded, not just the first page. XP and records are judged
+   * against the whole history, so nothing is scored before this.
+   */
+  const isSessionHistoryComplete = ref(false);
+
+  // A first sync over more than one page marks the user here until the backfill has finished,
+  // so an app closed halfway fetches the whole history again on the next start.
+  const historyIncompleteKey = (userId: string) => `lift-session-history-incomplete:${userId}`;
+
+  const markSessionHistory = (userId: string, isComplete: boolean) => {
+    isSessionHistoryComplete.value = isComplete;
+
+    try {
+      if (isComplete) {
+        localStorage.removeItem(historyIncompleteKey(userId));
+      } else {
+        localStorage.setItem(historyIncompleteKey(userId), "1");
+      }
+    } catch {
+      // Without storage the history is fetched in full each start anyway
+    }
+  };
+
+  const isSessionHistoryMarkedIncomplete = (userId: string): boolean => {
+    try {
+      return localStorage.getItem(historyIncompleteKey(userId)) === "1";
+    } catch {
+      return false;
+    }
+  };
+
   const pendingChangesCount = ref(0);
   const refreshPendingChangesCount = async () => {
     if (!indexedDB.isSupported.value || !currentUser.value) {
@@ -298,6 +330,13 @@ const createSupabaseData = () => {
             sessions.value = sanitizeSessionData(cachedData.sessions || []);
             lastSyncTime.value = cachedData.lastSync ?? null;
             localDataReady.value = true;
+
+            // A cut-off backfill: no last sync, so the next sync fetches everything again
+            const isMarkedIncomplete = isSessionHistoryMarkedIncomplete(currentUser.value.id);
+            isSessionHistoryComplete.value = !isMarkedIncomplete;
+            if (isMarkedIncomplete) {
+              lastSyncTime.value = null;
+            }
           }
         } catch (e) {
           console.warn("⚠️ Cache load failed:", e);
@@ -380,6 +419,7 @@ const createSupabaseData = () => {
             exercises,
             totalVolume: Math.round(total),
             isCompleted: s.is_completed || false,
+            xp: s.xp ?? null,
           };
         });
 
@@ -436,6 +476,12 @@ const createSupabaseData = () => {
       sessions.value = isFirstSync ? firstBatchSessions : mergeSessions(sessions.value, firstBatchSessions);
       lastSyncTime.value = Date.now();
 
+      // A first sync has the whole history unless there are more pages to backfill
+      const hasMoreSessions = isFirstSync && typeof count === "number" && count > sessions.value.length;
+      if (isFirstSync) {
+        markSessionHistory(currentUser.value.id, !hasMoreSessions);
+      }
+
       // cache write (throttled single write here)
       if (indexedDB.isSupported.value) {
         tick(seq, "cache:store:start");
@@ -454,7 +500,9 @@ const createSupabaseData = () => {
       }
 
       // Background backfill for older sessions (first sync only)
-      if (isFirstSync && typeof count === "number" && count > sessions.value.length) {
+      if (hasMoreSessions && typeof count === "number") {
+        const userId = currentUser.value.id;
+
         void (async () => {
           try {
             let from = sessions.value.length;
@@ -480,6 +528,12 @@ const createSupabaseData = () => {
 
               from = to + 1;
               await new Promise((r) => setTimeout(r, BACKFILL_BATCH_DELAY_MS));
+            }
+
+            // A page that failed leaves the history marked incomplete
+            const isStillSignedIn = currentUser.value?.id === userId;
+            if (from >= total && isStillSignedIn) {
+              markSessionHistory(userId, true);
             }
           } catch (e) {
             console.warn("⚠️ Background backfill failed:", e);
@@ -547,6 +601,7 @@ const createSupabaseData = () => {
           templates.value = [];
           sessions.value = [];
           localDataReady.value = false;
+          isSessionHistoryComplete.value = false;
           pendingChangesCount.value = 0;
           if (indexedDB.isSupported.value) {
             try {
@@ -635,6 +690,7 @@ const createSupabaseData = () => {
       templates.value = [];
       sessions.value = [];
       localDataReady.value = false;
+      isSessionHistoryComplete.value = false;
       isLoading.value = false;
       pendingChangesCount.value = 0;
     } catch (e) {
@@ -644,6 +700,7 @@ const createSupabaseData = () => {
       templates.value = [];
       sessions.value = [];
       localDataReady.value = false;
+      isSessionHistoryComplete.value = false;
       isLoading.value = false;
       pendingChangesCount.value = 0;
     }
@@ -657,6 +714,7 @@ const createSupabaseData = () => {
     templates.value = [];
     sessions.value = [];
     localDataReady.value = false;
+    isSessionHistoryComplete.value = false;
     pendingChangesCount.value = 0;
   };
 
@@ -828,6 +886,9 @@ const createSupabaseData = () => {
       isCompleted: existing.isCompleted,
       duration: existing.duration,
       totalVolume: existing.totalVolume,
+      // Saved XP stays as it is: an edit never changes what a session earned. Left out when
+      // missing, so a copy without it can't clear it in Supabase; only a resume clears it.
+      xp: existing.xp ?? undefined,
       exercises: existing.exercises.map((ex) => ({
         exerciseId: ex.exerciseId,
         name: ex.name,
@@ -1159,6 +1220,11 @@ const createSupabaseData = () => {
     if (updates.duration !== undefined) updateData.duration = Math.round(Number(updates.duration) || 0);
     if (updates.totalVolume !== undefined) updateData.total_volume = Math.round(Number(updates.totalVolume) || 0);
 
+    // Only when given: a change queued by an older version has no xp and must not clear it
+    if (updates.xp !== undefined) {
+      updateData.xp = updates.xp;
+    }
+
     const { error } = await supabase.from("workout_sessions").update(updateData).eq("id", sessionId);
     if (error) {
       console.error("❌ Error updating session in database:", error);
@@ -1185,8 +1251,16 @@ const createSupabaseData = () => {
     }
   };
 
-  /** `durationMinutes` replaces the wall clock, for a session left running (see longSession.ts). */
-  const completeWorkoutSession = async (sessionId: string, durationMinutes?: number) => {
+  /**
+   * `durationMinutes` replaces the wall clock, for a session left running (see longSession.ts).
+   * `scoreCompletedSession` gives the XP saved with it; without one, or when it returns null,
+   * the session is scored later (useSessionXpSaver).
+   */
+  const completeWorkoutSession = async (
+    sessionId: string,
+    durationMinutes?: number,
+    scoreCompletedSession?: (completed: WorkoutSession) => WorkoutSessionXp | null,
+  ) => {
     logSupabaseAccess("Complete session", sessionId);
     try {
       const session = sessions.value.find((s) => s.id === sessionId);
@@ -1208,12 +1282,23 @@ const createSupabaseData = () => {
       );
       const duration = finalDurationMinutes(wallClockMinutes, activeSeconds, durationMinutes);
 
+      // XP goes in the same save: two saves of one row could reach the queue in the wrong order
+      const completed: WorkoutSession = {
+        ...session,
+        isCompleted: true,
+        totalVolume,
+        duration,
+        xp: null,
+      };
+      const xp = scoreCompletedSession?.(completed) ?? null;
+
       // Through the queue like other saves: it updates the local state and the cache, and reaches
       // Supabase when there's a connection, so finishing also works offline.
       await updateWorkoutSessionOffline(sessionId, {
         isCompleted: true,
         totalVolume,
         duration,
+        xp: xp ?? undefined,
       });
     } catch (e) {
       console.error("❌ Error in completeWorkoutSession:", e);
@@ -1242,7 +1327,8 @@ const createSupabaseData = () => {
       sessions.value.forEach((s) => {
         if (s.id !== sessionId && !s.isCompleted) s.isCompleted = true;
       });
-      await updateWorkoutSession(sessionId, { isCompleted: false });
+      // A resumed session earns its XP again when it's completed
+      await updateWorkoutSession(sessionId, { isCompleted: false, xp: null });
     } catch (e) {
       console.error("Error in markSessionAsActive:", e);
       const { showError } = useErrorHandler();
@@ -1361,6 +1447,7 @@ const createSupabaseData = () => {
     authResolved,
     whenAuthResolved,
     localDataReady,
+    isSessionHistoryComplete,
 
     // computed
     completedSessions,

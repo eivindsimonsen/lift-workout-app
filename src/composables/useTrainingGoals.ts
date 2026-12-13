@@ -2,7 +2,8 @@ import { computed, ref, watch } from "vue";
 import { useSupabase } from "./useSupabase";
 import { useSupabaseData } from "./useSupabaseData";
 import { useErrorHandler } from "./useErrorHandler";
-import { appendGoalHistory, weekKeyOf, type GoalHistoryEntry } from "./goalStreak";
+import { goalsForThisWeek, hasStreakTarget as goalsHaveStreakTarget, msUntilNextWeek, planGoalSave, weekKeyOf, type GoalHistoryEntry } from "./goalStreak";
+import { sessionHasCountedSets } from "./useSetMetrics";
 import muscleGroupsData from "@/data/muscle-groups.json";
 
 // ---------------------------------------------------------------------------
@@ -112,8 +113,8 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     id: "cardio",
     name: "Kondisjon",
     description: "Kun kondisjon — mål settes i minutter og kilometer, ikke sett.",
-    // No fixed session count — the user decides how often.
-    sessionsPerWeek: 0,
+    // A starting point: the streak needs a number of sessions per week.
+    sessionsPerWeek: 3,
     setsPerMuscleGroup: {},
     cardio: { minutesPerWeek: 150, kilometresPerWeek: 25 },
   },
@@ -236,6 +237,49 @@ let _storedUserId: string | null = initial.userId;
 let _hydratedForUserId: string | null = null;
 let _watcherStarted = false;
 
+/**
+ * This week's key, kept current: a PWA can stay in memory over Sunday night, and a
+ * computed that read the clock once would judge Monday by last week's goals.
+ */
+const _weekKey = ref(weekKeyOf(new Date()));
+let _weekKeyWatchStarted = false;
+
+const refreshWeekKey = () => {
+  const key = weekKeyOf(new Date());
+  if (key !== _weekKey.value) {
+    _weekKey.value = key;
+  }
+};
+
+/** Refreshes the key at next Monday's midnight, then again every week. */
+const scheduleWeekKeyRefresh = () => {
+  // A second late, so the clock is safely in the new week
+  const delay = msUntilNextWeek(new Date()) + 1000;
+
+  window.setTimeout(() => {
+    refreshWeekKey();
+    scheduleWeekKeyRefresh();
+  }, delay);
+};
+
+/** Timers don't run while the app is suspended, so the key is also checked when it comes back. */
+const startWeekKeyWatch = () => {
+  if (_weekKeyWatchStarted || typeof window === "undefined") {
+    return;
+  }
+
+  _weekKeyWatchStarted = true;
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      refreshWeekKey();
+    }
+  });
+
+  window.addEventListener("focus", refreshWeekKey);
+  scheduleWeekKeyRefresh();
+};
+
 // ---------------------------------------------------------------------------
 // Composable
 // ---------------------------------------------------------------------------
@@ -276,20 +320,57 @@ export const useTrainingGoals = () => {
     );
   }
 
-  const goals = computed(() => _goals.value);
+  startWeekKeyWatch();
+
+  // Checked again here, in case the week turned while no event fired
+  const currentWeekKey = () => {
+    refreshWeekKey();
+    return _weekKey.value;
+  };
+
+  /** This week's goals — what every view judges by. Saved changes can wait for next Monday. */
+  const goals = computed(() => goalsForThisWeek(_history.value, _goals.value, _weekKey.value));
+
+  /** The latest saved goals — what the settings edit. */
+  const savedGoals = computed(() => _goals.value);
+
+  /** The Monday the saved goals start, when that is after this week. */
+  const pendingFromWeekKey = computed(() => {
+    const key = _weekKey.value;
+    const pending = _history.value.find((entry) => entry.from > key);
+
+    return pending?.from ?? null;
+  });
+
+  /** The week's goals are locked once it has a completed session with something logged. */
+  const isWeekLocked = computed(() => {
+    const key = _weekKey.value;
+
+    return userData.sessions.value.some((session) => {
+      if (!session.isCompleted) {
+        return false;
+      }
+
+      const isThisWeek = weekKeyOf(new Date(session.date)) === key;
+      return isThisWeek && sessionHasCountedSets(session);
+    });
+  });
 
   /** Total target sets across every muscle group. */
-  const totalTargetSets = computed(() => Object.values(_goals.value.setsPerMuscleGroup).reduce((sum, n) => sum + n, 0));
+  const totalTargetSets = computed(() => Object.values(goals.value.setsPerMuscleGroup).reduce((sum, n) => sum + n, 0));
 
-  const hasCardioGoal = computed(() => _goals.value.cardio.minutesPerWeek > 0 || _goals.value.cardio.kilometresPerWeek > 0);
+  const hasCardioGoal = computed(() => goals.value.cardio.minutesPerWeek > 0 || goals.value.cardio.kilometresPerWeek > 0);
 
   /** True once the user has chosen a plan with at least one target of any kind. */
-  const hasGoals = computed(() => _goals.value.planId !== "none" && (totalTargetSets.value > 0 || hasCardioGoal.value));
+  const hasGoals = computed(() => goals.value.planId !== "none" && (totalTargetSets.value > 0 || hasCardioGoal.value));
 
-  const activePlan = computed<TrainingPlan | null>(() => TRAINING_PLANS.find((p) => p.id === _goals.value.planId) ?? null);
+  /** True when this week has a number of sessions to reach — the streak needs one. */
+  const hasStreakTarget = computed(() => goalsHaveStreakTarget(goals.value));
+
+  const activePlan = computed<TrainingPlan | null>(() => TRAINING_PLANS.find((p) => p.id === goals.value.planId) ?? null);
 
   /** Target sets for a muscle group, or 0 when none is set. */
-  const getTargetSets = (muscleGroup: string): number => _goals.value.setsPerMuscleGroup[muscleGroup] ?? 0;
+  const getTargetSets = (muscleGroup: string): number => goals.value.setsPerMuscleGroup[muscleGroup] ?? 0;
 
   /** Builds a goals object from a preset without persisting it. */
   const buildFromPlan = (planId: TrainingPlanId): TrainingGoals => {
@@ -304,13 +385,17 @@ export const useTrainingGoals = () => {
   };
 
   /**
-   * Persists goals locally, then to Supabase `user_metadata`.
+   * Persists goals locally, then to Supabase `user_metadata`. After the week's
+   * first session they apply from next Monday (`planGoalSave`).
    * Returns true when the remote write succeeded. A failed sync is a warning,
    * not an error — the values are already saved on this device.
    */
   const saveGoals = async (next: TrainingGoals): Promise<boolean> => {
     const normalized = normalizeGoals(next);
-    const history = appendGoalHistory(_history.value, _goals.value, normalized, weekKeyOf(new Date()));
+
+    // The key first, so this week's goals and the lock are read for the right week
+    const weekKey = currentWeekKey();
+    const history = planGoalSave(_history.value, goals.value, normalized, weekKey, isWeekLocked.value);
     _goals.value = normalized;
     _history.value = history;
 
@@ -339,6 +424,10 @@ export const useTrainingGoals = () => {
 
   return {
     goals,
+    savedGoals,
+    pendingFromWeekKey,
+    isWeekLocked,
+    hasStreakTarget,
     goalHistory,
     hasGoals,
     hasCardioGoal,

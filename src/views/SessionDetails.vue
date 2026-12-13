@@ -8,6 +8,7 @@
   import type { WorkoutExercise, WorkoutSession, WorkoutSet } from "@/types/workout";
   import Breadcrumbs from "@/components/Breadcrumbs.vue";
   import CardioActivitySummary from "@/components/CardioActivitySummary.vue";
+  import SessionXpPanel from "@/components/SessionXpPanel.vue";
   import { isCardioExercise, isSetCounted, setReps, setVolume, setProgressKg, setWeightParts, setWeightText } from "@/composables/useSetMetrics";
   import { formatTotalTime } from "@/composables/useCardioActivities";
   import { MUSCLE_GROUP_COLORS } from "@/composables/useTrainingGoals";
@@ -348,6 +349,9 @@
     </div>
 
     <template v-else-if="session">
+      <!-- What the session earned: only sessions with saved XP -->
+      <SessionXpPanel :session-id="session.id" />
+
       <template v-for="section in sections" :key="section">
         <!-- Strength: one panel — figures, exercises, then how it was spread -->
         <section v-if="section === 'strength'" class="sd-panel">

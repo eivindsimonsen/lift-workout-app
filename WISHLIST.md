@@ -46,7 +46,7 @@ PR-øyeblikk for kondisjon: raskeste 5 km og 10 km, beste tempo og lengste dista
 
 ### Øvelsesbiblioteket offline
 
-Biblioteket lagres ikke på telefonen i dag. Uten dekning vises verken streaken eller målene, og Ukesmål-siden står på «Laster øvelser…».
+Biblioteket lagres ikke på telefonen i dag. Uten dekning vises ikke målene, Ukesmål-siden står på «Laster øvelser…», og en økt som fullføres, får XP-en sin først når biblioteket er lastet.
 
 - [useExercises](src/composables/useExercises.ts) henter rett fra Supabase. Biblioteket kan lagres i IndexedDB (`LIFTDB`), som maler og økter.
 - Biblioteket er privat per bruker (`15_`), akkurat som maler og økter, så kopien på telefonen trenger bare brukerens egne øvelser.
@@ -59,6 +59,14 @@ Last ned all treningshistorikk som CSV, så dataene er dine uansett hva som skje
 - Én rad per sett: dato, økt, øvelse, settnummer, vekt og enhet, reps, tid, distanse og anstrengelse.
 - Øvelsesnavn slås opp gjennom `exerciseIndex`, siden en id kan peke på både en øvelse og en variant.
 - Knappen hører trolig hjemme på Profil.
+
+### Toppliste
+
+Sammenlign nivå og XP med andre, først de to som bruker appen.
+
+- XP er lagret per økt i `workout_sessions.xp` (`17_`), så en toppliste kan summere `xp` per bruker. Begge starter på null ved nivåstarten, så summen er en rettferdig start. Det krever en visning eller funksjon i Supabase, siden RLS bare lar hver bruker lese sine egne økter.
+- Lås XP-tallene (`LEVEL_XP_RULES` i [levelRules.ts](src/composables/levelRules.ts)) før topplista kommer, så tallene kan sammenlignes over tid.
+- Avklar: hvem som er med (venner, alle), og om det er totalen eller XP denne uka som teller.
 
 ## Vurdert og valgt bort
 

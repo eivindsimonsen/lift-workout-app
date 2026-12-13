@@ -187,6 +187,7 @@ export const useHybridData = () => {
     authResolved: userData.authResolved,
     whenAuthResolved: userData.whenAuthResolved,
     localDataReady: userData.localDataReady,
+    isSessionHistoryComplete: userData.isSessionHistoryComplete,
 
     // Exercise data from Supabase (via useExercises)
     exercises: exercisesStore.exercises,
