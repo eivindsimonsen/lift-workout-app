@@ -104,14 +104,25 @@ export type LevelLedger = {
 
 const LEVEL_TITLES = ["Nybegynner", "Mosjonist", "Dedikert", "Erfaren", "Veteran", "Legende"];
 
+// From this level on, every level costs the same, so a level-up keeps coming at a steady pace
+const FLAT_COST_FROM_LEVEL = 30;
+
 /** XP from the start of `level` to the next one. */
 export const getXpForNextLevel = (level: number): number => {
-  return 1000 + 500 * level;
+  const pricedLevel = Math.min(level, FLAT_COST_FROM_LEVEL);
+  return 1000 + 500 * pricedLevel;
 };
 
 /** Total XP at which `level` starts. */
 export const getXpAtLevelStart = (level: number): number => {
-  return (level - 1) * (1000 + 250 * level);
+  if (level <= FLAT_COST_FROM_LEVEL) {
+    return (level - 1) * (1000 + 250 * level);
+  }
+
+  const xpAtFlatStart = getXpAtLevelStart(FLAT_COST_FROM_LEVEL);
+  const levelsAboveFlatStart = level - FLAT_COST_FROM_LEVEL;
+
+  return xpAtFlatStart + levelsAboveFlatStart * getXpForNextLevel(FLAT_COST_FROM_LEVEL);
 };
 
 /** One title per ten levels. */
