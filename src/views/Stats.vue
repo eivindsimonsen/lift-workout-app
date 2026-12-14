@@ -273,16 +273,6 @@
     return { strength: pct(reps.strength), hypertrophy: pct(reps.hypertrophy), endurance: pct(reps.endurance) };
   });
 
-  const VOLUME_MILESTONES = [5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
-
-  const volumeMilestone = computed(() => {
-    const current = Math.max(0, Math.round(strengthTotals.value.volume));
-    const top = VOLUME_MILESTONES[VOLUME_MILESTONES.length - 1];
-    const next = VOLUME_MILESTONES.find((t) => current < t) ?? top;
-    const isMax = current >= top;
-    return { current, next, isMax, pct: isMax ? 100 : Math.min(100, Math.round((current / next) * 100)) };
-  });
-
   // ---------------------------------------------------------------------------
   // Cardio
   // ---------------------------------------------------------------------------
@@ -506,18 +496,6 @@
               <span class="st-range__label">Utholdenhet 13+</span>
             </div>
           </div>
-        </div>
-
-        <div class="st-divider">
-          <div class="st-milestone__head">
-            <h3 class="st-sub-title">Volummilepæl</h3>
-            <span class="st-milestone__value">
-              {{ formatNumber(volumeMilestone.current) }}
-              <span class="st-share__soft">/ {{ formatNumber(volumeMilestone.next) }} kg</span>
-            </span>
-          </div>
-          <div class="st-track st-track--thick"><div class="st-fill st-fill--strength" :style="{ width: volumeMilestone.pct + '%' }"></div></div>
-          <p class="st-sub-hint">{{ volumeMilestone.isMax ? "Du har nådd høyeste milepæl. Rått!" : `${volumeMilestone.pct} % av veien til neste milepæl` }}</p>
         </div>
       </section>
 
@@ -806,26 +784,17 @@
     overflow: hidden;
   }
 
-  .st-track--thick {
-    height: 0.5rem;
-    margin-top: 0.5rem;
-  }
-
   /* Square at the start, 4px-rounded at the data end. */
   .st-fill {
     height: 100%;
     border-radius: 0 4px 4px 0;
   }
 
-  .st-fill--strength {
-    background: #f97316;
-  }
-
   .st-fill--cardio {
     background: #06b6d4;
   }
 
-  /* ── Rep ranges and milestone ────────────────────────────────────────────── */
+  /* ── Rep ranges ──────────────────────────────────────────────────────────── */
 
   .st-ranges {
     display: grid;
@@ -851,21 +820,6 @@
     font-size: 0.6875rem;
     line-height: 1.3;
     color: #64748b;
-  }
-
-  .st-milestone__head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .st-milestone__value {
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: #fff;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
 
   /* ── Calendar ────────────────────────────────────────────────────────────── */

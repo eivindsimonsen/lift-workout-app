@@ -1,15 +1,21 @@
 <script lang="ts" setup>
   /**
-   * The moment after a session: the ring fills with the XP the session gave, then any
-   * new achievements one at a time.
+   * The moment after a session: the XP counts up chip by chip, then each new
+   * achievement slides into a row and adds its XP. The ring follows the count.
    */
-  import { computed, onBeforeUnmount, ref, watch } from "vue";
+  import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
   import { useLevel, type LevelSessionXp } from "@/composables/useLevel";
   import { useGoalStreak } from "@/composables/useGoalStreak";
   import { useSessionXpMoment } from "@/composables/useSessionXpMoment";
   import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
   import { vibrate } from "@/composables/useHaptics";
-  import { getLevelEntryText, type LevelProgress } from "@/composables/levelRules";
+  import { getLevelEntryText, getLevelProgress, type LevelProgress } from "@/composables/levelRules";
+  import {
+    buildSessionXpMomentSteps,
+    getCountShare,
+    getSessionXpMomentPacing,
+    type SessionXpMomentStep,
+  } from "@/composables/sessionXpMomentSteps";
   import type { LevelAchievement } from "@/composables/levelAchievements";
 
   type MomentChip = {
@@ -18,47 +24,40 @@
     xp: number;
   };
 
-  /** One turn of the ring inside one level. `base` is the muted part from before the session. */
-  type RingLap = {
-    level: number;
-    base: number;
-    from: number;
-    to: number;
-  };
+  type ChipStep = Extract<SessionXpMomentStep, { kind: "chip" }>;
+  type AchievementStep = Extract<SessionXpMomentStep, { kind: "achievement" }>;
 
   /** How long the session's XP may take to appear before the moment is skipped. */
   const XP_WAIT_MS = 3000;
 
-  // The ring takes about this long per full turn, within these bounds in total
-  const MS_PER_TURN = 1100;
-  const MIN_RING_MS = 700;
-  const MAX_RING_MS = 2600;
-
-  // A short pause on the full ring before it starts over in the new level.
-  // The pauses share a total, so a jump of many levels doesn't drag on.
-  const LEVEL_UP_PAUSE_MS = 220;
-  const MAX_PAUSE_TOTAL_MS = 440;
+  // Pauses around the counting; the pace of each step is in sessionXpMomentSteps
+  const START_PAUSE_MS = 450;
+  const BEFORE_ACHIEVEMENTS_PAUSE_MS = 650;
 
   const { ready, getSessionXp } = useLevel();
   const { thisWeekStreak, current: streakWeeks } = useGoalStreak();
   const { momentRequest } = useSessionXpMoment();
 
   const overlayEl = ref<HTMLElement | null>(null);
+  const cardRowEl = ref<HTMLElement | null>(null);
   const isOpen = ref(false);
 
-  const xp = ref(0);
-  const line = ref("");
+  // Where the session started, and how much of its XP has been counted so far
+  const xpBefore = ref(0);
+  const levelBefore = ref(1);
+  const shareBefore = ref(0);
+  const countedXp = ref(0);
+  const isCounting = ref(false);
+
+  const finalLine = ref("");
   const chips = ref<MomentChip[]>([]);
+  const litChipCount = ref(0);
+
+  // Every card is in the row from the start, hidden until its turn, so the row has its full height at once
   const cards = ref<LevelAchievement[]>([]);
-
-  // -1 until the ring is done; then the index of the achievement on show
-  const cardIndex = ref(-1);
-
-  const ringLevel = ref(1);
-  const ringBase = ref(0);
-  const ringShare = ref(0);
-
-  const card = computed(() => cards.value[cardIndex.value] ?? null);
+  const shownCardCount = ref(0);
+  const shownCards = computed(() => cards.value.slice(0, shownCardCount.value));
+  const activeCardIndex = ref(0);
 
   useBodyScrollLock(() => isOpen.value, overlayEl);
 
@@ -86,7 +85,7 @@
     return `${weeks} uker på rad`;
   };
 
-  /** The line under the XP: the week goal, the session count, a new level, or what's left. */
+  /** The line under the XP once it's counted: the week goal, the session count, a new level, or what's left. */
   const buildSessionLine = (sessionXp: LevelSessionXp): string => {
     const hasWeekGoal = sessionXp.entries.some((entry) => entry.kind === "weekGoal");
     if (hasWeekGoal) {
@@ -107,81 +106,60 @@
     return toNextLevelText(sessionXp.after);
   };
 
-  const buildChips = (sessionXp: LevelSessionXp): MomentChip[] => {
-    const list: MomentChip[] = [];
-
-    sessionXp.entries.forEach((entry, index) => {
-      if (entry.kind === "achievement") {
-        return;
-      }
-
-      list.push({
-        key: `${entry.kind}-${index}`,
-        text: getLevelEntryText(entry).chip,
-        xp: entry.xp,
-      });
-    });
-
-    return list;
+  const buildChip = (step: ChipStep, index: number): MomentChip => {
+    return {
+      key: `${step.entry.kind}-${index}`,
+      text: getLevelEntryText(step.entry).chip,
+      xp: step.xp,
+    };
   };
 
   // ---------------------------------------------------------------------------
-  // Ring
+  // The count, with the ring and the line drawn from it
   // ---------------------------------------------------------------------------
 
-  /** The turns from one level and share to another: up to the full ring, then on from 0. */
-  const buildLaps = (before: LevelProgress, after: LevelProgress): RingLap[] => {
-    if (after.level === before.level) {
-      return [
-        {
-          level: before.level,
-          base: before.share,
-          from: before.share,
-          to: after.share,
-        },
-      ];
+  // Whole XP only, so the number and the line never show decimals mid-count
+  const shownXp = computed(() => Math.round(countedXp.value));
+
+  const progress = computed(() => getLevelProgress(xpBefore.value + shownXp.value));
+
+  const ringLevel = computed(() => progress.value.level);
+  const ringShare = computed(() => progress.value.share);
+
+  // The muted part from before the session, until the count reaches a new level
+  const ringBase = computed(() => {
+    if (ringLevel.value !== levelBefore.value) {
+      return 0;
     }
 
-    const laps: RingLap[] = [
-      {
-        level: before.level,
-        base: before.share,
-        from: before.share,
-        to: 1,
-      },
-    ];
+    return shareBefore.value;
+  });
 
-    for (let level = before.level + 1; level < after.level; level++) {
-      laps.push({
-        level,
-        base: 0,
-        from: 0,
-        to: 1,
-      });
+  const xpText = computed(() => `${formatPlus(shownXp.value)} XP`);
+
+  const line = computed(() => {
+    if (!isCounting.value) {
+      return finalLine.value;
     }
 
-    laps.push({
-      level: after.level,
-      base: 0,
-      from: 0,
-      to: after.share,
-    });
+    if (ringLevel.value > levelBefore.value) {
+      return "Nytt nivå!";
+    }
 
-    return laps;
-  };
+    return toNextLevelText(progress.value);
+  });
+
+  // Muted part from before the session, then the new XP after it; pathLength is 100
+  const baseDash = computed(() => `${ringBase.value * 100} 100`);
+  const gainDash = computed(() => `${Math.max(ringShare.value - ringBase.value, 0) * 100} 100`);
+  const gainOffset = computed(() => -ringBase.value * 100);
+
+  // Round caps draw a dot even for a zero-length dash
+  const hasBase = computed(() => ringBase.value > 0);
+  const hasGain = computed(() => ringShare.value > ringBase.value);
 
   const isReducedMotion = (): boolean => {
     return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  };
-
-  const easeOutCubic = (t: number): number => {
-    return 1 - Math.pow(1 - t, 3);
-  };
-
-  const showLap = (lap: RingLap, share: number) => {
-    ringLevel.value = lap.level;
-    ringBase.value = lap.base;
-    ringShare.value = share;
   };
 
   // Every run gets a number, so a closed or replaced run can tell it's no longer current
@@ -209,22 +187,28 @@
     cancelAnimationFrame(frame);
   };
 
-  /** Moves the ring's share from `lap.from` to `lap.to` over `ms`. */
-  const animateLap = (lap: RingLap, ms: number, isLast: boolean, run: number): Promise<void> => {
-    return new Promise((resolve) => {
-      const startTime = performance.now();
+  /** Adds `xp` to the count over `ms`. A new level on the way gives a buzz. */
+  const countUp = (xp: number, ms: number, run: number): Promise<void> => {
+    const from = countedXp.value;
+    const startTime = performance.now();
 
+    return new Promise((resolve) => {
       const step = (now: number) => {
         if (isStale(run)) {
           resolve();
           return;
         }
 
-        const progressShare = ms > 0 ? Math.min((now - startTime) / ms, 1) : 1;
-        const eased = isLast ? easeOutCubic(progressShare) : progressShare;
-        showLap(lap, lap.from + (lap.to - lap.from) * eased);
+        const elapsedMs = now - startTime;
+        const levelBeforeFrame = ringLevel.value;
 
-        if (progressShare < 1) {
+        countedXp.value = from + xp * getCountShare(elapsedMs, ms);
+
+        if (ringLevel.value > levelBeforeFrame) {
+          vibrate([100, 50, 100]);
+        }
+
+        if (elapsedMs < ms) {
           frame = requestAnimationFrame(step);
           return;
         }
@@ -236,79 +220,120 @@
     });
   };
 
-  // Where the ring ends, so «Fortsett» can skip to it
-  let finalLap: RingLap | null = null;
+  // ---------------------------------------------------------------------------
+  // The achievement row
+  // ---------------------------------------------------------------------------
 
-  const playRing = async (laps: RingLap[], run: number) => {
-    const lastLap = laps[laps.length - 1];
-    if (!lastLap) {
+  /** Scrolls the row so the card at `index` sits in the middle. */
+  const scrollToCard = (index: number) => {
+    const row = cardRowEl.value;
+    const cardEl = row?.children.item(index);
+    if (!row || !(cardEl instanceof HTMLElement)) {
       return;
     }
 
-    finalLap = lastLap;
+    const left = cardEl.offsetLeft - (row.clientWidth - cardEl.clientWidth) / 2;
 
-    const isLevelUp = laps.length > 1;
+    row.scrollTo({
+      left,
+      behavior: isReducedMotion() ? "auto" : "smooth",
+    });
+    activeCardIndex.value = index;
+  };
 
-    if (isReducedMotion()) {
-      showLap(lastLap, lastLap.to);
-      if (isLevelUp) {
-        vibrate([100, 50, 100]);
-      }
+  /** The dots follow the card nearest the middle while the row is swiped. */
+  const onCardRowScroll = () => {
+    const row = cardRowEl.value;
+    if (!row) {
       return;
     }
 
-    const totalLength = laps.reduce((sum, lap) => sum + (lap.to - lap.from), 0);
-    const totalMs = Math.min(Math.max(totalLength * MS_PER_TURN, MIN_RING_MS), MAX_RING_MS);
+    const rowMiddle = row.scrollLeft + row.clientWidth / 2;
+    let nearestIndex = 0;
+    let nearestDistance = Infinity;
 
-    const levelUps = laps.length - 1;
-    const pauseMs = Math.min(LEVEL_UP_PAUSE_MS, MAX_PAUSE_TOTAL_MS / Math.max(levelUps, 1));
-
-    for (const [index, lap] of laps.entries()) {
-      const isLast = index === laps.length - 1;
-      const lapMs = totalLength > 0 ? (totalMs * (lap.to - lap.from)) / totalLength : 0;
-
-      await animateLap(lap, lapMs, isLast, run);
-      if (isStale(run)) {
+    Array.from(row.children).forEach((child, index) => {
+      if (!(child instanceof HTMLElement)) {
         return;
       }
 
-      if (!isLast) {
-        await wait(pauseMs);
-      }
-    }
+      const cardMiddle = child.offsetLeft + child.clientWidth / 2;
+      const distance = Math.abs(cardMiddle - rowMiddle);
 
-    if (isLevelUp) {
-      vibrate([100, 50, 100]);
-    }
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+
+    // The hidden cards further out never count as the active one
+    const lastShownIndex = Math.max(shownCardCount.value - 1, 0);
+    activeCardIndex.value = Math.min(nearestIndex, lastShownIndex);
   };
 
-  // Muted part from before the session, then the new XP after it; pathLength is 100
-  const baseDash = computed(() => `${ringBase.value * 100} 100`);
-  const gainDash = computed(() => `${Math.max(ringShare.value - ringBase.value, 0) * 100} 100`);
-  const gainOffset = computed(() => -ringBase.value * 100);
+  const getCardClasses = (index: number) => {
+    const isShown = index < shownCardCount.value;
+    const isNew = isCounting.value && index === shownCardCount.value - 1;
 
-  // Round caps draw a dot even for a zero-length dash
-  const hasBase = computed(() => ringBase.value > 0);
-  const hasGain = computed(() => ringShare.value > ringBase.value);
+    return [
+      "moment__card",
+      {
+        "moment__card--shown": isShown,
+        "moment__card--new": isNew,
+      },
+    ];
+  };
+
+  const showNextCard = async () => {
+    shownCardCount.value += 1;
+
+    await nextTick();
+    scrollToCard(shownCardCount.value - 1);
+  };
 
   // ---------------------------------------------------------------------------
-  // Open, advance and close
+  // Open, run and close
   // ---------------------------------------------------------------------------
 
-  const open = () => {
+  const open = (sessionXp: LevelSessionXp, chipSteps: ChipStep[], achievementSteps: AchievementStep[]): number => {
     currentRun += 1;
     clearTimers();
 
-    cardIndex.value = -1;
+    xpBefore.value = sessionXp.before.totalXp;
+    levelBefore.value = sessionXp.before.level;
+    shareBefore.value = sessionXp.before.share;
+    countedXp.value = 0;
+    isCounting.value = true;
+
+    finalLine.value = buildSessionLine(sessionXp);
+    chips.value = chipSteps.map(buildChip);
+    litChipCount.value = 0;
+    cards.value = achievementSteps.map((step) => step.achievement);
+    shownCardCount.value = 0;
+    activeCardIndex.value = 0;
+
     isOpen.value = true;
     vibrate(100);
 
     return currentRun;
   };
 
-  const showNextCard = () => {
-    cardIndex.value += 1;
-    vibrate([60, 40, 60]);
+  /** The count lands on the saved XP, which also holds achievements that no longer have a card. */
+  const finish = (sessionXp: LevelSessionXp) => {
+    countedXp.value = sessionXp.xp;
+    isCounting.value = false;
+  };
+
+  /** Without motion: everything as it ends, at once. */
+  const showEnd = (sessionXp: LevelSessionXp) => {
+    litChipCount.value = chips.value.length;
+    shownCardCount.value = cards.value.length;
+    finish(sessionXp);
+
+    const isNewLevel = sessionXp.after.level > sessionXp.before.level;
+    if (isNewLevel) {
+      vibrate([100, 50, 100]);
+    }
   };
 
   /** Resolves with the session's XP once it's saved and the level data is read, or null after the wait. */
@@ -352,61 +377,61 @@
       return;
     }
 
-    const run = open();
+    const steps = buildSessionXpMomentSteps(sessionXp.entries, sessionXp.achievements);
+    const chipSteps = steps.filter((step): step is ChipStep => step.kind === "chip");
+    const achievementSteps = steps.filter((step): step is AchievementStep => step.kind === "achievement");
 
-    xp.value = sessionXp.xp;
-    line.value = buildSessionLine(sessionXp);
-    chips.value = buildChips(sessionXp);
-    cards.value = sessionXp.achievements;
+    const run = open(sessionXp, chipSteps, achievementSteps);
 
-    const laps = buildLaps(sessionXp.before, sessionXp.after);
-    const [firstLap] = laps;
-    if (firstLap) {
-      showLap(firstLap, firstLap.from);
+    if (isReducedMotion()) {
+      showEnd(sessionXp);
+      return;
     }
 
-    await playRing(laps, run);
+    const pacing = getSessionXpMomentPacing(chipSteps.length, achievementSteps.length);
+
+    // The XP from the session itself, chip by chip
+    await wait(START_PAUSE_MS);
+
+    for (const step of chipSteps) {
+      if (isStale(run)) {
+        return;
+      }
+
+      litChipCount.value += 1;
+      await countUp(step.xp, pacing.chipCountMs, run);
+      await wait(pacing.chipPauseMs);
+    }
+
+    // Then each new achievement slides in and adds its XP
+    if (achievementSteps.length > 0) {
+      await wait(BEFORE_ACHIEVEMENTS_PAUSE_MS);
+    }
+
+    for (const step of achievementSteps) {
+      if (isStale(run)) {
+        return;
+      }
+
+      await showNextCard();
+      vibrate([60, 40, 60]);
+      await countUp(step.xp, pacing.achievementCountMs, run);
+      await wait(pacing.achievementPauseMs);
+    }
+
     if (isStale(run)) {
       return;
     }
 
-    if (cards.value.length > 0) {
-      showNextCard();
-    }
+    finish(sessionXp);
   };
 
+  /** «Fortsett» closes, also in the middle of the count. */
   const close = () => {
     currentRun += 1;
     clearTimers();
 
     isOpen.value = false;
-  };
-
-  /** Stops the ring where it would have ended. */
-  const skipRing = () => {
-    currentRun += 1;
-    clearTimers();
-
-    if (finalLap) {
-      showLap(finalLap, finalLap.to);
-    }
-  };
-
-  /** «Fortsett»: the next achievement, or out when there are no more. */
-  const proceed = () => {
-    const hasNextCard = cardIndex.value + 1 < cards.value.length;
-    if (!hasNextCard) {
-      close();
-      return;
-    }
-
-    // Tapped while the ring still fills: the achievements aren't skipped
-    const isRingDone = cardIndex.value >= 0;
-    if (!isRingDone) {
-      skipRing();
-    }
-
-    showNextCard();
   };
 
   watch(momentRequest, (request) => {
@@ -448,32 +473,53 @@
           <span class="moment__level-label">Nivå</span>
         </div>
 
-        <p class="moment__xp">{{ formatPlus(xp) }} XP</p>
-        <p class="moment__line" aria-live="polite">{{ line }}</p>
+        <p class="moment__xp">{{ xpText }}</p>
+        <!-- Quiet while it changes every frame, so a screen reader reads it once, when the count is done -->
+        <p class="moment__line" :aria-live="isCounting ? 'off' : 'polite'">{{ line }}</p>
 
         <ul v-if="chips.length > 0" class="moment__chips">
-          <li v-for="chip in chips" :key="chip.key" class="moment__chip">
+          <li v-for="(chip, index) in chips" :key="chip.key" :class="['moment__chip', { 'moment__chip--lit': index < litChipCount }]">
             {{ chip.text }}
             <span class="moment__chip-xp">{{ formatPlus(chip.xp) }}</span>
           </li>
         </ul>
 
-        <!-- New achievements, one at a time -->
-        <Transition name="moment-card" mode="out-in">
-          <div v-if="card" :key="card.id" class="moment__card" aria-live="polite">
-            <span class="moment__card-icon" aria-hidden="true">{{ card.icon }}</span>
+        <!-- New achievements: every card holds its place from the start and slides in on its turn,
+             so nothing above moves. The row can be swiped once the count is done. -->
+        <div v-if="cards.length > 0" class="moment__achievements">
+          <div
+            ref="cardRowEl"
+            :class="['moment__cards', { 'moment__cards--counting': isCounting }]"
+            aria-live="polite"
+            @scroll.passive="onCardRowScroll">
+            <div v-for="(achievement, index) in cards" :key="achievement.id" :class="getCardClasses(index)">
+              <span class="moment__card-icon" aria-hidden="true">{{ achievement.icon }}</span>
 
-            <div class="moment__card-text">
-              <span class="moment__card-label">Ny prestasjon</span>
-              <span class="moment__card-title">{{ card.title }}</span>
-              <span class="moment__card-desc">{{ card.description }}</span>
+              <div class="moment__card-text">
+                <span class="moment__card-label">Ny prestasjon</span>
+                <span class="moment__card-title">{{ achievement.title }}</span>
+                <span class="moment__card-desc">{{ achievement.description }}</span>
+              </div>
+
+              <span class="moment__card-xp">{{ formatPlus(achievement.xp) }}</span>
             </div>
-
-            <span class="moment__card-xp">{{ formatPlus(card.xp) }}</span>
           </div>
-        </Transition>
 
-        <button type="button" class="moment__continue" @click="proceed">Fortsett</button>
+          <!-- The line for the dots is kept from the start when there will be two cards or more -->
+          <div v-if="cards.length > 1" class="moment__dots">
+            <template v-if="shownCards.length > 1">
+              <button
+                v-for="(achievement, index) in shownCards"
+                :key="achievement.id"
+                type="button"
+                :class="['moment__dot', { 'moment__dot--active': index === activeCardIndex }]"
+                :aria-label="`Prestasjon ${index + 1} av ${shownCards.length}`"
+                @click="scrollToCard(index)"></button>
+            </template>
+          </div>
+        </div>
+
+        <button type="button" class="moment__continue" @click="close">Fortsett</button>
       </div>
     </div>
   </Transition>
@@ -490,6 +536,7 @@
     justify-content: center;
     padding: 2rem 1.25rem;
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: rgb(0 0 0 / 0.9);
   }
 
@@ -577,12 +624,14 @@
 
   /* ── Text and chips ──────────────────────────────────────────────────────── */
 
+  /* Tabular figures, so the number doesn't jitter while it counts */
   .moment__xp {
     margin-top: 1.75rem;
     font-size: 2.25rem;
     font-weight: 700;
     line-height: 1.2;
     color: #fff;
+    font-variant-numeric: tabular-nums;
   }
 
   .moment__line {
@@ -599,6 +648,7 @@
     margin-top: 1rem;
   }
 
+  /* Muted until its XP is counted */
   .moment__chip {
     display: inline-flex;
     align-items: center;
@@ -606,28 +656,105 @@
     padding: 0.25rem 0.625rem;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #cbd5e1;
-    background: #1f2937;
+    color: #64748b;
+    background: #111827;
     border-radius: 999px;
+    transition:
+      color 0.2s ease-out,
+      background-color 0.2s ease-out;
   }
 
   .moment__chip-xp {
+    color: #475569;
+    transition: color 0.2s ease-out;
+  }
+
+  .moment__chip--lit {
+    color: #cbd5e1;
+    background: #1f2937;
+    animation: moment-chip-lit 0.3s ease-out;
+  }
+
+  .moment__chip--lit .moment__chip-xp {
     color: #4ade80;
   }
 
-  /* ── Achievement card ────────────────────────────────────────────────────── */
+  @keyframes moment-chip-lit {
+    50% {
+      transform: scale(1.06);
+    }
+  }
+
+  /* ── Achievement row ─────────────────────────────────────────────────────── */
+
+  .moment__achievements {
+    width: 100%;
+    margin-top: 1.25rem;
+  }
+
+  /* The row runs to the screen edges, past the overlay's padding, so the cards get room */
+  .moment__cards {
+    position: relative;
+    display: flex;
+    gap: 0.5rem;
+    margin: 0 -1.25rem;
+    padding: 0.375rem 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  /* Spacers at both ends let a lone, first or last card rest in the middle.
+     Padding can't: its percentages count from the parent, the cards' from the row. */
+  .moment__cards::before,
+  .moment__cards::after {
+    content: "";
+    flex: 0 0 calc((100% - 75%) / 2 - 0.5rem);
+  }
+
+  .moment__cards::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* No swiping into the hidden cards while they're still coming; the row scrolls itself */
+  .moment__cards--counting {
+    overflow-x: hidden;
+  }
 
   .moment__card {
     display: flex;
+    flex: 0 0 75%;
     align-items: center;
     gap: 0.875rem;
-    width: 100%;
-    margin-top: 1.25rem;
     padding: 0.875rem 1rem;
     text-align: left;
     background: #16a34a1a;
     border: 1px solid #16a34a50;
     border-radius: 0.875rem;
+    scroll-snap-align: center;
+    visibility: hidden;
+    transition: box-shadow 0.3s ease-out;
+  }
+
+  /* The slide-in starts when the card's turn comes, not when the row is drawn */
+  .moment__card--shown {
+    visibility: visible;
+    animation: moment-card-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* The card being counted lights up */
+  .moment__card--new {
+    box-shadow:
+      0 0 0 2px #22c55e88,
+      0 0 12px #22c55e44;
+  }
+
+  @keyframes moment-card-in {
+    from {
+      opacity: 0;
+      transform: translateX(60px) scale(0.96);
+    }
   }
 
   .moment__card-icon {
@@ -644,6 +771,7 @@
   }
 
   .moment__card-label {
+    white-space: nowrap;
     font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -668,6 +796,43 @@
     font-size: 1rem;
     font-weight: 700;
     color: #4ade80;
+  }
+
+  /* The dots are buttons with a bigger tap area than the dot they draw */
+  .moment__dots {
+    display: flex;
+    justify-content: center;
+    /* As tall as the dots will be: style.css gives every button 44 px to tap */
+    min-height: 44px;
+    margin-top: 0.25rem;
+  }
+
+  .moment__dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.5rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .moment__dot::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    background: #334155;
+    border-radius: 999px;
+    transition:
+      width 0.2s ease-out,
+      background-color 0.2s ease-out;
+  }
+
+  .moment__dot--active::before {
+    width: 1rem;
+    background: #4ade80;
   }
 
   /* ── Continue ────────────────────────────────────────────────────────────── */
@@ -721,35 +886,16 @@
     transform: translateY(-60%);
   }
 
-  .moment-card-enter-active {
-    transition:
-      opacity 0.26s ease-out,
-      transform 0.26s ease-out;
-  }
-
-  .moment-card-leave-active {
-    transition:
-      opacity 0.16s ease-in,
-      transform 0.16s ease-in;
-  }
-
-  .moment-card-enter-from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-
-  .moment-card-leave-to {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-
-  /* Fades only, without rolling or gliding */
+  /* Fades only, without rolling, gliding or popping */
   @media (prefers-reduced-motion: reduce) {
     .moment-level-enter-from,
-    .moment-level-leave-to,
-    .moment-card-enter-from,
-    .moment-card-leave-to {
+    .moment-level-leave-to {
       transform: none;
+    }
+
+    .moment__card--shown,
+    .moment__chip--lit {
+      animation: none;
     }
   }
 </style>
