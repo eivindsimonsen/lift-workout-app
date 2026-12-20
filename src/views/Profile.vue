@@ -31,13 +31,14 @@
   const bodyweightInput = ref("");
   /** The body weight in kg, as stored in user_metadata.bodyweight. The field only shows it, so kg ↔ lbs never changes it. */
   const bodyweightKg = ref<number | null>(null);
-  /** The units chosen in the form; saved with “Save changes”. */
+  /** The units chosen in the form; saved with “Save units”. */
   const draftUnits = ref<UnitPreferences>({ ...units.value });
   const currentPassword = ref("");
   const newPassword = ref("");
   const confirmPassword = ref("");
 
   const isUpdatingProfile = ref(false);
+  const isUpdatingUnits = ref(false);
   const isUpdatingPassword = ref(false);
 
   // Subscription — visual only for now; everyone is on the free plan.
@@ -134,23 +135,90 @@
     return `Bodyweight must be between ${BODYWEIGHT_MIN_KG} and ${BODYWEIGHT_MAX_KG} kg`;
   };
 
+  /** The saved body weight in kg, or null when there is none. */
+  const storedBodyweightKg = computed<number | null>(() => {
+    const bodyweight = Number(currentUser.value?.user_metadata?.bodyweight);
+    if (bodyweight > 0) {
+      return bodyweight;
+    }
+
+    return null;
+  });
+
+  /** The typed body weight with two decimals, so 180 lbs reads as 180 again and not 179.9. */
+  const roundedBodyweightKg = computed<number | null>(() => {
+    const typedKg = bodyweightKg.value;
+    if (typedKg === null) {
+      return null;
+    }
+
+    return Math.round(typedKg * 100) / 100;
+  });
+
+  /** “Save units” stays dimmed until a unit or the body weight differs from what is saved. */
+  const hasUnitsChanges = computed(() => {
+    const hasBodyweightChange = roundedBodyweightKg.value !== storedBodyweightKg.value;
+    const hasUnitsChange = !isSameUnits(draftUnits.value, units.value);
+
+    return hasBodyweightChange || hasUnitsChange;
+  });
+
   // ---------------------------------------------------------------------------
   // Profile
   // ---------------------------------------------------------------------------
 
-  const initializeProfileData = async () => {
+  type ProfileMetadata = Record<string, unknown>;
+
+  /** Name, email and phone from Supabase Auth. */
+  const loadPersonalInfo = () => {
     const user = workoutData.currentUser.value;
-    if (!user) return;
-    // Profile data (name, email, phone) comes from Supabase Auth.
+    if (!user) {
+      return;
+    }
+
     profileName.value = user.user_metadata?.name || "";
     profileEmail.value = user.email || ""; // Always the auth e-mail — changing it requires verification.
     phoneNumber.value = user.user_metadata?.phone || "";
-    const bodyweight = Number(user.user_metadata?.bodyweight);
+  };
+
+  /** The saved units and body weight. Kept apart from the personal info, so saving one panel never clears typing in the other. */
+  const loadUnitsForm = () => {
     draftUnits.value = { ...units.value };
-    bodyweightKg.value = bodyweight > 0 ? bodyweight : null;
+    bodyweightKg.value = storedBodyweightKg.value;
     bodyweightInput.value = bodyweightText(bodyweightKg.value, draftUnits.value.weight);
+  };
+
+  const initializeProfileData = () => {
+    loadPersonalInfo();
+    loadUnitsForm();
+
     subscriptionType.value = "free";
     subscriptionStatus.value = "active";
+  };
+
+  /** Saves the keys to user_metadata (Supabase merges them with the rest); false when Supabase refused. */
+  const saveUserMetadata = async (metadata: ProfileMetadata): Promise<boolean> => {
+    const { error: authError } = await supabase.auth.updateUser({ data: metadata });
+    if (authError) {
+      console.error("Error updating auth user metadata:", authError);
+      return false;
+    }
+
+    // Reflect the change at once, then refresh from Supabase for the canonical copy.
+    const user = workoutData.currentUser.value;
+    if (user) {
+      user.user_metadata = {
+        ...user.user_metadata,
+        ...metadata,
+      };
+    }
+
+    const { data, error: refreshError } = await supabase.auth.getUser();
+    if (!refreshError && data.user) {
+      workoutData.currentUser.value = data.user;
+    }
+
+    return true;
   };
 
   /** Saves name and phone to the auth metadata, and starts an e-mail change if it differs. */
@@ -164,54 +232,26 @@
       const currentPhone = phoneNumber.value.trim();
       const currentEmail = profileEmail.value.trim();
 
-      // Empty clears it; anything else must be a believable body weight, checked in kg.
-      const typedKg = bodyweightKg.value;
-      const isBodyweightValid = typedKg === null || (Number.isFinite(typedKg) && typedKg >= BODYWEIGHT_MIN_KG && typedKg <= BODYWEIGHT_MAX_KG);
-      if (!isBodyweightValid) {
-        showWarning(bodyweightRangeWarning(draftUnits.value.weight));
-        return;
-      }
-
-      // Two decimals, so 180 lbs reads as 180 again and not 179.9
-      const currentBodyweight = typedKg === null ? null : Math.round(typedKg * 100) / 100;
-      const storedBodyweight = Number(user.user_metadata?.bodyweight) > 0 ? Number(user.user_metadata.bodyweight) : null;
-
       const hasNameChange = currentName !== (user.user_metadata?.name || "");
       const hasPhoneChange = currentPhone !== (user.user_metadata?.phone || "");
-      const hasBodyweightChange = currentBodyweight !== storedBodyweight;
       const hasEmailChange = currentEmail !== user.email;
-      const hasUnitsChange = !isSameUnits(draftUnits.value, units.value);
 
-      if (!hasNameChange && !hasPhoneChange && !hasBodyweightChange && !hasEmailChange && !hasUnitsChange) {
+      if (!hasNameChange && !hasPhoneChange && !hasEmailChange) {
         showWarning("No changes to save");
         return;
       }
 
-      if (hasNameChange || hasPhoneChange || hasBodyweightChange || hasUnitsChange) {
-        const metadata = {
+      if (hasNameChange || hasPhoneChange) {
+        const metadata: ProfileMetadata = {
           name: currentName,
           phone: currentPhone,
-          bodyweight: currentBodyweight,
-          units: { ...draftUnits.value },
         };
-        const { error: authError } = await supabase.auth.updateUser({ data: metadata });
-        if (authError) {
-          console.error("Error updating auth user metadata:", authError);
+
+        const isSaved = await saveUserMetadata(metadata);
+        if (!isSaved) {
           handleAuthError({ message: "Couldn't update your profile. Try again." });
           return;
         }
-
-        applyUnits(metadata.units);
-
-        // Reflect the change at once, then refresh from Supabase for the canonical copy.
-        if (workoutData.currentUser.value) {
-          workoutData.currentUser.value.user_metadata = { ...workoutData.currentUser.value.user_metadata, ...metadata };
-        }
-        const {
-          data: { user: refreshedUser },
-          error: refreshError,
-        } = await supabase.auth.getUser();
-        if (!refreshError && refreshedUser) workoutData.currentUser.value = refreshedUser;
       }
 
       if (hasEmailChange) {
@@ -229,12 +269,53 @@
         showSuccess("Profile updated!");
       }
 
-      await initializeProfileData();
+      loadPersonalInfo();
     } catch (error: any) {
       console.error("Error updating profile:", error);
       handleAuthError(error);
     } finally {
       isUpdatingProfile.value = false;
+    }
+  };
+
+  /** Saves the units and the body weight; the units apply to the whole app at once. */
+  const updateUnits = async () => {
+    if (!workoutData.currentUser.value) {
+      return;
+    }
+
+    // Empty clears it; anything else must be a believable body weight, checked in kg.
+    const typedKg = roundedBodyweightKg.value;
+    const isBodyweightInRange = typedKg !== null && Number.isFinite(typedKg) && typedKg >= BODYWEIGHT_MIN_KG && typedKg <= BODYWEIGHT_MAX_KG;
+    if (typedKg !== null && !isBodyweightInRange) {
+      showWarning(bodyweightRangeWarning(draftUnits.value.weight));
+      return;
+    }
+
+    isUpdatingUnits.value = true;
+
+    try {
+      const savedUnits: UnitPreferences = { ...draftUnits.value };
+      const metadata: ProfileMetadata = {
+        bodyweight: typedKg,
+        units: savedUnits,
+      };
+
+      const isSaved = await saveUserMetadata(metadata);
+      if (!isSaved) {
+        handleAuthError({ message: "Couldn't save your units. Try again." });
+        return;
+      }
+
+      applyUnits(savedUnits);
+      showSuccess("Units saved!");
+
+      loadUnitsForm();
+    } catch (error: any) {
+      console.error("Error updating units:", error);
+      handleAuthError(error);
+    } finally {
+      isUpdatingUnits.value = false;
     }
   };
 
@@ -300,8 +381,8 @@
     }
   };
 
-  onMounted(async () => {
-    await initializeProfileData();
+  onMounted(() => {
+    initializeProfileData();
   });
 </script>
 
@@ -318,6 +399,7 @@
 
     <!-- Loading -->
     <div v-if="isLoading" class="space-y-4 animate-pulse">
+      <div class="pf-panel h-72"></div>
       <div class="pf-panel h-72"></div>
       <div class="pf-panel h-64"></div>
     </div>
@@ -342,65 +424,6 @@
             <input v-model="phoneNumber" type="tel" autocomplete="tel" class="input-field w-full" placeholder="+1 555 123 4567" />
             <span class="pf-hint">Used for account recovery.</span>
           </label>
-          <div class="pf-field">
-            <label class="pf-label" for="pf-bodyweight">Bodyweight <span class="pf-label__soft">optional</span></label>
-            <!-- kg/lbs here is the weight unit for the whole app, not just the body weight -->
-            <div class="pf-unit-field">
-              <input
-                id="pf-bodyweight"
-                v-model="bodyweightInput"
-                type="text"
-                inputmode="decimal"
-                class="input-field w-full"
-                :placeholder="draftUnits.weight === 'lbs' ? 'e.g. 182' : 'e.g. 82.5'"
-                @input="onBodyweightInput" />
-              <div class="pf-seg" role="group" aria-label="Weight unit">
-                <button
-                  v-for="unit in WEIGHT_UNITS"
-                  :key="unit"
-                  type="button"
-                  class="pf-seg__option"
-                  :class="{ 'pf-seg__option--on': draftUnits.weight === unit }"
-                  :aria-pressed="draftUnits.weight === unit"
-                  @click="setWeightUnit(unit)">
-                  {{ unit }}
-                </button>
-              </div>
-            </div>
-            <span class="pf-hint">Added to the volume of exercises you log with “+&nbsp;bodyweight”, like dips and pull-ups.</span>
-          </div>
-          <div class="pf-field">
-            <div class="pf-unit-row">
-              <span class="pf-label">Distance</span>
-              <div class="pf-seg" role="group" aria-label="Distance">
-                <button
-                  v-for="unit in DISTANCE_UNITS"
-                  :key="unit"
-                  type="button"
-                  class="pf-seg__option"
-                  :class="{ 'pf-seg__option--on': draftUnits.distance === unit }"
-                  :aria-pressed="draftUnits.distance === unit"
-                  @click="setDistanceUnit(unit)">
-                  {{ unit }}
-                </button>
-              </div>
-            </div>
-            <div class="pf-unit-row">
-              <span class="pf-label">Date format</span>
-              <div class="pf-seg" role="group" aria-label="Date format">
-                <button
-                  v-for="dateFormat in DATE_FORMATS"
-                  :key="dateFormat"
-                  type="button"
-                  class="pf-seg__option"
-                  :class="{ 'pf-seg__option--on': draftUnits.dateFormat === dateFormat }"
-                  :aria-pressed="draftUnits.dateFormat === dateFormat"
-                  @click="setDateFormat(dateFormat)">
-                  {{ dateFormatSample(dateFormat) }}
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
 
         <div class="pf-actions">
@@ -413,6 +436,89 @@
               Saving…
             </span>
             <span v-else>Save changes</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Units and body weight -->
+      <section class="pf-panel">
+        <h2 class="pf-section-title">Units</h2>
+
+        <div class="pf-unit-rows">
+          <!-- kg/lbs is the weight unit for the whole app, not just the body weight -->
+          <div class="pf-unit-row">
+            <span class="pf-unit-row__label">Weight</span>
+            <div class="pf-seg" role="group" aria-label="Weight unit">
+              <button
+                v-for="unit in WEIGHT_UNITS"
+                :key="unit"
+                type="button"
+                class="pf-seg__option"
+                :class="{ 'pf-seg__option--on': draftUnits.weight === unit }"
+                :aria-pressed="draftUnits.weight === unit"
+                @click="setWeightUnit(unit)">
+                {{ unit }}
+              </button>
+            </div>
+          </div>
+          <div class="pf-unit-row">
+            <span class="pf-unit-row__label">Distance</span>
+            <div class="pf-seg" role="group" aria-label="Distance unit">
+              <button
+                v-for="unit in DISTANCE_UNITS"
+                :key="unit"
+                type="button"
+                class="pf-seg__option"
+                :class="{ 'pf-seg__option--on': draftUnits.distance === unit }"
+                :aria-pressed="draftUnits.distance === unit"
+                @click="setDistanceUnit(unit)">
+                {{ unit }}
+              </button>
+            </div>
+          </div>
+          <div class="pf-unit-row">
+            <span class="pf-unit-row__label">Date format</span>
+            <div class="pf-seg" role="group" aria-label="Date format">
+              <button
+                v-for="dateFormat in DATE_FORMATS"
+                :key="dateFormat"
+                type="button"
+                class="pf-seg__option"
+                :class="{ 'pf-seg__option--on': draftUnits.dateFormat === dateFormat }"
+                :aria-pressed="draftUnits.dateFormat === dateFormat"
+                @click="setDateFormat(dateFormat)">
+                {{ dateFormatSample(dateFormat) }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pf-field pf-bodyweight">
+          <label class="pf-label" for="pf-bodyweight">Bodyweight <span class="pf-label__soft">optional</span></label>
+          <div class="pf-suffix-field">
+            <input
+              id="pf-bodyweight"
+              v-model="bodyweightInput"
+              type="text"
+              inputmode="decimal"
+              class="input-field pf-suffix-field__input w-full"
+              :placeholder="draftUnits.weight === 'lbs' ? 'e.g. 182' : 'e.g. 82.5'"
+              @input="onBodyweightInput" />
+            <span class="pf-suffix-field__unit" aria-hidden="true">{{ draftUnits.weight }}</span>
+          </div>
+          <span class="pf-hint">Added to the volume of exercises you log with “+&nbsp;bodyweight”, like dips and pull-ups.</span>
+        </div>
+
+        <div class="pf-actions">
+          <button type="button" class="btn-secondary pf-action" :disabled="isUpdatingUnits || !hasUnitsChanges" @click="updateUnits">
+            <span v-if="isUpdatingUnits" class="flex items-center gap-2">
+              <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              Saving…
+            </span>
+            <span v-else>Save units</span>
           </button>
         </div>
       </section>
@@ -578,12 +684,10 @@
     color: #64748b;
   }
 
-  /* ── Units: kg/lbs on the body weight field, distance and date format under it ── */
+  /* ── Units: one row per setting, the toggle to the right ─────────────────── */
 
-  .pf-unit-field {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+  .pf-unit-rows {
+    margin-top: 0.5rem;
   }
 
   .pf-unit-row {
@@ -591,31 +695,79 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    min-height: 2.5rem;
+    min-height: 3rem;
+    border-bottom: 1px solid #1f293780;
   }
 
+  .pf-unit-row:last-child {
+    border-bottom: 0;
+  }
+
+  .pf-unit-row__label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #e2e8f0;
+  }
+
+  /* Small pill toggle; the rows around it are tall enough to tap. */
   .pf-seg {
     display: inline-flex;
     flex-shrink: 0;
     padding: 2px;
-    background: #0d1117;
+    background: #0b1220;
     border: 1px solid #1f2937;
     border-radius: 999px;
   }
 
   .pf-seg__option {
-    min-width: 3rem;
-    padding: 0.375rem 0.75rem;
-    font-size: 0.8125rem;
+    /* The global 44px touch-target minimum would make the pill tall and clunky. */
+    min-width: 2.75rem;
+    min-height: 0;
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    color: #94a3b8;
+    color: #64748b;
     border-radius: 999px;
+    transition:
+      color 0.15s,
+      background 0.15s;
   }
 
   .pf-seg__option--on {
-    color: #fdba74;
-    background: #f9731618;
-    box-shadow: inset 0 0 0 1px #f9731640;
+    color: #fff;
+    background: #334155;
+  }
+
+  @media (hover: hover) {
+    .pf-seg__option:not(.pf-seg__option--on):hover {
+      color: #cbd5e1;
+    }
+  }
+
+  .pf-bodyweight {
+    margin-top: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid #1f2937;
+  }
+
+  /* The unit sits inside the field, after the number. */
+  .pf-suffix-field {
+    position: relative;
+  }
+
+  .pf-suffix-field__input {
+    padding-right: 3.25rem;
+  }
+
+  .pf-suffix-field__unit {
+    position: absolute;
+    top: 50%;
+    right: 1rem;
+    transform: translateY(-50%);
+    font-size: 0.875rem;
+    color: #94a3b8;
+    pointer-events: none;
   }
 
   .pf-actions {

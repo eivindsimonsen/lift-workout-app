@@ -17,19 +17,15 @@ import {
   isSetCounted,
   setLoadKg,
   setProgressKg,
-  setVolume,
-  setsText,
 } from '@/composables/useSetMetrics'
 import { useUnits } from '@/composables/useUnits'
 import { formatAverageWeightNumber, toWeightUnit } from '@/composables/unitFormat'
 import { startOfIsoWeek, getIsoWeekNumber } from '@/composables/useWeekStats'
 import { getMuscleGroupColor, getMuscleGroupLabel } from '@/data/muscleGroups'
 import { openGoogleSearch } from '@/composables/googleSearch'
+import { templateColorOf } from '@/composables/templateColors'
 import {
-  MIN_PACE_DISTANCE_M,
-  activityPace,
   averageEffort,
-  cardioRecords,
   cardioWeeks,
   collectCardioActivities,
   formatTotalTime,
@@ -116,31 +112,9 @@ const {
   formatNumber,
   formatDate: formatDateIn,
   formatDistance,
-  formatPace,
   formatVolume,
-  formatVolumeNumber,
   formatWeight,
-  formatWeightNumber,
-  setWeightParts,
 } = useUnits()
-
-const formatDate = (date: Date): string => {
-  const d = new Date(date)
-  if (isNaN(d.getTime())) return ''
-  return formatDateIn(d, { day: 'numeric', month: 'short' })
-}
-
-/** "Thu 15 Oct" or "Thu, Oct 15" — with the year only when it isn't this one. */
-const formatSessionDate = (date: Date): string => {
-  const d = new Date(date)
-  const sameYear = d.getFullYear() === new Date().getFullYear()
-  return formatDateIn(d, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  })
-}
 
 /** Average load per rep, one decimal, in the preferred unit. */
 const formatPerRep = (kg: number): string => {
@@ -232,6 +206,70 @@ const sessionCountLabel = computed(() => {
   return isCardio.value
     ? `${n} ${n === 1 ? 'activity' : 'activities'}`
     : `${n} ${n === 1 ? 'session' : 'sessions'}`
+})
+
+// ---------------------------------------------------------------------------
+// History: the sessions with this exercise, as on the History page
+// ---------------------------------------------------------------------------
+
+/** Rows shown before “Show all”. */
+const HISTORY_FIRST_ROWS = 6
+
+const showAllHistory = ref(false)
+
+type HistoryRow = {
+  id: string
+  name: string
+  /** The template's colour as it is now; grey when it has none or was deleted. */
+  color: string
+  /** "Thu 15 Oct, 18:42 · 1 hr 5 min" */
+  meta: string
+}
+
+const templatesById = computed(() => {
+  const entries = workoutData.templates.value.map((template) => [template.id, template] as const)
+  return new Map(entries)
+})
+
+/** "Thu 15 Oct, 18:42" or "Thu, Oct 15, 6:42 PM", like the History page; the year only when it isn't this one. */
+const formatSessionDateTime = (date: Date): string => {
+  const isThisYear = date.getFullYear() === new Date().getFullYear()
+  const yearOption: Intl.DateTimeFormatOptions = isThisYear ? {} : { year: 'numeric' }
+
+  return formatDateIn(date, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...yearOption,
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
+const createHistoryRow = (session: WorkoutSession): HistoryRow => {
+  const template = session.templateId ? templatesById.value.get(session.templateId) : null
+  const dateText = formatSessionDateTime(new Date(session.date))
+  const durationText = formatTotalTime(session.duration * 60)
+
+  return {
+    id: session.id,
+    name: session.templateName,
+    color: templateColorOf(template),
+    meta: `${dateText} · ${durationText}`,
+  }
+}
+
+/** Newest first, strength and cardio alike. */
+const historyRows = computed<HistoryRow[]>(() => {
+  return sessionsWithExercise.value.map(({ session }) => createHistoryRow(session))
+})
+
+const visibleHistory = computed(() => {
+  if (showAllHistory.value) {
+    return historyRows.value
+  }
+
+  return historyRows.value.slice(0, HISTORY_FIRST_ROWS)
 })
 
 // ---------------------------------------------------------------------------
@@ -367,22 +405,8 @@ const progressOptions = computed<ApexOptions>(() => ({
 }))
 
 // ---------------------------------------------------------------------------
-// Strength: records, volume, recent sessions
+// Strength: volume
 // ---------------------------------------------------------------------------
-
-const REP_TARGETS = [1, 3, 4, 6, 8, 10, 12, 14]
-
-/** Heaviest weight lifted for exactly N reps. */
-const prBoard = computed(() =>
-  REP_TARGETS.map((reps) => {
-    let best: Performance | null = null
-    performances.value.forEach((p) => {
-      if (p.reps === reps && (!best || p.weight > best.weight)) best = p
-    })
-    const record = best as Performance | null
-    return { reps, weight: record?.weight ?? null, date: record?.date ?? null }
-  })
-)
 
 const volumeStats = computed(() => {
   const byWeek = new Map<number, number>()
@@ -453,41 +477,6 @@ const intensityWeeks = computed(() => {
     }))
 })
 
-/**
- * The last few sessions with this exercise, each led by its heaviest set —
- * reading down the list shows the progression. Every set is one tap away in
- * the session itself.
- */
-const recentSessions = computed(() =>
-  sessionsWithExercise.value
-    .map(({ session, entry }) => {
-      const sets = (entry.sets || []).filter((set: any) => isSetCounted(entry, set))
-      // Heaviest by weight; on equal weight, more reps wins.
-      const top = sets.reduce(
-        (best: { weight: number; reps: number; set: any }, set: any) => {
-          const weight = setProgressKg(entry, set)
-          const reps = Number(set.reps)
-          return weight > best.weight || (weight === best.weight && reps > best.reps)
-            ? { weight, reps, set }
-            : best
-        },
-        { weight: 0, reps: 0, set: null }
-      )
-      return {
-        id: session.id,
-        name: session.templateName,
-        date: new Date(session.date),
-        // "BW + 10" / "45.4" — as the set list in the session shows it
-        topWeight: top.set ? setWeightParts(top.set) : { value: '0', unit: units.value.weight },
-        topReps: top.reps,
-        volume: sets.reduce((sum: number, set: any) => sum + setVolume(entry, set), 0),
-        count: sets.length,
-      }
-    })
-    .filter((s) => s.count > 0)
-    .slice(0, 5)
-)
-
 // ---------------------------------------------------------------------------
 // Cardio
 // ---------------------------------------------------------------------------
@@ -499,8 +488,6 @@ const cardioActivities = computed<CardioActivity[]>(() => {
     sameId(a.exerciseId, exercise.value.id)
   )
 })
-
-const recentCardio = computed(() => cardioActivities.value.slice(0, 8))
 
 const cardioWeekly = computed(() => cardioWeeks(cardioActivities.value, new Date(), WEEKS_TO_SHOW))
 
@@ -521,42 +508,6 @@ const cardioStats = computed(() => {
   if (effort !== null)
     stats.push({ label: 'Avg effort', value: `${formatNumber(effort, 1)}/10` })
   return stats
-})
-
-const cardioRecordTiles = computed(() => {
-  const records = cardioRecords(cardioActivities.value)
-  const tiles: Array<{ label: string; value: string; detail: string }> = []
-
-  if (records.longest) {
-    tiles.push({
-      label: 'Longest activity',
-      value: formatDuration(records.longest.seconds),
-      detail: formatDate(records.longest.date),
-    })
-  }
-  if (records.farthest) {
-    tiles.push({
-      label: 'Longest distance',
-      value: formatDistance(records.farthest.metres),
-      detail: formatDate(records.farthest.date),
-    })
-  }
-  if (records.fastestPace) {
-    // formatPace over one kilometre is the pace itself.
-    tiles.push({
-      label: 'Fastest pace',
-      value: formatPace(records.fastestPace.secPerKm, 1000) ?? '–',
-      detail: `Round of at least ${MIN_PACE_DISTANCE_M} m`,
-    })
-  }
-  if (records.bestWeek) {
-    tiles.push({
-      label: 'Best week',
-      value: formatTotalTime(records.bestWeek.seconds),
-      detail: `Week ${records.bestWeek.weekNumber}`,
-    })
-  }
-  return tiles
 })
 
 // ---------------------------------------------------------------------------
@@ -675,62 +626,6 @@ onMounted(() => {
           <CardioWeeklyChart :weeks="cardioWeekly" />
         </div>
       </section>
-
-      <section v-if="cardioRecordTiles.length > 0" class="ed-panel">
-        <h2 class="ed-section-title">Records</h2>
-        <dl class="ed-stats ed-stats--records">
-          <div v-for="record in cardioRecordTiles" :key="record.label" class="ed-stat">
-            <dt>{{ record.label }}</dt>
-            <dd>{{ record.value }}</dd>
-            <p class="ed-stat__detail">{{ record.detail }}</p>
-          </div>
-        </dl>
-      </section>
-
-      <section class="space-y-2">
-        <h2 class="ed-list-title">Recent activities</h2>
-        <div v-if="recentCardio.length === 0" class="ed-panel ed-empty">
-          <p class="text-sm text-dark-300">No activities yet.</p>
-        </div>
-        <div v-else class="ed-panel ed-panel--list">
-          <router-link
-            v-for="activity in recentCardio"
-            :key="activity.key"
-            :to="`/session/${activity.sessionId}`"
-            class="ed-row"
-          >
-            <div class="ed-row__main">
-              <p class="ed-row__name">
-                {{ formatDuration(activity.seconds) }}
-                <span v-if="activity.metres > 0" class="ed-row__soft">
-                  · {{ formatDistance(activity.metres) }}
-                </span>
-              </p>
-              <p class="ed-row__meta">
-                {{ formatSessionDate(activity.date) }} · {{ activity.sessionName }}
-                <template v-if="activity.rounds.length > 1">
-                  · {{ activity.rounds.length }} rounds
-                </template>
-              </p>
-              <p v-if="activity.note" class="ed-row__note">{{ activity.note }}</p>
-            </div>
-            <div class="ed-row__side">
-              <span v-if="activity.effort" class="ed-pill">{{ activity.effort }}/10</span>
-              <span v-if="activityPace(activity.rounds, units)" class="ed-row__pace">
-                {{ activityPace(activity.rounds, units) }}
-              </span>
-            </div>
-            <svg class="ed-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M9 5l7 7-7 7"
-              />
-            </svg>
-          </router-link>
-        </div>
-      </section>
     </template>
 
     <!-- ── Strength ───────────────────────────────────────────────────────── -->
@@ -764,25 +659,6 @@ onMounted(() => {
             />
             <p v-if="progressCaption" class="ed-caption">{{ progressCaption }}</p>
           </template>
-        </div>
-      </section>
-
-      <!-- Records -->
-      <section class="ed-panel">
-        <h2 class="ed-section-title">Records</h2>
-        <p class="ed-section-hint">Heaviest weight for exactly this many reps.</p>
-        <div class="ed-pr">
-          <div v-for="pr in prBoard" :key="pr.reps" class="ed-pr__cell">
-            <span class="ed-pr__reps">{{ pr.reps }} ×</span>
-            <span class="ed-pr__weight" :class="{ 'ed-pr__weight--empty': pr.weight === null }">
-              <template v-if="pr.weight !== null">
-                {{ formatWeightNumber(pr.weight) }}
-                <span class="ed-stat__unit">{{ units.weight }}</span>
-              </template>
-              <template v-else>–</template>
-            </span>
-            <span v-if="pr.date" class="ed-pr__date">{{ formatDate(pr.date) }}</span>
-          </div>
         </div>
       </section>
 
@@ -820,56 +696,42 @@ onMounted(() => {
           </div>
         </div>
       </section> -->
-
-      <!-- Recent sessions -->
-      <section class="space-y-2">
-        <h2 class="ed-list-title">
-          <span>Recent sessions</span>
-          <span v-if="recentSessions.length > 0" class="ed-list-title__hint">
-            Heaviest set and volume
-          </span>
-        </h2>
-        <div v-if="recentSessions.length === 0" class="ed-panel ed-empty">
-          <p class="text-sm text-dark-300">No sessions with this exercise yet.</p>
-        </div>
-        <div v-else class="ed-panel ed-panel--list">
-          <router-link
-            v-for="s in recentSessions"
-            :key="s.id"
-            :to="`/session/${s.id}`"
-            class="ed-row"
-          >
-            <div class="ed-row__main">
-              <!-- One line on purpose: spacing comes from CSS, not from template whitespace Vue may drop -->
-              <p class="ed-row__name">
-                {{ s.topWeight.value }}
-                <span v-if="s.topWeight.unit" class="ed-stat__unit">{{ s.topWeight.unit }}</span>
-                <span class="ed-row__times">×</span>
-                {{ s.topReps }}
-              </p>
-              <p class="ed-row__meta">
-                {{ formatSessionDate(s.date) }} · {{ s.name }} · {{ setsText(s.count) }}
-              </p>
-            </div>
-            <div class="ed-row__side">
-              <span class="ed-row__value">
-                {{ formatVolumeNumber(s.volume) }}
-                <span class="ed-stat__unit">{{ units.weight }}</span>
-              </span>
-              <span class="ed-row__label">volume</span>
-            </div>
-            <svg class="ed-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M9 5l7 7-7 7"
-              />
-            </svg>
-          </router-link>
-        </div>
-      </section>
     </template>
+
+    <!-- ── History: the sessions with this exercise, styled like the History page ── -->
+    <section v-if="!isLoading && exercise" class="ed-panel ed-panel--list">
+      <h2 class="ed-section-title ed-history-title">History</h2>
+
+      <p v-if="historyRows.length === 0" class="ed-history-empty">No sessions with this exercise yet.</p>
+
+      <router-link
+        v-for="row in visibleHistory"
+        :key="row.id"
+        :to="`/session/${row.id}`"
+        class="ed-history-row"
+      >
+        <div class="ed-history-row__main">
+          <p class="ed-history-row__name">
+            <span class="ed-history-row__dot" :style="{ backgroundColor: row.color }"></span>
+            <span class="truncate">{{ row.name }}</span>
+          </p>
+          <p class="ed-history-row__meta">{{ row.meta }}</p>
+        </div>
+
+        <svg class="ed-history-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+        </svg>
+      </router-link>
+
+      <button
+        v-if="historyRows.length > HISTORY_FIRST_ROWS"
+        type="button"
+        class="ed-history-more"
+        @click="showAllHistory = !showAllHistory"
+      >
+        {{ showAllHistory ? 'Show fewer' : 'Show all' }}
+      </button>
+    </section>
   </div>
 </template>
 
@@ -990,33 +852,6 @@ onMounted(() => {
   background: #06b6d4;
 }
 
-.ed-section-hint {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: #64748b;
-}
-
-/* Group heading above a list panel, like the months in History. */
-.ed-list-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0 0.25rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #94a3b8;
-}
-
-.ed-list-title__hint {
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #64748b;
-}
-
 .ed-sub-title {
   font-size: 0.6875rem;
   font-weight: 600;
@@ -1067,12 +902,6 @@ onMounted(() => {
   color: #94a3b8;
 }
 
-.ed-stat__detail {
-  margin-top: 0.125rem;
-  font-size: 0.6875rem;
-  color: #64748b;
-}
-
 /* ── Charts ──────────────────────────────────────────────────────────────── */
 
 .ed-chart-unit {
@@ -1095,42 +924,93 @@ onMounted(() => {
   color: #94a3b8;
 }
 
-/* ── Records ─────────────────────────────────────────────────────────────── */
+/* ── History: the same rows as the History page (History.vue, .hx-row) ───── */
 
-.ed-pr {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem 0.75rem;
-  margin-top: 0.875rem;
+.ed-history-title {
+  padding: 1.125rem 1.125rem 0.5rem;
 }
 
-.ed-pr__cell {
+.ed-history-empty {
+  padding: 1rem 1.125rem 1.5rem;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.ed-history-row {
   display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.125rem;
+  border-top: 1px solid #1f2937;
+  transition: background 0.15s;
+}
+
+.ed-history-row:active {
+  background: #161f2e;
+}
+
+@media (hover: hover) {
+  .ed-history-row:hover {
+    background: #161f2e;
+  }
+}
+
+.ed-history-row__main {
+  flex: 1;
   min-width: 0;
 }
 
-.ed-pr__reps {
-  font-size: 0.6875rem;
+.ed-history-row__name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: #64748b;
+  color: #f1f5f9;
 }
 
-.ed-pr__weight {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  color: #fff;
+.ed-history-row__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ed-history-row__meta {
+  margin-top: 0.1875rem;
+  padding-left: 1rem; /* lines up under the name, past the dot */
+  font-size: 0.75rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ed-pr__weight--empty {
+.ed-history-row__chevron {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
   color: #475569;
 }
 
-.ed-pr__date {
-  font-size: 0.6875rem;
-  color: #64748b;
+.ed-history-more {
+  width: 100%;
+  padding: 0.75rem 1.125rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #94a3b8;
+  border-top: 1px solid #1f2937;
+  transition: background 0.15s;
+}
+
+.ed-history-more:active {
+  background: #161f2e;
+}
+
+@media (hover: hover) {
+  .ed-history-more:hover {
+    background: #161f2e;
+  }
 }
 
 /* ── Volume ──────────────────────────────────────────────────────────────── */
@@ -1204,115 +1084,5 @@ onMounted(() => {
   color: #fff;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* ── Navigable rows ──────────────────────────────────────────────────────── */
-
-.ed-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem 1.125rem;
-  transition: background 0.15s;
-}
-
-.ed-row + .ed-row {
-  border-top: 1px solid #1f2937;
-}
-
-.ed-row:active {
-  background: #161f2e;
-}
-
-@media (hover: hover) {
-  .ed-row:hover {
-    background: #161f2e;
-  }
-}
-
-.ed-row__main {
-  flex: 1;
-  min-width: 0;
-}
-
-.ed-row__name {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: #f1f5f9;
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ed-row__soft {
-  color: #cbd5e1;
-}
-
-.ed-row__times {
-  margin: 0 0.3125rem;
-  font-weight: 500;
-  color: #64748b;
-}
-
-.ed-row__label {
-  font-size: 0.6875rem;
-  color: #64748b;
-}
-
-.ed-row__meta {
-  margin-top: 0.1875rem;
-  font-size: 0.75rem;
-  color: #64748b;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ed-row__note {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: #94a3b8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ed-row__side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
-  flex-shrink: 0;
-}
-
-.ed-row__value {
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.ed-row__pace {
-  font-size: 0.75rem;
-  color: #cbd5e1;
-}
-
-.ed-row__chevron {
-  width: 1rem;
-  height: 1rem;
-  flex-shrink: 0;
-  color: #475569;
-}
-
-.ed-pill {
-  padding: 0.0625rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #fdba74;
-  background: #f9731618;
-  border: 1px solid #f9731640;
-  border-radius: 999px;
 }
 </style>

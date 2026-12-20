@@ -59,7 +59,7 @@ RLS: Alle tabeller er sikret slik at brukeren kun ser/opererer på egne rader (`
 - `Template Sessions` (`src/views/TemplateSessions.vue`): dashboard for å starte nye økter og fortsette aktive.
 - `Øvelser` (`src/views/Exercises.vue`): kompakt liste med tydelige handlinger og klikkbarhet til detaljer. Piltips indikerer at kortene er trykkbare.
 - `Øvelse` detalj (`src/views/ExerciseDetail.vue`):
-  - PR‑tavle: beste for rep‑mål 1/3/4/6/8/10/12/14 (eksakt)
+  - Historikk: øktene der øvelsen er gjort, som lenker, med samme rader som Historikk-siden
   - Estimert 1RM (Epley): 1RM ≈ vekt × (1 + reps/30), graf per uke
   - Intensitet per uke: sum(vekt×reps)/sum(reps)
   - Volumtopp og trend: beste uke/måned + 4‑ukers glidende snitt vs forrige 4 uker

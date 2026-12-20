@@ -147,6 +147,12 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 - Enhetene («kg», «reps») står i liten, svak tekst.
 - Det tyngste settet fremheves i tonet oransje **bare når det er alene om å være tyngst**. Blant like sett er det første ikke spesielt.
 
+### Historikk (øvelsessiden)
+
+- Panelet «History» står sist på øvelsessiden, likt for styrke og kondisjon: øktene der øvelsen er gjort, nyest først. Øvelsessiden har ingen rekordtavle.
+- Radene er de samme som på Historikk-siden: prikk i malfargen og malnavnet, og under dato, klokkeslett og øktas lengde («Sat 19 Dec, 18:00 · 1 hr»). Raden viser verken sett, tid eller volum for øvelsen. Den er bare en lenke til økta.
+- Seks rader vises, og «Show all» nederst viser resten.
+
 ### Søyler
 
 - Sporet er innfelt (`#0d1117`). Fyllet har aksent- eller muskelgruppefarge.
@@ -283,6 +289,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 - Feltene er stablet i én kolonne på mobil og står i to fra 768 px. Etiketten står over feltet (0.8125rem / 600, `#cbd5e1`). «optional» står dempet etter etiketten, og hjelpeteksten står under (0.75rem, `#64748b`).
 - Felt bruker den felles `.input-field`-klassen.
 - Handlingen står nederst i panelet etter en skillelinje: full bredde på mobil, høyrejustert fra 640 px. Én `btn-primary` per side. Andre skjema på samme side bruker `btn-secondary`.
+- **Units** er et eget panel med egen «Save units», dimmet til noe er endret. Hver innstilling er en rad (3rem) med navnet til venstre og en liten pillevelger til høyre: 1.75rem høy, 0.75rem / 600 tekst i `#64748b`, og valgt verdi hvit på `#334155`. Velgeren slipper den globale 44px-minstehøyden, siden raden rundt er stor nok å treffe. Kroppsvekten har enheten inne i feltet, etter tallet.
 - Utlogging er en rad i rød tekst i et eget panel nederst, ikke en stor rød knapp.
 
 ### Bunnark (aktiv økt)
