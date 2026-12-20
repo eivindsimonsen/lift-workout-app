@@ -28,7 +28,6 @@ import {
   isCardioExercise,
   isSetCounted,
   sessionHasCountedSets,
-  setDistance,
   setDuration,
   setProgressKg,
   setReps,
@@ -55,9 +54,6 @@ export const LEVEL_XP_RULES = {
   perGoalSet: 75,
   /** A minute goal counts as one set per three minutes. */
   cardioMinutesPerGoalSet: 3,
-  goalSetsPerKm: 2,
-  /** Same as MIN_PACE_DISTANCE_M in useCardioActivities, which can't be imported here. */
-  minPaceRecordMetres: 400,
 } as const;
 
 export type LevelProgress = {
@@ -161,13 +157,12 @@ export const getLevelProgress = (totalXp: number): LevelProgress => {
   };
 };
 
-/** The weekly goal in sets: strength sets, plus cardio minutes and km turned into sets. */
+/** The weekly goal in sets: strength sets, plus cardio minutes turned into sets. */
 export const getGoalSets = (goals: TrainingGoals): number => {
   const strengthSets = sumMuscleGroupSets(goals.setsPerMuscleGroup);
   const cardioMinuteSets = goals.cardio.minutesPerWeek / LEVEL_XP_RULES.cardioMinutesPerGoalSet;
-  const cardioKmSets = goals.cardio.kilometresPerWeek * LEVEL_XP_RULES.goalSetsPerKm;
 
-  return strengthSets + cardioMinuteSets + cardioKmSets;
+  return strengthSets + cardioMinuteSets;
 };
 
 // ---------------------------------------------------------------------------
@@ -248,47 +243,13 @@ const buildActivityEntries = (session: WorkoutSession): WorkoutSessionXpEntry[] 
 // Records: beating an earlier result on the same exercise
 // ---------------------------------------------------------------------------
 
-/** One cardio exercise in one session: all its rounds together, and its fastest long-enough round. */
-type CardioSummary = {
-  seconds: number;
-  metres: number;
-  fastestPace: number | null;
-};
+// Cardio has no records: time and distance can't be compared fairly across sports.
 
 type ExerciseBests = {
   strengthKg: Map<number, number>;
-  cardio: Map<number, CardioSummary>;
 };
 
 type FoundRecord = Pick<WorkoutSessionXpEntry, "recordKind" | "amount">;
-
-const summarizeCardio = (exercise: WorkoutExercise): CardioSummary => {
-  const summary: CardioSummary = {
-    seconds: 0,
-    metres: 0,
-    fastestPace: null,
-  };
-
-  for (const set of countedSetsOf(exercise)) {
-    const seconds = setDuration(exercise, set);
-    const metres = setDistance(exercise, set);
-
-    summary.seconds += seconds;
-    summary.metres += metres;
-
-    const isPaceRound = metres >= LEVEL_XP_RULES.minPaceRecordMetres && seconds > 0;
-    if (!isPaceRound) {
-      continue;
-    }
-
-    const pace = (seconds / metres) * 1000;
-    if (summary.fastestPace === null || pace < summary.fastestPace) {
-      summary.fastestPace = pace;
-    }
-  }
-
-  return summary;
-};
 
 const topKgOf = (exercise: WorkoutExercise): number => {
   const weights = countedSetsOf(exercise).map((set) => setProgressKg(exercise, set));
@@ -298,7 +259,6 @@ const topKgOf = (exercise: WorkoutExercise): number => {
 const emptyBests = (): ExerciseBests => {
   return {
     strengthKg: new Map(),
-    cardio: new Map(),
   };
 };
 
@@ -306,19 +266,7 @@ const emptyBests = (): ExerciseBests => {
 const addSessionToBests = (bests: ExerciseBests, session: WorkoutSession): void => {
   for (const exercise of session.exercises ?? []) {
     const exerciseId = Number(exercise.exerciseId);
-    if (!Number.isFinite(exerciseId)) {
-      continue;
-    }
-
-    if (isCardioExercise(exercise)) {
-      const summary = summarizeCardio(exercise);
-      const best = bests.cardio.get(exerciseId);
-
-      bests.cardio.set(exerciseId, {
-        seconds: Math.max(best?.seconds ?? 0, summary.seconds),
-        metres: Math.max(best?.metres ?? 0, summary.metres),
-        fastestPace: fasterPace(best?.fastestPace ?? null, summary.fastestPace),
-      });
+    if (!Number.isFinite(exerciseId) || isCardioExercise(exercise)) {
       continue;
     }
 
@@ -345,39 +293,6 @@ const collectBestsBefore = (sessions: WorkoutSession[], session: WorkoutSession)
   return bests;
 };
 
-const fasterPace = (a: number | null, b: number | null): number | null => {
-  if (a === null) {
-    return b;
-  }
-  if (b === null) {
-    return a;
-  }
-
-  return Math.min(a, b);
-};
-
-/** Longer distance first, then longer time, then a faster round. A first time is never a record. */
-const findCardioRecord = (summary: CardioSummary, previous: CardioSummary | undefined): FoundRecord | null => {
-  if (!previous) {
-    return null;
-  }
-
-  if (previous.metres > 0 && summary.metres > previous.metres) {
-    return { recordKind: "distance", amount: summary.metres };
-  }
-
-  if (previous.seconds > 0 && summary.seconds > previous.seconds) {
-    return { recordKind: "duration", amount: summary.seconds };
-  }
-
-  const isFasterRound = previous.fastestPace !== null && summary.fastestPace !== null && summary.fastestPace < previous.fastestPace;
-  if (isFasterRound && summary.fastestPace !== null) {
-    return { recordKind: "pace", amount: Math.round(summary.fastestPace) };
-  }
-
-  return null;
-};
-
 const findStrengthRecord = (exercise: WorkoutExercise, previousKg: number | undefined): FoundRecord | null => {
   const topKg = topKgOf(exercise);
 
@@ -395,13 +310,11 @@ const findRecordEntries = (session: WorkoutSession, bests: ExerciseBests): Worko
 
   for (const exercise of session.exercises ?? []) {
     const exerciseId = Number(exercise.exerciseId);
-    if (!Number.isFinite(exerciseId) || recordedIds.has(exerciseId)) {
+    if (!Number.isFinite(exerciseId) || recordedIds.has(exerciseId) || isCardioExercise(exercise)) {
       continue;
     }
 
-    const record = isCardioExercise(exercise)
-      ? findCardioRecord(summarizeCardio(exercise), bests.cardio.get(exerciseId))
-      : findStrengthRecord(exercise, bests.strengthKg.get(exerciseId));
+    const record = findStrengthRecord(exercise, bests.strengthKg.get(exerciseId));
 
     if (!record) {
       continue;
@@ -448,10 +361,6 @@ const listTargets = (goals: TrainingGoals): GoalTarget[] => {
 
   if (goals.cardio.minutesPerWeek > 0) {
     targets.push({ targetId: CARDIO_TARGET_IDS.minutes, amount: goals.cardio.minutesPerWeek });
-  }
-
-  if (goals.cardio.kilometresPerWeek > 0) {
-    targets.push({ targetId: CARDIO_TARGET_IDS.km, amount: goals.cardio.kilometresPerWeek });
   }
 
   return targets;
@@ -602,12 +511,6 @@ const buildSessionFacts = (session: WorkoutSession, index: Map<number, ExerciseI
     setsByGroup: {},
     exerciseIds: [],
     oneRepMaxExerciseIds: [],
-    cardioSets: 0,
-    cardioSeconds: 0,
-    cardioMetres: 0,
-    longestRoundMetres: 0,
-    longestRoundSeconds: 0,
-    bestRoundPaceSecPerKm: null,
     ...fromHistory,
   };
 
@@ -622,23 +525,8 @@ const buildSessionFacts = (session: WorkoutSession, index: Map<number, ExerciseI
       facts.exerciseIds.push(exerciseId);
     }
 
+    // Cardio counts through the session's minutes, not through facts of its own
     if (isCardioExercise(exercise)) {
-      for (const set of sets) {
-        const seconds = setDuration(exercise, set);
-        const metres = setDistance(exercise, set);
-
-        facts.cardioSets += 1;
-        facts.cardioSeconds += seconds;
-        facts.cardioMetres += metres;
-        facts.longestRoundMetres = Math.max(facts.longestRoundMetres, metres);
-        facts.longestRoundSeconds = Math.max(facts.longestRoundSeconds, seconds);
-
-        // Pace badges only count rounds long enough for pace to mean anything
-        if (metres >= 1000 && seconds > 0) {
-          const pace = (seconds / metres) * 1000;
-          facts.bestRoundPaceSecPerKm = Math.min(facts.bestRoundPaceSecPerKm ?? pace, pace);
-        }
-      }
       continue;
     }
 
@@ -921,7 +809,7 @@ export const getAverageWeekXp = (ledger: LevelLedger, levelStart: string, now: D
 // Text for an entry, shared by the moment after a session and the session page
 // ---------------------------------------------------------------------------
 
-/** Amounts are saved in kg, metres and seconds per km; shown in `units`. */
+/** Amounts are saved in kg; older cardio records in metres, seconds or seconds per km. Shown in `units`. */
 const formatRecordAmount = (entry: WorkoutSessionXpEntry, units: UnitPreferences): string => {
   switch (entry.recordKind) {
     case "distance": {

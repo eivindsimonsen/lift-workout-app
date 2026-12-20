@@ -6,7 +6,6 @@ import {
   METRIC_UNITS,
   decideDefaultUnits,
   formatDate as formatDateIn,
-  formatGoalKm as formatGoalKmIn,
   formatNumber as formatNumberIn,
   formatVolume as formatVolumeIn,
   formatVolumeNumber as formatVolumeNumberIn,
@@ -14,7 +13,7 @@ import {
   formatWeightNumber as formatWeightNumberIn,
   normalizeUnits,
 } from "./unitFormat";
-import { formatDistance as formatDistanceIn, formatPace as formatPaceIn, setWeightParts as setWeightPartsIn, setWeightText as setWeightTextIn } from "./useSetMetrics";
+import { formatDistance as formatDistanceIn, setWeightParts as setWeightPartsIn, setWeightText as setWeightTextIn } from "./useSetMetrics";
 
 /**
  * The units and date format the user prefers (Profile), and formatters bound to them.
@@ -217,8 +216,6 @@ export const useUnits = () => {
   const formatVolume = (kg: number): string => formatVolumeIn(kg, units.value);
   const formatVolumeNumber = (kg: number): string => formatVolumeNumberIn(kg, units.value);
   const formatDistance = (metres: number): string => formatDistanceIn(metres, units.value);
-  const formatPace = (seconds: number, metres: number): string | null => formatPaceIn(seconds, metres, units.value);
-  const formatGoalKm = (km: number): string => formatGoalKmIn(km, units.value);
   const setWeightText = (set: WorkoutSet): string => setWeightTextIn(set, units.value);
   const setWeightParts = (set: WorkoutSet): { value: string; unit: string } => setWeightPartsIn(set, units.value);
 
@@ -233,8 +230,6 @@ export const useUnits = () => {
     formatVolume,
     formatVolumeNumber,
     formatDistance,
-    formatPace,
-    formatGoalKm,
     setWeightText,
     setWeightParts,
   };

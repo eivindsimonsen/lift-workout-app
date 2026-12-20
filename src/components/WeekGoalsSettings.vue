@@ -14,8 +14,6 @@
     type StrengthMuscleGroupId,
   } from "@/data/muscleGroups";
   import { getIsoWeekNumber, startOfIsoWeek } from "@/composables/useWeekStats";
-  import { stepGoalDistance } from "@/composables/unitFormat";
-  import { useUnits } from "@/composables/useUnits";
 
   // ---------------------------------------------------------------------------
   // Props / Emits
@@ -33,12 +31,10 @@
   // ---------------------------------------------------------------------------
 
   const { goals, savedGoals, isWeekLocked, hasGoals, hasStreakTarget, buildFromPlan, saveGoals } = useTrainingGoals();
-  const { units, formatGoalKm } = useUnits();
 
   const MAX_SETS = 60;
   const MAX_SESSIONS = 14;
   const MAX_CARDIO_MINUTES = 2000;
-  const MAX_CARDIO_KM = 500;
 
   const isSaving = ref(false);
 
@@ -46,7 +42,7 @@
   const showStrengthSets = ref(false);
 
   /** Working copy — nothing is persisted until the user hits "Save". */
-  const draft = ref<TrainingGoals>({ planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 } });
+  const draft = ref<TrainingGoals>({ planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0 } });
 
   const cloneGoals = (source: TrainingGoals): TrainingGoals => ({
     planId: source.planId,
@@ -73,7 +69,7 @@
 
   const totalTargetSets = computed(() => sumMuscleGroupSets(draft.value.setsPerMuscleGroup));
 
-  const hasCardioTarget = computed(() => draft.value.cardio.minutesPerWeek > 0 || draft.value.cardio.kilometresPerWeek > 0);
+  const hasCardioTarget = computed(() => draft.value.cardio.minutesPerWeek > 0);
   const hasAnyTarget = computed(() => totalTargetSets.value > 0 || hasCardioTarget.value);
 
   /**
@@ -113,10 +109,7 @@
       }
     }
 
-    const isMinutesChanged = current.cardio.minutesPerWeek !== draft.value.cardio.minutesPerWeek;
-    const isKmChanged = current.cardio.kilometresPerWeek !== draft.value.cardio.kilometresPerWeek;
-
-    return isMinutesChanged || isKmChanged;
+    return current.cardio.minutesPerWeek !== draft.value.cardio.minutesPerWeek;
   });
 
   // A session count turned on from 0 applies at once, the rest waits (planGoalSave)
@@ -168,40 +161,12 @@
     markCustom();
   };
 
-  /** Cardio goals are time and distance; sets say nothing about a run. */
+  /** Cardio goals are time; sets say nothing about a football match. */
   const adjustCardioMinutes = (delta: number) => {
     const next = Math.max(0, Math.min(MAX_CARDIO_MINUTES, draft.value.cardio.minutesPerWeek + delta));
     draft.value.cardio = { ...draft.value.cardio, minutesPerWeek: next };
     markCustom();
   };
-
-  /** The distance goal steps in whole km or whole mi, and is stored in km. */
-  const nextDistanceGoal = (delta: 1 | -1): number => {
-    return stepGoalDistance(draft.value.cardio.kilometresPerWeek, units.value.distance, delta);
-  };
-
-  const canIncreaseDistance = computed(() => nextDistanceGoal(1) <= MAX_CARDIO_KM);
-
-  const adjustCardioDistance = (delta: 1 | -1) => {
-    const next = nextDistanceGoal(delta);
-    if (next > MAX_CARDIO_KM) {
-      return;
-    }
-
-    draft.value.cardio = { ...draft.value.cardio, kilometresPerWeek: next };
-    markCustom();
-  };
-
-  const distanceGoalLabel = computed(() => (units.value.distance === "mi" ? "Miles" : "Kilometers"));
-
-  const distanceGoalText = computed(() => {
-    const km = draft.value.cardio.kilometresPerWeek;
-    if (km <= 0) {
-      return "–";
-    }
-
-    return formatGoalKm(km);
-  });
 
   const adjustSessions = (delta: number) => {
     draft.value.sessionsPerWeek = Math.max(0, Math.min(MAX_SESSIONS, draft.value.sessionsPerWeek + delta));
@@ -216,7 +181,7 @@
 
   /** Turns goal tracking off entirely — the home page then offers “Set up” instead of the streak, and the Weekly goals page shows plain totals. */
   const clearGoals = () => {
-    draft.value = { planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 } };
+    draft.value = { planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0 } };
   };
 
   const save = async () => {
@@ -346,7 +311,7 @@
       <!-- Cardio goals -->
       <section>
         <h4 class="goals__heading">Cardio per week</h4>
-        <p class="goals__hint">Measured in time and distance. Leave at zero if you don't do cardio.</p>
+        <p class="goals__hint">Measured in time. Leave at zero if you don't do cardio.</p>
 
         <div class="mt-3 space-y-2">
           <div class="goals__row">
@@ -370,32 +335,6 @@
                 :disabled="draft.cardio.minutesPerWeek >= MAX_CARDIO_MINUTES"
                 aria-label="More minutes"
                 @click="adjustCardioMinutes(10)">
-                +
-              </button>
-            </div>
-          </div>
-
-          <div class="goals__row">
-            <span
-              class="goals__dot"
-              :style="{ backgroundColor: getMuscleGroupColor(CARDIO_MUSCLE_GROUP_ID) }"></span>
-            <span class="goals__row-label">{{ distanceGoalLabel }}</span>
-            <div class="goals__stepper">
-              <button
-                type="button"
-                class="goals__step-btn"
-                :disabled="draft.cardio.kilometresPerWeek <= 0"
-                :aria-label="`Fewer ${distanceGoalLabel.toLowerCase()}`"
-                @click="adjustCardioDistance(-1)">
-                −
-              </button>
-              <span class="goals__step-value">{{ distanceGoalText }}</span>
-              <button
-                type="button"
-                class="goals__step-btn"
-                :disabled="!canIncreaseDistance"
-                :aria-label="`More ${distanceGoalLabel.toLowerCase()}`"
-                @click="adjustCardioDistance(1)">
                 +
               </button>
             </div>

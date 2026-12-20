@@ -37,13 +37,6 @@ Første gang appen åpnes i en ny uke, viser forsiden et kort med forrige uke: �
 - Vises én gang per uke per enhet, som feiringen av streaken (`lift-streak-celebrated` i [TemplateSessions.vue](src/views/TemplateSessions.vue)).
 - Ingen emoji (DESIGN.md). Uka er enheten, ikke dagen.
 
-### Kondisjonsrekorder
-
-PR-øyeblikk for kondisjon: raskeste 5 km og 10 km, beste tempo og lengste distanse.
-
-- [useCardioActivities.ts](src/composables/useCardioActivities.ts) har allerede lengste aktivitet. Raskeste og beste tempo mangler.
-- Avklar: hvor de vises (øvelsessiden, Statistikk, oppsummeringen etter økta), og hvordan intervaller med flere runder regnes.
-
 ### Øvelsesbiblioteket offline
 
 Biblioteket lagres ikke på telefonen i dag. Uten dekning vises ikke målene, Ukesmål-siden står på «Laster øvelser…», og en økt som fullføres, får XP-en sin først når biblioteket er lastet.
@@ -56,7 +49,7 @@ Biblioteket lagres ikke på telefonen i dag. Uten dekning vises ikke målene, Uk
 
 Last ned all treningshistorikk som CSV, så dataene er dine uansett hva som skjer med appen.
 
-- Én rad per sett: dato, økt, øvelse, settnummer, vekt og enhet, reps, tid, distanse og anstrengelse.
+- Én rad per sett: dato, økt, øvelse, settnummer, vekt og enhet, reps, tid og distanse.
 - Øvelsesnavn slås opp gjennom `exerciseIndex`, siden en id kan peke på både en øvelse og en variant.
 - Knappen hører trolig hjemme på Profil.
 
@@ -76,3 +69,4 @@ Foreslått 2026-11-24, og Eivind ville ikke ha dem. Ikke foreslå dem igjen uten
 - Oppvarmingssett som ikke teller
 - Skivekalkulator
 - Felles uke for de to brukerne
+- Kondisjonsrekorder (raskeste 5 km, beste tempo, lengste distanse) og idrettstyper på kondisjon: valgt bort 2026-12-20. LIFT er en løfteapp, og kondisjon er tidsbasert (se specen `2026-12-20-kondisjon-slankes-design.md`).

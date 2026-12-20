@@ -5,7 +5,7 @@
   import { computed } from "vue";
   import type { WorkoutExercise } from "@/types/workout";
   import { formatDuration } from "@/composables/useSetMetrics";
-  import { activityPace, formatEffort, summarizeCardioExercise } from "@/composables/useCardioActivities";
+  import { summarizeCardioExercise } from "@/composables/useCardioActivities";
   import { useUnits } from "@/composables/useUnits";
 
   // ---------------------------------------------------------------------------
@@ -13,7 +13,7 @@
   // ---------------------------------------------------------------------------
 
   /**
-   * One finished cardio activity, laid out the way a running app's summary is.
+   * One finished cardio activity, with its time, distance and rounds.
    * Flat on purpose: it sits inside the session page's cardio panel.
    */
   const props = defineProps<{
@@ -25,20 +25,14 @@
   // ---------------------------------------------------------------------------
 
   // A finished activity shows in the preferred unit, whatever it was typed in.
-  const { units, formatDistance, formatPace } = useUnits();
+  const { formatDistance } = useUnits();
 
   const summary = computed(() => summarizeCardioExercise(props.exercise));
-  const pace = computed(() => activityPace(summary.value.rounds, units.value));
-  const effort = computed(() => {
-    const n = Number(props.exercise.effort);
-    return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;
-  });
   const note = computed(() => props.exercise.note?.trim() || null);
 
   const metrics = computed(() => {
     const items: Array<{ label: string; value: string }> = [];
     if (summary.value.metres > 0) items.push({ label: "Distance", value: formatDistance(summary.value.metres) });
-    if (pace.value) items.push({ label: "Avg pace", value: pace.value });
     // Round count isn't repeated here — the rounds list below shows it.
     return items;
   });
@@ -50,7 +44,6 @@
       index: index + 1,
       seconds: round.seconds,
       metres: round.metres,
-      pace: formatPace(round.seconds, round.metres),
       width: Math.max(4, Math.round((round.seconds / longest) * 100)),
     }));
   });
@@ -62,7 +55,6 @@
   <article class="act">
     <header class="act__head">
       <h3 class="act__name">{{ exercise.name }}</h3>
-      <span v-if="effort" class="act__effort">{{ formatEffort(effort) }}</span>
     </header>
 
     <p class="act__hero">{{ formatDuration(summary.seconds) }}</p>
@@ -87,7 +79,6 @@
         <span class="act__round-time">{{ formatDuration(round.seconds) }}</span>
         <span v-if="showRoundDistance" class="act__round-km">
           {{ round.metres > 0 ? formatDistance(round.metres) : "–" }}
-          <span v-if="round.pace" class="act__round-pace">{{ round.pace }}</span>
         </span>
       </div>
     </section>
@@ -109,18 +100,6 @@
     color: #f1f5f9;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .act__effort {
-    flex-shrink: 0;
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: #fdba74;
-    background: #f9731618;
-    border: 1px solid #f9731640;
-    border-radius: 999px;
     white-space: nowrap;
   }
 
@@ -237,11 +216,5 @@
     font-weight: 600;
     color: #e2e8f0;
     line-height: 1.2;
-  }
-
-  .act__round-pace {
-    font-size: 0.6875rem;
-    font-weight: 500;
-    color: #94a3b8;
   }
 </style>

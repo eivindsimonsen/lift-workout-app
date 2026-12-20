@@ -4,7 +4,6 @@ import { useSupabaseData } from "./useSupabaseData";
 import { useErrorHandler } from "./useErrorHandler";
 import { goalsForThisWeek, hasStreakTarget as goalsHaveStreakTarget, msUntilNextWeek, planGoalSave, weekKeyOf, type GoalHistoryEntry } from "./goalStreak";
 import { sessionHasCountedSets } from "./useSetMetrics";
-import { clampGoalKm } from "./unitFormat";
 import { STRENGTH_MUSCLE_GROUP_IDS, sumMuscleGroupSets, type MuscleGroupSets, type StrengthMuscleGroupId } from "@/data/muscleGroups";
 
 // ---------------------------------------------------------------------------
@@ -14,12 +13,11 @@ import { STRENGTH_MUSCLE_GROUP_IDS, sumMuscleGroupSets, type MuscleGroupSets, ty
 export type TrainingPlanId = "none" | "ppl" | "upper-lower" | "full-body" | "bro-split" | "ulppl" | "pplul" | "cardio" | "custom";
 
 /**
- * Cardio is goal-set in time and distance. Counting "sets" of running is
- * technically possible but tells you nothing about the week.
+ * Cardio is goal-set in time. Sets tell you nothing about a football match,
+ * and distance can't be added up across sports.
  */
 export interface CardioGoals {
   minutesPerWeek: number;
-  kilometresPerWeek: number;
 }
 
 export interface TrainingGoals {
@@ -56,7 +54,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     description: "Chest-shoulders-triceps, back-biceps and legs — each muscle group twice a week.",
     sessionsPerWeek: 6,
     setsPerMuscleGroup: { chest: 16, back: 18, legs: 18, shoulders: 14, biceps: 12, triceps: 12, core: 6 },
-    cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+    cardio: { minutesPerWeek: 0 },
   },
   {
     id: "upper-lower",
@@ -64,7 +62,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     description: "Upper body and lower body every other session.",
     sessionsPerWeek: 4,
     setsPerMuscleGroup: { chest: 12, back: 14, legs: 14, shoulders: 10, biceps: 9, triceps: 9, core: 6 },
-    cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+    cardio: { minutesPerWeek: 0 },
   },
   {
     id: "full-body",
@@ -72,7 +70,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     description: "Whole body every session — fewer sessions, a more even spread.",
     sessionsPerWeek: 3,
     setsPerMuscleGroup: { chest: 9, back: 10, legs: 12, shoulders: 8, biceps: 6, triceps: 6, core: 6 },
-    cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+    cardio: { minutesPerWeek: 0 },
   },
   {
     id: "bro-split",
@@ -80,7 +78,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     description: "One muscle group per session, high volume each time.",
     sessionsPerWeek: 5,
     setsPerMuscleGroup: { chest: 16, back: 16, legs: 16, shoulders: 14, biceps: 12, triceps: 12, core: 6 },
-    cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+    cardio: { minutesPerWeek: 0 },
   },
   {
     id: "ulppl",
@@ -88,7 +86,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     description: "ULPPL — starts the week with upper and lower body, ends with PPL.",
     sessionsPerWeek: 5,
     setsPerMuscleGroup: { chest: 14, back: 16, legs: 16, shoulders: 12, biceps: 10, triceps: 10, core: 6 },
-    cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+    cardio: { minutesPerWeek: 0 },
   },
   {
     id: "pplul",
@@ -96,16 +94,16 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     description: "PPLUL — the same five sessions as ULPPL, but PPL first while you're freshest.",
     sessionsPerWeek: 5,
     setsPerMuscleGroup: { chest: 14, back: 16, legs: 16, shoulders: 12, biceps: 10, triceps: 10, core: 6 },
-    cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+    cardio: { minutesPerWeek: 0 },
   },
   {
     id: "cardio",
     name: "Cardio",
-    description: "Cardio only — goals are time and distance per week, not sets.",
+    description: "Cardio only — the goal is time per week, not sets.",
     // A starting point: the streak needs a number of sessions per week.
     sessionsPerWeek: 3,
     setsPerMuscleGroup: {},
-    cardio: { minutesPerWeek: 150, kilometresPerWeek: 25 },
+    cardio: { minutesPerWeek: 150 },
   },
   {
     id: "custom",
@@ -114,7 +112,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     // No fixed session count — the user decides how often.
     sessionsPerWeek: 0,
     setsPerMuscleGroup: { chest: 12, back: 12, legs: 12, shoulders: 10, biceps: 8, triceps: 8, core: 6 },
-    cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+    cardio: { minutesPerWeek: 0 },
   },
 ];
 
@@ -122,14 +120,13 @@ const STORAGE_KEY = "lift-training-goals";
 const MAX_SETS_PER_GROUP = 60;
 const MAX_SESSIONS_PER_WEEK = 14;
 const MAX_CARDIO_MINUTES = 2000;
-const MAX_CARDIO_KM = 500;
 
 /** No plan chosen yet — no targets are shown (never 0 / 84): the home page offers “Set up”, the Weekly goals page plain totals. */
 export const EMPTY_GOALS: TrainingGoals = Object.freeze({
   planId: "none",
   sessionsPerWeek: 0,
   setsPerMuscleGroup: {},
-  cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
+  cardio: { minutesPerWeek: 0 },
 }) as TrainingGoals;
 
 // ---------------------------------------------------------------------------
@@ -150,7 +147,7 @@ const VALID_PLAN_IDS: TrainingPlanId[] = ["none", "ppl", "upper-lower", "full-bo
  * can never leak a target into the UI.
  */
 const normalizeGoals = (raw: unknown): TrainingGoals => {
-  const empty = (): TrainingGoals => ({ planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 } });
+  const empty = (): TrainingGoals => ({ planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0 } });
   if (!raw || typeof raw !== "object") return empty();
 
   const input = raw as Partial<TrainingGoals>;
@@ -177,8 +174,6 @@ const normalizeGoals = (raw: unknown): TrainingGoals => {
     setsPerMuscleGroup,
     cardio: {
       minutesPerWeek: clamp(rawCardio.minutesPerWeek, MAX_CARDIO_MINUTES),
-      // Whole metres, not whole km: a goal set in miles is 16.093 km
-      kilometresPerWeek: clampGoalKm(rawCardio.kilometresPerWeek, MAX_CARDIO_KM),
     },
   };
 };
@@ -351,7 +346,7 @@ export const useTrainingGoals = () => {
   /** Total target sets across every muscle group. */
   const totalTargetSets = computed(() => sumMuscleGroupSets(goals.value.setsPerMuscleGroup));
 
-  const hasCardioGoal = computed(() => goals.value.cardio.minutesPerWeek > 0 || goals.value.cardio.kilometresPerWeek > 0);
+  const hasCardioGoal = computed(() => goals.value.cardio.minutesPerWeek > 0);
 
   /** True once the user has chosen a plan with at least one target of any kind. */
   const hasGoals = computed(() => goals.value.planId !== "none" && (totalTargetSets.value > 0 || hasCardioGoal.value));

@@ -16,10 +16,12 @@
   /**
    * Cardio per week as columns — time by default, distance on request. One
    * measure at a time on one axis: minutes and distance don't share a scale.
+   * `timeOnly` hides distance where weeks mix sports, since km don't add up across them.
    */
   const props = defineProps<{
     weeks: CardioWeek[];
     title?: string;
+    timeOnly?: boolean;
   }>();
 
   // ---------------------------------------------------------------------------
@@ -28,7 +30,13 @@
 
   const { units, formatNumber } = useUnits();
 
-  const hasDistance = computed(() => props.weeks.some((w) => w.metres > 0));
+  const hasDistance = computed(() => {
+    if (props.timeOnly) {
+      return false;
+    }
+
+    return props.weeks.some((w) => w.metres > 0);
+  });
   const measure = ref<"time" | "distance">("time");
   const showDistance = computed(() => measure.value === "distance" && hasDistance.value);
 

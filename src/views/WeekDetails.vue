@@ -10,7 +10,7 @@
   import Breadcrumbs from "@/components/Breadcrumbs.vue";
   import WeekGoalsSettings from "@/components/WeekGoalsSettings.vue";
   // Aliased: the local formatDuration takes minutes, this one takes seconds.
-  import { formatDuration as formatSeconds, isSetCounted, setDistance, setsWord } from "@/composables/useSetMetrics";
+  import { formatDuration as formatSeconds, setsWord } from "@/composables/useSetMetrics";
   import { useUnits } from "@/composables/useUnits";
   import { templateColorOf } from "@/composables/templateColors";
   import type { WorkoutSession } from "@/types/workout";
@@ -23,7 +23,7 @@
   const router = useRouter();
   const workoutData = useHybridData();
   const { hasGoals, hasCardioGoal } = useTrainingGoals();
-  const { units, formatNumber, formatDate, formatDistance, formatPace, formatVolume, formatVolumeNumber, formatGoalKm } = useUnits();
+  const { units, formatNumber, formatDate, formatVolume, formatVolumeNumber } = useUnits();
 
   /** How far back the week picker reaches. 0 = current week only. */
   const MAX_WEEKS_BACK = 5;
@@ -103,28 +103,13 @@
    * against a whole week reads as a drop every Monday, so it shows last week's
    * figure instead, as something to aim for rather than a verdict.
    * Null when last week had nothing to compare against.
-   *
-   * `lowerIsBetter` flips the colours (pace: fewer seconds per km is faster). For
-   * such a figure 0 means there is no value, not the best one, so a finished
-   * week without it gets no comparison.
    */
-  const vsLastWeek = (
-    current: number,
-    previous: number,
-    format: (value: number) => string,
-    { lowerIsBetter = false }: { lowerIsBetter?: boolean } = {},
-  ): StatComparison => {
+  const vsLastWeek = (current: number, previous: number, format: (value: number) => string): StatComparison => {
     if (previous <= 0) return null;
     if (week.isCurrentWeek.value) return { text: `last week ${format(previous)}`, tone: "muted" };
-    if (lowerIsBetter && current <= 0) return null;
     const pct = Math.round(((current - previous) / previous) * 100);
-    const better = lowerIsBetter ? pct <= 0 : pct >= 0;
-    return { text: formatChange(pct), tone: better ? "up" : "down" };
+    return { text: formatChange(pct), tone: pct >= 0 ? "up" : "down" };
   };
-
-  /** Seconds per km whatever the unit, so weeks compare; 0 when there's no distance to divide by. */
-  const paceSecondsPerKm = (seconds: number, metres: number): number => (seconds > 0 && metres > 0 ? (seconds / metres) * 1000 : 0);
-  const formatPaceValue = (secondsPerKm: number): string => formatPace(secondsPerKm, 1000) ?? "–";
 
   // ---------------------------------------------------------------------------
   // Derived view data
@@ -175,20 +160,13 @@
       );
     }
     if (hasCardio.value) {
-      figures.push(
-        { key: "cardioTime", label: "Cardio time", value: formatSeconds(t.cardioSeconds), comparison: vsLastWeek(t.cardioSeconds, prev.cardioSeconds, formatSeconds), cardio: true },
-        // formatDistance shows "–" for zero.
-        { key: "cardioDistance", label: "Distance", value: formatDistance(t.cardioMetres), comparison: vsLastWeek(t.cardioMetres, prev.cardioMetres, formatDistance), cardio: true },
-        {
-          key: "cardioPace",
-          label: "Avg pace",
-          value: formatPace(t.cardioSeconds, t.cardioMetres) ?? "–",
-          comparison: vsLastWeek(paceSecondsPerKm(t.cardioSeconds, t.cardioMetres), paceSecondsPerKm(prev.cardioSeconds, prev.cardioMetres), formatPaceValue, {
-            lowerIsBetter: true,
-          }),
-          cardio: true,
-        },
-      );
+      figures.push({
+        key: "cardioTime",
+        label: "Cardio time",
+        value: formatSeconds(t.cardioSeconds),
+        comparison: vsLastWeek(t.cardioSeconds, prev.cardioSeconds, formatSeconds),
+        cardio: true,
+      });
     }
     return figures;
   });
@@ -215,15 +193,10 @@
   /** Column height as a share of the week's biggest day, with a sliver for any non-zero day. */
   const barHeight = (value: number, max: number): string => (max > 0 ? `${Math.max(value > 0 ? 6 : 0, (value / max) * 100)}%` : "0%");
 
-  /** "Thu 15 Oct · 92 min · 8.40 km" — volume only when something was lifted. */
+  /** "Thu 15 Oct · 92 min · 12,400 kg" — volume only when something was lifted. */
   const sessionMeta = (session: WorkoutSession): string => {
     const parts = [formatSessionDate(session.date), `${session.duration} min`];
     if ((session.totalVolume || 0) > 0) parts.push(formatVolume(session.totalVolume || 0));
-    const metres = session.exercises.reduce(
-      (sum, ex) => sum + ex.sets.reduce((s, set) => (isSetCounted(ex, set) ? s + setDistance(ex, set) : s), 0),
-      0,
-    );
-    if (metres > 0) parts.push(formatDistance(metres));
     return parts.join(" · ");
   };
 
@@ -466,20 +439,6 @@
                 </div>
                 <div class="wk-mg__bar">
                   <div class="wk-mg__fill" :style="{ width: week.cardioGoalProgress.value.minutesPct + '%', backgroundColor: '#06b6d4' }"></div>
-                </div>
-              </div>
-
-              <div v-if="week.cardioGoalProgress.value.kmTarget > 0" class="wk-mg">
-                <div class="wk-mg__top">
-                  <span class="wk-mg__dot" style="background-color: #06b6d4"></span>
-                  <span class="wk-mg__name">Distance</span>
-                  <span class="wk-mg__sets">
-                    <strong :class="{ 'wk-mg__sets--met': week.cardioGoalProgress.value.kmPct >= 100 }">{{ formatGoalKm(week.cardioGoalProgress.value.kmDone) }}</strong>
-                    / {{ formatGoalKm(week.cardioGoalProgress.value.kmTarget) }} {{ units.distance }}
-                  </span>
-                </div>
-                <div class="wk-mg__bar">
-                  <div class="wk-mg__fill" :style="{ width: week.cardioGoalProgress.value.kmPct + '%', backgroundColor: '#06b6d4' }"></div>
                 </div>
               </div>
             </div>

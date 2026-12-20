@@ -24,7 +24,6 @@
     startNewRound,
     startOrResume,
   } from "@/composables/useCardioTimer";
-  import { EFFORT_LEVELS, activityPace, effortLabel } from "@/composables/useCardioActivities";
   import { useUnits } from "@/composables/useUnits";
   import { fromDistanceUnit } from "@/composables/unitFormat";
 
@@ -34,7 +33,7 @@
 
   /**
    * The active-session view of one cardio exercise: a stopwatch with rounds,
-   * optional distance, perceived effort and a note.
+   * optional distance and a note.
    *
    * `exercise` is the session's own object and is edited in place, the same
    * way the strength set rows edit theirs — WorkoutSession owns persistence and
@@ -67,7 +66,7 @@
   /** km · mi for all the rounds, like kg · lbs on a strength exercise. */
   const distanceUnit = computed(() => exerciseDistanceUnit(props.exercise, props.defaultDistanceUnit));
 
-  /** The sheet shows distance and pace in the unit they're typed in. */
+  /** The sheet shows distance in the unit it's typed in. */
   const typedUnits = computed(() => ({ ...units.value, distance: distanceUnit.value }));
 
   const state = computed(() => cardioTimerState(props.exercise));
@@ -87,20 +86,12 @@
 
   const totalMetres = computed(() => props.exercise.sets.reduce((sum, s) => sum + (Number(s.distance) || 0), 0));
 
-  const pace = computed(() => {
-    const finishedRounds = props.exercise.sets.filter((s) => !isSetRunning(s));
-    const rounds = finishedRounds.map((s) => ({ seconds: Number(s.duration) || 0, metres: Number(s.distance) || 0 }));
-
-    return activityPace(rounds, typedUnits.value);
-  });
-
   const summaryParts = computed(() => {
     const parts: string[] = [];
     if (roundCount.value > 1) parts.push(`${roundCount.value} rounds`);
     if (totalMetres.value > 0) {
       parts.push(formatDistance(totalMetres.value, typedUnits.value));
     }
-    if (pace.value) parts.push(pace.value);
     return parts;
   });
 
@@ -183,7 +174,7 @@
 
   /**
    * Turning distance off removes it from the rounds, so what's saved matches what's
-   * shown — a hidden distance would still count towards pace and totals.
+   * shown — a hidden distance would still count towards the totals.
    */
   const toggleDistance = () => {
     if (!distanceOpen.value) {
@@ -234,15 +225,8 @@
   });
 
   // ---------------------------------------------------------------------------
-  // Effort and note
+  // Note
   // ---------------------------------------------------------------------------
-
-  const onEffort = (level: number) => {
-    // Tapping the chosen level again clears it — effort is optional.
-    props.exercise.effort = props.exercise.effort === level ? undefined : level;
-    vibrate(15);
-    commit();
-  };
 
   /** One line until there's more to say: the field grows with what's typed. */
   const onNote = (event: Event) => {
@@ -410,25 +394,10 @@
       </div> -->
     </section>
 
-    <!-- Effort and note — always shown; the session is finished from the page, not here -->
+    <!-- Note — always shown; the session is finished from the page, not here -->
     <section class="cardio__section">
       <div class="cardio__section-head">
-        <h3 class="cardio__section-title">Effort</h3>
-        <span v-if="exercise.effort" class="cardio__effort-label">{{ exercise.effort }} · {{ effortLabel(exercise.effort) }}</span>
-        <span v-else class="cardio__effort-label cardio__effort-label--muted">1 easy · 10 max</span>
-      </div>
-      <div class="cardio__effort" role="radiogroup" aria-label="Effort from 1 to 10">
-        <button
-          v-for="level in EFFORT_LEVELS"
-          :key="level"
-          type="button"
-          role="radio"
-          class="cardio__effort-btn"
-          :class="{ 'cardio__effort-btn--active': exercise.effort === level, 'cardio__effort-btn--within': !!exercise.effort && level < exercise.effort }"
-          :aria-checked="exercise.effort === level"
-          @click="onEffort(level)">
-          {{ level }}
-        </button>
+        <h3 class="cardio__section-title">Note</h3>
       </div>
 
       <textarea
@@ -842,57 +811,7 @@
     box-shadow: 0 0 0 3px #f9731620;
   }
 
-  /* ── Effort and note ─────────────────────────────────────────────────────── */
-
-  .cardio__effort-label {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: #e2e8f0;
-  }
-
-  .cardio__effort-label--muted {
-    font-weight: 500;
-    color: #64748b;
-  }
-
-  .cardio__effort {
-    display: grid;
-    grid-template-columns: repeat(10, minmax(0, 1fr));
-    gap: 0.25rem;
-    margin-top: 0.5rem;
-  }
-
-  .cardio__effort-btn {
-    min-width: 0;
-    min-height: 0;
-    height: 2.5rem;
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: #94a3b8;
-    background: #243044;
-    border: 1px solid #3d5068;
-    border-radius: 0.5rem;
-    cursor: pointer;
-    font-variant-numeric: tabular-nums;
-    touch-action: manipulation;
-    transition:
-      color 0.15s,
-      background 0.15s,
-      border-color 0.15s;
-  }
-
-  /* Levels below the chosen one read as a filled scale up to it. */
-  .cardio__effort-btn--within {
-    color: #fdba74;
-    background: #f9731618;
-    border-color: #f9731640;
-  }
-
-  .cardio__effort-btn--active {
-    color: #fff;
-    background: #f97316;
-    border-color: #f97316;
-  }
+  /* ── Note ────────────────────────────────────────────────────────────────── */
 
   .cardio__note {
     display: block;

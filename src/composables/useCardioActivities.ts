@@ -1,5 +1,5 @@
-import type { UnitPreferences, WorkoutExercise, WorkoutSession } from "@/types/workout";
-import { isCardioExercise, isSetCounted, setDuration, setDistance, formatPace } from "./useSetMetrics";
+import type { WorkoutExercise, WorkoutSession } from "@/types/workout";
+import { isCardioExercise, isSetCounted, setDuration, setDistance } from "./useSetMetrics";
 import { startOfIsoWeek, getIsoWeekNumber } from "./useWeekStats";
 
 /**
@@ -26,8 +26,6 @@ export interface CardioActivity {
   seconds: number;
   metres: number;
   rounds: CardioRound[];
-  /** 1–10, or null when the activity wasn't rated. */
-  effort: number | null;
   note: string | null;
 }
 
@@ -38,38 +36,6 @@ export interface CardioWeek {
   metres: number;
   activities: number;
 }
-
-/** Rounds shorter than this give a pace too noisy to count as a record. */
-export const MIN_PACE_DISTANCE_M = 400;
-
-// ---------------------------------------------------------------------------
-// Effort
-// ---------------------------------------------------------------------------
-
-export const EFFORT_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-
-/** Bands follow the usual perceived-exertion scale used by running apps. */
-export const effortLabel = (effort: number): string => {
-  if (effort <= 3) return "Easy";
-  if (effort <= 6) return "Moderate";
-  if (effort <= 8) return "Hard";
-  return "Max";
-};
-
-/** "7/10 · Hard". */
-export const formatEffort = (effort: number): string => `${effort}/10 · ${effortLabel(effort)}`;
-
-const validEffort = (value: unknown): number | null => {
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;
-};
-
-/** Mean effort of the rated activities, one decimal; null when none are rated. */
-export const averageEffort = (activities: CardioActivity[]): number | null => {
-  const rated = activities.map((a) => a.effort).filter((e): e is number => e !== null);
-  if (rated.length === 0) return null;
-  return Math.round((rated.reduce((sum, e) => sum + e, 0) / rated.length) * 10) / 10;
-};
 
 // ---------------------------------------------------------------------------
 // Activities
@@ -108,7 +74,6 @@ export const collectCardioActivities = (sessions: WorkoutSession[]): CardioActiv
         exerciseId: Number(exercise.exerciseId),
         name: exercise.name,
         ...summary,
-        effort: validEffort(exercise.effort),
         note: exercise.note?.trim() || null,
       });
     });
@@ -127,14 +92,6 @@ export const formatTotalTime = (seconds: number): string => {
   const minutes = totalMinutes % 60;
   if (hours === 0) return `${minutes} min`;
   return minutes === 0 ? `${hours} hr` : `${hours} hr ${minutes} min`;
-};
-
-/** Pace over the rounds that have a distance, in `units.distance` — time without one would skew it. */
-export const activityPace = (rounds: CardioRound[], units: UnitPreferences): string | null => {
-  const withDistance = rounds.filter((r) => r.metres > 0);
-  const seconds = withDistance.reduce((sum, r) => sum + r.seconds, 0);
-  const metres = withDistance.reduce((sum, r) => sum + r.metres, 0);
-  return formatPace(seconds, metres, units);
 };
 
 // ---------------------------------------------------------------------------
@@ -168,27 +125,15 @@ export const cardioWeeks = (activities: CardioActivity[], endDate: Date, count =
 
 export interface CardioRecords {
   longest: CardioActivity | null;
-  farthest: CardioActivity | null;
-  /** Fastest single round of at least MIN_PACE_DISTANCE_M, in seconds per km. */
-  fastestPace: { secPerKm: number; activity: CardioActivity } | null;
   bestWeek: { weekStart: Date; weekNumber: number; seconds: number } | null;
 }
 
 export const cardioRecords = (activities: CardioActivity[]): CardioRecords => {
   let longest: CardioActivity | null = null;
-  let farthest: CardioActivity | null = null;
-  let fastestPace: CardioRecords["fastestPace"] = null;
   const weekSeconds = new Map<number, number>();
 
   activities.forEach((activity) => {
     if (!longest || activity.seconds > longest.seconds) longest = activity;
-    if (activity.metres > 0 && (!farthest || activity.metres > farthest.metres)) farthest = activity;
-
-    activity.rounds.forEach((round) => {
-      if (round.metres < MIN_PACE_DISTANCE_M || round.seconds <= 0) return;
-      const secPerKm = (round.seconds / round.metres) * 1000;
-      if (!fastestPace || secPerKm < fastestPace.secPerKm) fastestPace = { secPerKm, activity };
-    });
 
     const week = startOfIsoWeek(activity.date).getTime();
     weekSeconds.set(week, (weekSeconds.get(week) ?? 0) + activity.seconds);
@@ -202,5 +147,5 @@ export const cardioRecords = (activities: CardioActivity[]): CardioRecords => {
     }
   });
 
-  return { longest, farthest, fastestPace, bestWeek };
+  return { longest, bestWeek };
 };

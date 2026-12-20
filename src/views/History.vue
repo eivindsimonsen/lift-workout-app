@@ -16,7 +16,7 @@
   import FilterModal from "@/components/FilterModal.vue";
   import SessionHistoryRow from "@/components/SessionHistoryRow.vue";
   import type { WorkoutSession } from "@/types/workout";
-  import { formatDuration, isCardioExercise, isSetCounted, setDistance, setDuration } from "@/composables/useSetMetrics";
+  import { formatDuration, isCardioExercise, isSetCounted, setDuration } from "@/composables/useSetMetrics";
   import { useUnits } from "@/composables/useUnits";
   import { formatTotalTime } from "@/composables/useCardioActivities";
   import { templateColorOf } from "@/composables/templateColors";
@@ -219,7 +219,7 @@
   // Rows
   // ---------------------------------------------------------------------------
 
-  const { units, formatDate: formatDateIn, formatDistance, formatVolumeNumber } = useUnits();
+  const { units, formatDate: formatDateIn, formatVolumeNumber } = useUnits();
 
   /** "Thu 15 Oct, 18:42" or "Thu, Oct 15, 6:42 PM" — with the year only when it isn't this one. */
   const formatDate = (date: Date): string => {
@@ -242,8 +242,8 @@
    */
   const rowFor = (session: WorkoutSession) => {
     let cardioSeconds = 0;
-    let cardioMetres = 0;
     let hasStrength = false;
+    let hasCardio = false;
 
     session.exercises.forEach((ex) => {
       if (!isCardioExercise(ex)) {
@@ -252,19 +252,18 @@
       }
       ex.sets.forEach((set) => {
         if (!isSetCounted(ex, set)) return;
+        hasCardio = true;
         cardioSeconds += setDuration(ex, set);
-        cardioMetres += setDistance(ex, set);
       });
     });
 
     const meta = [formatDate(session.date), formatTotalTime(session.duration * 60)];
-    const hasCardio = cardioSeconds > 0 || cardioMetres > 0;
 
     if (hasStrength) {
       return { meta, value: formatVolumeNumber(session.totalVolume || 0), unit: units.value.weight, label: hasCardio ? "+ cardio" : "volume", cardio: hasCardio };
     }
     if (hasCardio) {
-      return { meta, value: formatDuration(cardioSeconds), unit: "", label: cardioMetres > 0 ? formatDistance(cardioMetres) : "cardio", cardio: true };
+      return { meta, value: formatDuration(cardioSeconds), unit: "", label: "cardio", cardio: true };
     }
     return { meta, value: "–", unit: "", label: "", cardio: false };
   };

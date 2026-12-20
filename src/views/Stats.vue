@@ -21,7 +21,6 @@ import {
   type StrengthMuscleGroupId,
 } from '@/data/muscleGroups'
 import {
-  averageEffort,
   cardioRecords,
   cardioWeeks,
   collectCardioActivities,
@@ -76,9 +75,6 @@ const formatDate = (date: Date): string => {
     year: 'numeric',
   })
 }
-
-const formatEffortAverage = (effort: number | null): string | null =>
-  effort === null ? null : formatDecimal(effort)
 
 // ---------------------------------------------------------------------------
 // Overview — every session, whatever kind
@@ -341,10 +337,9 @@ const repRanges = computed(() => {
 // Cardio
 // ---------------------------------------------------------------------------
 
-/** Cardio totals for the period, set by set. */
+/** Cardio time for the period, set by set. Distance isn't summed: km don't add up across sports. */
 const cardioStats = computed(() => {
   let seconds = 0
-  let metres = 0
   let sets = 0
 
   filteredSessions.value.forEach((session) => {
@@ -353,13 +348,12 @@ const cardioStats = computed(() => {
       exercise.sets.forEach((set) => {
         if (!isSetCounted(exercise, set)) return
         seconds += Number(set.duration) || 0
-        metres += Number(set.distance) || 0
         sets += 1
       })
     })
   })
 
-  return { hasData: sets > 0, seconds, metres }
+  return { hasData: sets > 0, seconds }
 })
 
 /** Cardio as activities — one per cardio exercise per session — for the period. */
@@ -381,10 +375,6 @@ const cardioOverview = computed(() => {
     { label: 'Activities', value: formatNumber(cardioActivities.value.length) },
     { label: 'Total time', value: formatTotalTime(cardioStats.value.seconds) },
   ]
-  if (cardioStats.value.metres > 0)
-    stats.push({ label: 'Distance', value: formatDistance(cardioStats.value.metres) })
-  const effort = formatEffortAverage(averageEffort(cardioActivities.value))
-  if (effort) stats.push({ label: 'Avg effort', value: `${effort}/10` })
   return stats
 })
 
@@ -423,7 +413,6 @@ const cardioByActivity = computed(() => {
     seconds: row.seconds,
     metres: row.metres,
     count: row.activities.length,
-    effort: formatEffortAverage(averageEffort(row.activities)),
     share: Math.max(2, Math.round((row.seconds / longest) * 100)),
   }))
 })
@@ -436,12 +425,6 @@ const cardioRecordTiles = computed(() => {
       label: 'Longest activity',
       value: formatDuration(records.longest.seconds),
       detail: `${records.longest.name} · ${formatDate(records.longest.date)}`,
-    })
-  if (records.farthest)
-    tiles.push({
-      label: 'Longest distance',
-      value: formatDistance(records.farthest.metres),
-      detail: `${records.farthest.name} · ${formatDate(records.farthest.date)}`,
     })
   if (records.bestWeek)
     tiles.push({
@@ -672,7 +655,7 @@ const cardioRecordTiles = computed(() => {
         </dl>
 
         <div class="st-divider">
-          <CardioWeeklyChart :weeks="cardioWeeklyStats" />
+          <CardioWeeklyChart :weeks="cardioWeeklyStats" time-only />
         </div>
 
         <div class="st-divider">
@@ -693,7 +676,6 @@ const cardioRecordTiles = computed(() => {
               </div>
               <p class="st-share__meta">
                 {{ row.count === 1 ? 'once' : `${row.count} times` }}
-                <template v-if="row.effort">· avg effort {{ row.effort }}/10</template>
               </p>
             </div>
           </div>

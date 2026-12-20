@@ -3,7 +3,7 @@ import { useHybridData } from "./useHybridData";
 import { useTrainingGoals } from "./useTrainingGoals";
 import { getMuscleGroupColor, getMuscleGroupLabel, isStrengthMuscleGroupId, STRENGTH_MUSCLE_GROUP_IDS, type StrengthMuscleGroupId } from "@/data/muscleGroups";
 import type { UnitPreferences, WorkoutSession } from "@/types/workout";
-import { isSetCounted, setVolume, setReps, setDuration, setDistance, isCardioExercise } from "./useSetMetrics";
+import { isSetCounted, setVolume, setReps, setDuration, isCardioExercise } from "./useSetMetrics";
 import { formatDate } from "./unitFormat";
 import { useUnits } from "./useUnits";
 
@@ -76,7 +76,6 @@ export interface WeekTotals {
   durationMinutes: number;
   /** Cardio time logged on sets, separate from the session's own duration. */
   cardioSeconds: number;
-  cardioMetres: number;
   uniqueExercises: number;
   avgVolumePerWorkout: number;
   avgDuration: number;
@@ -124,7 +123,6 @@ const emptyTotals = (): WeekTotals => ({
   volume: 0,
   durationMinutes: 0,
   cardioSeconds: 0,
-  cardioMetres: 0,
   uniqueExercises: 0,
   avgVolumePerWorkout: 0,
   avgDuration: 0,
@@ -151,7 +149,6 @@ const buildTotals = (sessions: WorkoutSession[]): WeekTotals => {
         totals.reps += setReps(exercise, set);
         totals.volume += setVolume(exercise, set);
         totals.cardioSeconds += setDuration(exercise, set);
-        totals.cardioMetres += setDistance(exercise, set);
       });
       if (exerciseHadSets) exerciseIds.add(Number(exercise.exerciseId));
     });
@@ -339,22 +336,17 @@ export const useWeekStats = (weekOffset: Ref<number> | number = 0) => {
     };
   });
 
-  /** Progress toward the weekly cardio goal, in minutes and kilometres. */
+  /** Progress toward the weekly cardio goal, in minutes. */
   const cardioGoalProgress = computed(() => {
-    const target = goals.value.cardio;
+    const minutesTarget = goals.value.cardio.minutesPerWeek;
     const minutesDone = Math.round(totals.value.cardioSeconds / 60);
-    const kmDone = Math.round((totals.value.cardioMetres / 1000) * 10) / 10;
-
-    const pct = (done: number, goal: number) => (goal > 0 ? Math.min(100, Math.round((done / goal) * 100)) : 0);
+    const minutesPct = minutesTarget > 0 ? Math.min(100, Math.round((minutesDone / minutesTarget) * 100)) : 0;
 
     return {
       hasTarget: hasCardioGoal.value,
       minutesDone,
-      minutesTarget: target.minutesPerWeek,
-      minutesPct: pct(minutesDone, target.minutesPerWeek),
-      kmDone,
-      kmTarget: target.kilometresPerWeek,
-      kmPct: pct(kmDone, target.kilometresPerWeek),
+      minutesTarget,
+      minutesPct,
     };
   });
 

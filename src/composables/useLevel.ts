@@ -3,7 +3,6 @@ import { useHybridData } from "./useHybridData";
 import { useTrainingGoals } from "./useTrainingGoals";
 import { useLevelStart } from "./useLevelStart";
 import { useUnits } from "./useUnits";
-import { isCardioExercise, isSetCounted } from "./useSetMetrics";
 import {
   buildLevelLedger,
   buildWeeklyXp,
@@ -62,22 +61,9 @@ export const useLevel = () => {
     return saved;
   });
 
-  const hasCardio = computed(() => {
-    return workoutData.sessions.value.some((session) => {
-      if (!session.isCompleted) {
-        return false;
-      }
-
-      return session.exercises.some((exercise) => {
-        return isCardioExercise(exercise) && exercise.sets.some((set) => isSetCounted(exercise, set));
-      });
-    });
-  });
-
   const achievements = computed(() => {
     const visibility = {
       hasGoals: hasGoals.value,
-      hasCardio: hasCardio.value,
     };
 
     return getLevelAchievementList(savedAchievements.value, visibility, units.value);

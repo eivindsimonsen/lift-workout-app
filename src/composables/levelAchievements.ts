@@ -5,13 +5,12 @@
  */
 
 import type { UnitPreferences } from "@/types/workout";
-import { MI_TO_M } from "./unitFormat";
 
 export type LevelAchievementTier = "common" | "uncommon" | "rare" | "epic" | "legendary";
 
 // One-time rewards, so they are worth a lot more than a session.
 // The tier follows how long it takes: under a month, 1–4 months, 4–12 months,
-// 1–2½ years, longer. One-off feats (a long run, a fast pace) by how hard they are.
+// 1–2½ years, longer. One-off feats (a long session) by how hard they are.
 // Legendary is one whole level once levels stop growing (16 000 XP from level 30 in levelRules).
 export const LEVEL_ACHIEVEMENT_XP: Record<LevelAchievementTier, number> = {
   common: 1000,
@@ -36,13 +35,6 @@ export type LevelAchievementFacts = {
   setsByGroup: Record<string, number>;
   exerciseIds: number[];
   oneRepMaxExerciseIds: number[];
-  cardioSets: number;
-  cardioSeconds: number;
-  cardioMetres: number;
-  longestRoundMetres: number;
-  longestRoundSeconds: number;
-  /** Fastest round of at least 1 000 m. */
-  bestRoundPaceSecPerKm: number | null;
   records: number;
   /** This session made its week's goals met. */
   goalWeekMet: boolean;
@@ -65,7 +57,6 @@ export type LevelAchievementSaved = {
 
 export type LevelAchievementVisibility = {
   hasGoals: boolean;
-  hasCardio: boolean;
 };
 
 export type LevelAchievement = {
@@ -96,26 +87,19 @@ type LevelAchievementTotals = {
   months: Set<string>;
   morningSessions: number;
   nightSessions: number;
-  cardioSets: number;
-  cardioSessions: number;
-  cardioSeconds: number;
-  cardioMetres: number;
-  longestRoundMetres: number;
-  longestRoundSeconds: number;
-  bestRoundPaceSecPerKm: number | null;
   records: number;
   goalWeeksMet: number;
   bestStreak: number;
 };
 
-/** “always” shows for everyone; “goals” and “cardio” only for users who have them, or once earned. */
-type LevelAchievementGroup = "always" | "goals" | "cardio";
+/** “always” shows for everyone; “goals” only for users who have them, or once earned. */
+type LevelAchievementGroup = "always" | "goals";
 
 type LevelAchievementCheck = (totals: LevelAchievementTotals) => boolean;
 
-/** A round threshold in lbs or mi, used when that's the preferred unit. Same id and XP. */
+/** A round threshold in lbs, used when that's the preferred unit. Same id and XP. */
 type LevelAchievementImperial = {
-  unit: "lbs" | "mi";
+  unit: "lbs";
   title: string;
   description: string;
   isMet: LevelAchievementCheck;
@@ -169,23 +153,6 @@ const isBalanced = (totals: LevelAchievementTotals): boolean => {
   const groupsAbove15 = shares.filter((share) => share >= 15).length;
 
   return topShare <= 40 && groupsAbove15 >= 3;
-};
-
-const hasPaceUnder = (totals: LevelAchievementTotals, secPerKm: number): boolean => {
-  return totals.bestRoundPaceSecPerKm !== null && totals.bestRoundPaceSecPerKm <= secPerKm;
-};
-
-/**
- * In whole seconds per mile, as the pace is shown: a mile typed as 10:00 is stored
- * as 1 609 m, which is a hair over 10:00 per mi unrounded.
- */
-const hasPaceUnderPerMile = (totals: LevelAchievementTotals, secPerMile: number): boolean => {
-  if (totals.bestRoundPaceSecPerKm === null) {
-    return false;
-  }
-
-  const paceSecPerMile = Math.round((totals.bestRoundPaceSecPerKm * MI_TO_M) / 1000);
-  return paceSecPerMile <= secPerMile;
 };
 
 // ---------------------------------------------------------------------------
@@ -724,188 +691,6 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     group: "always",
     isMet: (totals) => repShare(totals, totals.repsByRange.endurance) >= 50,
   },
-
-  // Cardio
-  {
-    id: "cardio-first",
-    icon: "🏃",
-    title: "First cardio session",
-    description: "Logged your first cardio activity.",
-    tier: "common",
-    group: "cardio",
-    isMet: (totals) => totals.cardioSets >= 1,
-  },
-  {
-    id: "cardio-10-sessions",
-    icon: "👟",
-    title: "10 cardio sessions",
-    description: "Completed 10 sessions with cardio.",
-    tier: "common",
-    group: "cardio",
-    isMet: (totals) => totals.cardioSessions >= 10,
-  },
-  {
-    id: "cardio-minutes-60",
-    icon: "⏱️",
-    title: "1 hour of cardio",
-    description: "60 minutes logged in total.",
-    tier: "common",
-    group: "cardio",
-    isMet: (totals) => totals.cardioSeconds >= 60 * 60,
-  },
-  {
-    id: "cardio-minutes-600",
-    icon: "⏱️",
-    title: "10 hours of cardio",
-    description: "600 minutes logged in total.",
-    tier: "uncommon",
-    group: "cardio",
-    isMet: (totals) => totals.cardioSeconds >= 600 * 60,
-  },
-  {
-    id: "cardio-minutes-3000",
-    icon: "⌛",
-    title: "50 hours of cardio",
-    description: "3,000 minutes logged in total.",
-    tier: "rare",
-    group: "cardio",
-    isMet: (totals) => totals.cardioSeconds >= 3000 * 60,
-  },
-  {
-    id: "cardio-km-10",
-    icon: "📍",
-    title: "10 km total",
-    description: "10 km logged in total.",
-    tier: "common",
-    group: "cardio",
-    isMet: (totals) => totals.cardioMetres >= 10000,
-    imperial: {
-      unit: "mi",
-      title: "5 mi total",
-      description: "5 mi logged in total.",
-      isMet: (totals) => totals.cardioMetres >= 8046,
-    },
-  },
-  {
-    id: "cardio-km-100",
-    icon: "🗺️",
-    title: "100 km total",
-    description: "100 km logged in total.",
-    tier: "uncommon",
-    group: "cardio",
-    isMet: (totals) => totals.cardioMetres >= 100000,
-    imperial: {
-      unit: "mi",
-      title: "50 mi total",
-      description: "50 mi logged in total.",
-      isMet: (totals) => totals.cardioMetres >= 80467,
-    },
-  },
-  {
-    id: "cardio-km-500",
-    icon: "🧭",
-    title: "500 km total",
-    description: "500 km logged in total.",
-    tier: "rare",
-    group: "cardio",
-    isMet: (totals) => totals.cardioMetres >= 500000,
-    imperial: {
-      unit: "mi",
-      title: "250 mi total",
-      description: "250 mi logged in total.",
-      isMet: (totals) => totals.cardioMetres >= 402336,
-    },
-  },
-  {
-    id: "cardio-long-5k",
-    icon: "🏅",
-    title: "5 km in one go",
-    description: "A single activity of 5 km or more.",
-    tier: "common",
-    group: "cardio",
-    isMet: (totals) => totals.longestRoundMetres >= 5000,
-  },
-  {
-    id: "cardio-long-10k",
-    icon: "🥇",
-    title: "10 km in one go",
-    description: "A single activity of 10 km or more.",
-    tier: "uncommon",
-    group: "cardio",
-    isMet: (totals) => totals.longestRoundMetres >= 10000,
-  },
-  {
-    id: "cardio-half",
-    icon: "🏔️",
-    title: "Half marathon",
-    description: "21.1 km in one go.",
-    tier: "rare",
-    group: "cardio",
-    isMet: (totals) => totals.longestRoundMetres >= 21097,
-  },
-  {
-    id: "cardio-marathon",
-    icon: "🎽",
-    title: "Marathon",
-    description: "42.2 km in one go.",
-    tier: "epic",
-    group: "cardio",
-    isMet: (totals) => totals.longestRoundMetres >= 42195,
-  },
-  {
-    id: "cardio-long-hour",
-    icon: "🕐",
-    title: "Full hour",
-    description: "A single activity of over an hour.",
-    tier: "uncommon",
-    group: "cardio",
-    isMet: (totals) => totals.longestRoundSeconds >= 3600,
-  },
-  {
-    id: "cardio-pace-6",
-    icon: "💨",
-    title: "Under 6:00 per km",
-    description: "Held under 6:00 per km over an activity of at least 1 km.",
-    tier: "common",
-    group: "cardio",
-    isMet: (totals) => hasPaceUnder(totals, 360),
-    imperial: {
-      unit: "mi",
-      title: "Under 10:00 per mi",
-      description: "Held under 10:00 per mi over an activity of at least 1 km.",
-      isMet: (totals) => hasPaceUnderPerMile(totals, 600),
-    },
-  },
-  {
-    id: "cardio-pace-5",
-    icon: "⚡",
-    title: "Under 5:00 per km",
-    description: "Held under 5:00 per km over an activity of at least 1 km.",
-    tier: "uncommon",
-    group: "cardio",
-    isMet: (totals) => hasPaceUnder(totals, 300),
-    imperial: {
-      unit: "mi",
-      title: "Under 8:00 per mi",
-      description: "Held under 8:00 per mi over an activity of at least 1 km.",
-      isMet: (totals) => hasPaceUnderPerMile(totals, 480),
-    },
-  },
-  {
-    id: "cardio-pace-4",
-    icon: "🚀",
-    title: "Under 4:00 per km",
-    description: "Held under 4:00 per km over an activity of at least 1 km.",
-    tier: "rare",
-    group: "cardio",
-    isMet: (totals) => hasPaceUnder(totals, 240),
-    imperial: {
-      unit: "mi",
-      title: "Under 6:30 per mi",
-      description: "Held under 6:30 per mi over an activity of at least 1 km.",
-      isMet: (totals) => hasPaceUnderPerMile(totals, 390),
-    },
-  },
 ];
 
 const DEFINITIONS_BY_ID = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
@@ -914,9 +699,8 @@ const DEFINITIONS_BY_ID = new Map(DEFINITIONS.map((definition) => [definition.id
 const variantFor = (definition: LevelAchievementDefinition, units: UnitPreferences): LevelAchievementVariant => {
   const imperial = definition.imperial;
   const isImperialWeight = imperial?.unit === "lbs" && units.weight === "lbs";
-  const isImperialDistance = imperial?.unit === "mi" && units.distance === "mi";
 
-  if (imperial && (isImperialWeight || isImperialDistance)) {
+  if (imperial && isImperialWeight) {
     return imperial;
   }
 
@@ -956,13 +740,6 @@ const emptyTotals = (): LevelAchievementTotals => {
     months: new Set(),
     morningSessions: 0,
     nightSessions: 0,
-    cardioSets: 0,
-    cardioSessions: 0,
-    cardioSeconds: 0,
-    cardioMetres: 0,
-    longestRoundMetres: 0,
-    longestRoundSeconds: 0,
-    bestRoundPaceSecPerKm: null,
     records: 0,
     goalWeeksMet: 0,
     bestStreak: 0,
@@ -996,20 +773,6 @@ const addFacts = (totals: LevelAchievementTotals, facts: LevelAchievementFacts):
   }
   if (hour >= 20 && hour <= 23) {
     totals.nightSessions += 1;
-  }
-
-  totals.cardioSets += facts.cardioSets;
-  if (facts.cardioSets > 0) {
-    totals.cardioSessions += 1;
-  }
-  totals.cardioSeconds += facts.cardioSeconds;
-  totals.cardioMetres += facts.cardioMetres;
-  totals.longestRoundMetres = Math.max(totals.longestRoundMetres, facts.longestRoundMetres);
-  totals.longestRoundSeconds = Math.max(totals.longestRoundSeconds, facts.longestRoundSeconds);
-
-  const pace = facts.bestRoundPaceSecPerKm;
-  if (pace !== null && (totals.bestRoundPaceSecPerKm === null || pace < totals.bestRoundPaceSecPerKm)) {
-    totals.bestRoundPaceSecPerKm = pace;
   }
 
   totals.records += facts.records;
@@ -1061,8 +824,7 @@ export const getLevelAchievementList = (
     const isVisible =
       earned !== undefined ||
       definition.group === "always" ||
-      (definition.group === "goals" && visibility.hasGoals) ||
-      (definition.group === "cardio" && visibility.hasCardio);
+      (definition.group === "goals" && visibility.hasGoals);
 
     if (!isVisible) {
       continue;

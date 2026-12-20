@@ -10,7 +10,12 @@ import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import SlideOver from '@/components/SlideOver.vue'
 import CardioActivity from '@/components/CardioActivity.vue'
 import LongSessionSheet from '@/components/LongSessionSheet.vue'
-import { capRoundSeconds, isLongSession, minutesSince, templateAverageMinutes } from '@/composables/longSession'
+import {
+  capRoundSeconds,
+  isLongSession,
+  minutesSince,
+  templateAverageMinutes,
+} from '@/composables/longSession'
 import { vibrate } from '@/composables/useHaptics'
 import { useSwipeToDelete } from '@/composables/useSwipeToDelete'
 import { useLongPressReorder } from '@/composables/useLongPressReorder'
@@ -44,9 +49,19 @@ import {
 } from '@/composables/useCardioTimer'
 import { summarizeCardioExercise } from '@/composables/useCardioActivities'
 import { useTrainingGoals } from '@/composables/useTrainingGoals'
-import { getMuscleGroupColor, isStrengthMuscleGroupId, type StrengthMuscleGroupId } from '@/data/muscleGroups'
+import {
+  getMuscleGroupColor,
+  isStrengthMuscleGroupId,
+  type StrengthMuscleGroupId,
+} from '@/data/muscleGroups'
 import { useGoalStreak, addSessionToTally, emptyTally } from '@/composables/useGoalStreak'
-import { getWeekTargetColor, getWeekTargetLabel, sessionGoalRows, weekKeyOf, type SessionGoalRow } from '@/composables/goalStreak'
+import {
+  getWeekTargetColor,
+  getWeekTargetLabel,
+  sessionGoalRows,
+  weekKeyOf,
+  type SessionGoalRow,
+} from '@/composables/goalStreak'
 import { getCompletionXp } from '@/composables/useSessionXpSaver'
 import { useSessionXpMoment } from '@/composables/useSessionXpMoment'
 import { useUnits } from '@/composables/useUnits'
@@ -60,7 +75,6 @@ const { handleAuthError } = useErrorHandler()
 const {
   units,
   formatDate: formatDateIn,
-  formatGoalKm,
   formatVolume,
   formatVolumeNumber,
   formatWeight,
@@ -86,7 +100,9 @@ const setSwipe = useSwipeToDelete({
   onDelete: (setId) => {
     if (activeExerciseIndex.value === null || !session.value) return
     const exerciseIndex = activeExerciseIndex.value
-    const setIndex = session.value.exercises[exerciseIndex].sets.findIndex(set => set.id === setId)
+    const setIndex = session.value.exercises[exerciseIndex].sets.findIndex(
+      (set) => set.id === setId
+    )
     if (setIndex < 0) return
     vibrate(50)
     removeSet(exerciseIndex, setIndex)
@@ -96,7 +112,10 @@ const setSwipe = useSwipeToDelete({
 // Quick View state
 const isExerciseQuickViewOpen = ref(false)
 const exerciseQuickViewTitle = ref('Exercise details')
-const exerciseQuickViewData = ref<{ history: { date: Date; sets: { id: string; text: string; reps: number }[] }[]; best: { weight: number; reps: number; date: Date } | null } | null>(null)
+const exerciseQuickViewData = ref<{
+  history: { date: Date; sets: { id: string; text: string; reps: number }[] }[]
+  best: { weight: number; reps: number; date: Date } | null
+} | null>(null)
 let exerciseQuickViewId: number | null = null
 
 function openExerciseQuickView(exerciseId: number, exerciseName: string) {
@@ -109,7 +128,7 @@ function openExerciseQuickView(exerciseId: number, exerciseName: string) {
 
   // Build recent history (last 12 sets, grouped by session)
   const completedSessions = workoutData.sessions.value
-    .filter(s => s.isCompleted)
+    .filter((s) => s.isCompleted)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
   const history: { date: Date; sets: { id: string; text: string; reps: number }[] }[] = []
@@ -127,15 +146,19 @@ function openExerciseQuickView(exerciseId: number, exerciseName: string) {
     for (const set of ex.sets) {
       // Strength history only — a cardio round would read "0 × 0 kg".
       if (isCardioExercise(ex) || !isSetCounted(ex, set)) continue
-      sessionSets.push({ id: `${s.id}-${set.id}`, text: setWeightText(set), reps: Number(set.reps) })
+      sessionSets.push({
+        id: `${s.id}-${set.id}`,
+        text: setWeightText(set),
+        reps: Number(set.reps),
+      })
     }
 
     if (sessionSets.length > 0) {
       history.push({
         date: new Date(s.date),
-        sets: sessionSets // Standard order (1, 2, 3...)
+        sets: sessionSets, // Standard order (1, 2, 3...)
       })
-      
+
       sessionCounter++
     }
   }
@@ -171,7 +194,7 @@ function searchQuickViewExerciseOnGoogle() {
 const completedSets = computed(() => {
   if (!session.value) return 0
   return session.value.exercises.reduce((total, exercise) => {
-    return total + exercise.sets.filter(set => set.isCompleted).length
+    return total + exercise.sets.filter((set) => set.isCompleted).length
   }, 0)
 })
 
@@ -222,9 +245,9 @@ const availableExercises = computed(() => {
     return []
   }
 
-  const existingExerciseIds = session.value.exercises.map(e => e.exerciseId)
+  const existingExerciseIds = session.value.exercises.map((e) => e.exerciseId)
   const allExercises = workoutData.getFlattenedExercises.value
-  const available = allExercises.filter(exercise => !existingExerciseIds.includes(exercise.id))
+  const available = allExercises.filter((exercise) => !existingExerciseIds.includes(exercise.id))
 
   return available
 })
@@ -269,7 +292,9 @@ function unhideNavSoon() {
   setTimeout(() => {
     // Only unhide if nothing focusable is active
     const active = document.activeElement as HTMLElement | null
-    const stillFocused = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+    const stillFocused =
+      active &&
+      (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
     if (!stillFocused) {
       window.dispatchEvent(new CustomEvent('toggleBottomNav', { detail: { hidden: false } }))
     }
@@ -326,7 +351,7 @@ const handleRepsBlur = (event: Event, exerciseIndex: number, setIndex: number) =
   unhideNavSoon()
 }
 
-/** "Last 8×60 kg" for strength, "Last 45:00 · 7.20 km · 7/10" for cardio. */
+/** "Last 8×60 kg" for strength, "Last 45:00 · 7.20 km" for cardio. */
 const lastPerformanceLabel = (exerciseId: number): string | null => {
   const last = getLastPerformance(exerciseId)
   if (!last) return null
@@ -344,7 +369,6 @@ const lastPerformanceLabel = (exerciseId: number): string | null => {
     const typedUnits = { ...units.value, distance: last.distanceUnit ?? units.value.distance }
     parts.push(formatDistance(Number(last.distance), typedUnits))
   }
-  if (last.effort) parts.push(`${last.effort}/10`)
   return parts.length > 0 ? `Last ${parts.join(' · ')}` : null
 }
 
@@ -353,12 +377,12 @@ const lastPerformanceLabel = (exerciseId: number): string | null => {
 /** A session made only of cardio has no sets or kilos worth showing. */
 const isCardioOnly = computed(() => {
   const exercises = session.value?.exercises ?? []
-  return exercises.length > 0 && exercises.every(ex => isCardioExercise(ex))
+  return exercises.length > 0 && exercises.every((ex) => isCardioExercise(ex))
 })
 
 const sessionCardioSeconds = computed(() =>
   (session.value?.exercises ?? [])
-    .filter(ex => isCardioExercise(ex))
+    .filter((ex) => isCardioExercise(ex))
     .reduce((sum, ex) => sum + liveExerciseSeconds(ex, now.value), 0)
 )
 
@@ -368,20 +392,32 @@ const sessionCardioSeconds = computed(() =>
  */
 const summaryTiles = computed(() => {
   const exercises = session.value?.exercises ?? []
-  const strength = exercises.filter(ex => !isCardioExercise(ex))
+  const strength = exercises.filter((ex) => !isCardioExercise(ex))
   const tiles: Array<{ key: string; value: string; label: string; cardio?: boolean }> = []
 
   if (strength.length > 0) {
-    const done = strength.reduce((sum, ex) => sum + ex.sets.filter(set => isSetCounted(ex, set)).length, 0)
+    const done = strength.reduce(
+      (sum, ex) => sum + ex.sets.filter((set) => isSetCounted(ex, set)).length,
+      0
+    )
     const total = strength.reduce((sum, ex) => sum + ex.sets.length, 0)
     tiles.push({ key: 'sets', value: `${done} / ${total}`, label: 'Sets' })
     if (done > 0) {
-      tiles.push({ key: 'volume', value: formatVolumeNumber(estimatedVolume.value), label: `Volume (${units.value.weight})` })
+      tiles.push({
+        key: 'volume',
+        value: formatVolumeNumber(estimatedVolume.value),
+        label: `Volume (${units.value.weight})`,
+      })
     }
   }
 
-  if (exercises.some(ex => isCardioExercise(ex))) {
-    tiles.push({ key: 'cardio', value: formatClock(sessionCardioSeconds.value), label: 'Cardio', cardio: true })
+  if (exercises.some((ex) => isCardioExercise(ex))) {
+    tiles.push({
+      key: 'cardio',
+      value: formatClock(sessionCardioSeconds.value),
+      label: 'Cardio',
+      cardio: true,
+    })
   }
 
   tiles.push({ key: 'duration', value: sessionDuration.value, label: 'Duration' })
@@ -399,7 +435,7 @@ const { ready: goalsReady, thisWeekTally, thisWeekKey } = useGoalStreak()
 const sessionGroups = computed(() => {
   const index = workoutData.exerciseIndex.value
   const groups: StrengthMuscleGroupId[] = []
-  ;(session.value?.exercises ?? []).forEach(ex => {
+  ;(session.value?.exercises ?? []).forEach((ex) => {
     if (isCardioExercise(ex)) return
     const category = index.get(Number(ex.exerciseId))?.category
     if (isStrengthMuscleGroupId(category) && !groups.includes(category)) {
@@ -414,39 +450,43 @@ const goalRows = computed<SessionGoalRow[]>(() => {
   // Once the store marks it completed it's already in thisWeekTally — adding it again would double it.
   if (!s || workoutData.getSessionById(s.id)?.isCompleted) return []
   // A session started before Monday counts in last week, so this week's numbers would mislead.
-  if (!hasGoals.value || !goalsReady.value || weekKeyOf(new Date(s.date)) !== thisWeekKey.value) return []
+  if (!hasGoals.value || !goalsReady.value || weekKeyOf(new Date(s.date)) !== thisWeekKey.value)
+    return []
   const today = emptyTally()
   addSessionToTally(today, s, workoutData.exerciseIndex.value)
   // Include a running stopwatch, like the Cardio tile — banked rounds are already part of it.
   today.cardioSeconds = sessionCardioSeconds.value
-  return sessionGoalRows(thisWeekTally.value, today, sessionGroups.value, s.exercises.some(ex => isCardioExercise(ex)), goals.value)
+  return sessionGoalRows(
+    thisWeekTally.value,
+    today,
+    sessionGroups.value,
+    s.exercises.some((ex) => isCardioExercise(ex)),
+    goals.value
+  )
 })
 
-const allGoalsMet = computed(() => goalRows.value.length > 0 && goalRows.value.every(row => row.met))
+const allGoalsMet = computed(
+  () => goalRows.value.length > 0 && goalRows.value.every((row) => row.met)
+)
 
-/** The distance goal is kept in km and shown in the preferred unit. */
 const goalRowUnit = (row: SessionGoalRow): string => {
   if (row.kind === 'minutes') {
     return ' min'
-  }
-
-  if (row.kind === 'km') {
-    return ` ${units.value.distance}`
   }
 
   return ''
 }
 
 const goalRowValue = (row: SessionGoalRow): string => {
-  const format = (n: number) => (row.kind === 'km' ? formatGoalKm(n) : String(n))
-  return `${format(row.before + row.today)} / ${format(row.target)}${goalRowUnit(row)}${row.met ? ' ✓' : ''}`
+  const done = row.before + row.today
+  return `${done} / ${row.target}${goalRowUnit(row)}${row.met ? ' ✓' : ''}`
 }
 
 const goalRowColor = (row: SessionGoalRow): string => getWeekTargetColor(row.targetId)
 
 /** "Chest", "Chest and Shoulders", "Chest, Shoulders, and Triceps". */
 const metGroupNames = computed(() => {
-  const names = goalRows.value.map(row => getWeekTargetLabel(row.targetId))
+  const names = goalRows.value.map((row) => getWeekTargetLabel(row.targetId))
   if (names.length < 2) {
     return names.join('')
   }
@@ -458,18 +498,24 @@ const metGroupNames = computed(() => {
 })
 
 const anyCardioRunning = computed(() =>
-  (session.value?.exercises ?? []).some(ex => isCardioExercise(ex) && isExerciseRunning(ex))
+  (session.value?.exercises ?? []).some((ex) => isCardioExercise(ex) && isExerciseRunning(ex))
 )
 
 /** A second-level tick only while a stopwatch actually runs; otherwise the 10 s one is enough. */
 let clockTicker: ReturnType<typeof setInterval> | undefined
-watch(anyCardioRunning, (running) => {
-  clearInterval(clockTicker)
-  clockTicker = undefined
-  if (!running) return
-  now.value = Date.now()
-  clockTicker = setInterval(() => { now.value = Date.now() }, 500)
-}, { immediate: true })
+watch(
+  anyCardioRunning,
+  (running) => {
+    clearInterval(clockTicker)
+    clockTicker = undefined
+    if (!running) return
+    now.value = Date.now()
+    clockTicker = setInterval(() => {
+      now.value = Date.now()
+    }, 500)
+  },
+  { immediate: true }
+)
 onUnmounted(() => clearInterval(clockTicker))
 
 /** A running clock counts: completing the session banks it first. */
@@ -484,15 +530,17 @@ const canComplete = computed(() => completedSets.value > 0 || anyCardioRunning.v
 const stopCardioTimers = (durationMinutes?: number) => {
   if (!session.value) return
   const stoppedAt = Date.now()
-  const cardio = session.value.exercises.filter(ex => isCardioExercise(ex))
-  cardio.forEach(ex => pauseTimer(ex, stoppedAt))
+  const cardio = session.value.exercises.filter((ex) => isCardioExercise(ex))
+  cardio.forEach((ex) => pauseTimer(ex, stoppedAt))
 
   if (durationMinutes === undefined) {
     return
   }
 
   // Rounds in order across the activities, so the latest are cut first
-  const roundSeconds = cardio.flatMap(exercise => exercise.sets.map(set => Number(set.duration) || 0))
+  const roundSeconds = cardio.flatMap((exercise) =>
+    exercise.sets.map((set) => Number(set.duration) || 0)
+  )
   const keptSeconds = capRoundSeconds(roundSeconds, durationMinutes)
 
   let roundIndex = 0
@@ -513,7 +561,7 @@ const stopCardioTimers = (durationMinutes?: number) => {
  */
 const openCardioOnArrival = () => {
   const exercises = session.value?.exercises ?? []
-  const running = exercises.findIndex(ex => isCardioExercise(ex) && isExerciseRunning(ex))
+  const running = exercises.findIndex((ex) => isCardioExercise(ex) && isExerciseRunning(ex))
   if (running >= 0) openExerciseSheet(running)
   else if (exercises.length === 1 && isCardioExercise(exercises[0])) openExerciseSheet(0)
 }
@@ -579,9 +627,9 @@ const persistExercisesToLocal = () => {
 const clearOldWorkoutData = () => {
   try {
     const keys = Object.keys(localStorage)
-    const workoutKeys = keys.filter(key => key.startsWith('workout-session-'))
+    const workoutKeys = keys.filter((key) => key.startsWith('workout-session-'))
 
-    const workoutData = workoutKeys.map(key => {
+    const workoutData = workoutKeys.map((key) => {
       try {
         const data = JSON.parse(localStorage.getItem(key) || '{}')
         return { key, lastUpdated: data.lastUpdated || 0 }
@@ -648,11 +696,7 @@ const shouldRestoreScroll = () => {
 
 const onScrollCapture = () => {
   if (!session.value) return
-  const y =
-    window.scrollY ||
-    window.pageYOffset ||
-    document.documentElement.scrollTop ||
-    0
+  const y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0
   const id = session.value.id
   sessionStorage.setItem(`workout-scroll-${id}`, String(y))
   localStorage.setItem(`workout-scroll-${id}`, String(y))
@@ -662,8 +706,7 @@ const restoreScrollPosition = () => {
   if (!session.value) return
   const id = session.value.id
   const saved =
-    sessionStorage.getItem(`workout-scroll-${id}`) ||
-    localStorage.getItem(`workout-scroll-${id}`)
+    sessionStorage.getItem(`workout-scroll-${id}`) || localStorage.getItem(`workout-scroll-${id}`)
   if (!saved) return
   const y = parseInt(saved, 10) || 0
   requestAnimationFrame(() => window.scrollTo(0, y))
@@ -684,7 +727,7 @@ const addSet = (exerciseIndex: number) => {
     bodyweight: previous?.bodyweight,
     duration: undefined as number | undefined,
     distance: undefined as number | undefined,
-    isCompleted: false
+    isCompleted: false,
   }
   exercise.sets.push(newSet)
   persistExercisesToLocal()
@@ -693,10 +736,12 @@ const addSet = (exerciseIndex: number) => {
 const addExerciseToSession = () => {
   if (!session.value || !newExerciseId.value) return
 
-  const exerciseData = workoutData.getFlattenedExercises.value.find(e => e.id === newExerciseId.value)
+  const exerciseData = workoutData.getFlattenedExercises.value.find(
+    (e) => e.id === newExerciseId.value
+  )
   if (!exerciseData) return
 
-  const exerciseExists = session.value.exercises.some(e => e.exerciseId === newExerciseId.value)
+  const exerciseExists = session.value.exercises.some((e) => e.exerciseId === newExerciseId.value)
   if (exerciseExists) {
     alert('This exercise is already in the session.')
     return
@@ -716,7 +761,8 @@ const addExerciseToSession = () => {
   const trackingType = workoutData.exerciseIndex.value.get(exerciseId)?.trackingType ?? 'strength'
   // Cardio is one activity that grows rounds as you go; strength starts with
   // as many sets as were logged last time (3 if never done).
-  const setCount = trackingType === 'cardio' ? 1 : startingSetCount(workoutData.sessions.value, exerciseId)
+  const setCount =
+    trackingType === 'cardio' ? 1 : startingSetCount(workoutData.sessions.value, exerciseId)
 
   const newExercise = {
     exerciseId,
@@ -728,8 +774,8 @@ const addExerciseToSession = () => {
       weight: 0,
       duration: undefined as number | undefined,
       distance: undefined as number | undefined,
-      isCompleted: false
-    }))
+      isCompleted: false,
+    })),
   }
 
   session.value.exercises.push(newExercise)
@@ -754,8 +800,8 @@ const handleAddExerciseFromPanel = (exerciseId: number) => {
 }
 
 const removeExercise = (exerciseIndex: number) => {
-  const confirmDeletion = confirm('Remove this exercise from the session?');
-  if (!confirmDeletion) return;
+  const confirmDeletion = confirm('Remove this exercise from the session?')
+  if (!confirmDeletion) return
   if (!session.value) return
   session.value.exercises.splice(exerciseIndex, 1)
   closeExerciseSheet()
@@ -806,16 +852,12 @@ onUnmounted(() => {
 // is required rather than a plain vertical drag.
 const exListRef = ref<HTMLElement | null>(null)
 
-const {
-  draggingIndex,
-  dragTranslateY,
-  onRowPointerDown,
-  consumeClickSuppression,
-} = useLongPressReorder({
-  getItems: () => session.value?.exercises ?? null,
-  listEl: exListRef,
-  onReordered: () => persistExercisesToLocal(),
-})
+const { draggingIndex, dragTranslateY, onRowPointerDown, consumeClickSuppression } =
+  useLongPressReorder({
+    getItems: () => session.value?.exercises ?? null,
+    listEl: exListRef,
+    onReordered: () => persistExercisesToLocal(),
+  })
 // ===== end drag section =====
 
 /** Opens the bottom sheet for a specific exercise index. */
@@ -825,7 +867,11 @@ const openExerciseSheet = (idx: number) => {
   // First open this session: start where last time ended, so a lbs machine or body weight carries over;
   // an exercise never logged starts in the preferred unit.
   // Plain kg is what missing values mean, so only write otherwise — opening a sheet shouldn't dirty the session.
-  if (exercise && !isCardioExercise(exercise) && !exercise.sets.some(set => set.weightUnit || hasBodyweight(set))) {
+  if (
+    exercise &&
+    !isCardioExercise(exercise) &&
+    !exercise.sets.some((set) => set.weightUnit || hasBodyweight(set))
+  ) {
     const last = getLastPerformance(exercise.exerciseId)
 
     let unit: WeightUnit = units.value.weight
@@ -854,11 +900,15 @@ const profileBodyweight = computed<number | null>(() => {
 
 /** Every set of an exercise shares unit and body weight, so the first set speaks for them. */
 const activeFirstSet = computed(() =>
-  activeExerciseIndex.value === null ? undefined : session.value?.exercises[activeExerciseIndex.value]?.sets[0]
+  activeExerciseIndex.value === null
+    ? undefined
+    : session.value?.exercises[activeExerciseIndex.value]?.sets[0]
 )
 const activeUnit = computed<WeightUnit>(() => weightUnitOf(activeFirstSet.value))
 const activeWithBodyweight = computed(() => hasBodyweight(activeFirstSet.value))
-const weightHeader = computed(() => `${activeWithBodyweight.value ? 'Extra' : 'Weight'} (${activeUnit.value})`)
+const weightHeader = computed(
+  () => `${activeWithBodyweight.value ? 'Extra' : 'Weight'} (${activeUnit.value})`
+)
 
 /** The profile's body weight in the exercise's unit, like the sets under it. */
 const profileBodyweightText = computed(() => {
@@ -871,7 +921,10 @@ const profileBodyweightText = computed(() => {
 })
 
 /** Writes unit and body weight to every set — body weight on or off can make a 0 kg set count or stop counting. */
-const setExerciseWeighing = (exerciseIndex: number, { unit, withBodyweight }: { unit: WeightUnit; withBodyweight: boolean }) => {
+const setExerciseWeighing = (
+  exerciseIndex: number,
+  { unit, withBodyweight }: { unit: WeightUnit; withBodyweight: boolean }
+) => {
   if (!session.value) return
   session.value.exercises[exerciseIndex].sets.forEach((set, setIndex) => {
     set.weightUnit = unit
@@ -886,7 +939,11 @@ const setExerciseWeighing = (exerciseIndex: number, { unit, withBodyweight }: { 
 /** Last time's weight as a hint, only when it was logged the way it's set up now. */
 const weightPlaceholder = (exerciseId: number): string => {
   const last = getLastPerformance(exerciseId)
-  const same = last && !last.isCardio && last.weightUnit === activeUnit.value && last.withBodyweight === activeWithBodyweight.value
+  const same =
+    last &&
+    !last.isCardio &&
+    last.weightUnit === activeUnit.value &&
+    last.withBodyweight === activeWithBodyweight.value
   return same && last.weight ? String(last.weight) : '–'
 }
 
@@ -943,14 +1000,14 @@ const resetExercises = () => {
 const formatDate = (date: Date): string => {
   return formatDateIn(date, {
     day: 'numeric',
-    month: 'short'
+    month: 'short',
   })
 }
 
 /** Returns the parent exercise group name for a variant ID, or null if it's a standalone exercise. */
 const getParentGroupName = (exerciseId: number): string | null => {
   for (const exercise of workoutData.exercises.value) {
-    if (exercise.variants?.some(v => v.id === exerciseId)) {
+    if (exercise.variants?.some((v) => v.id === exerciseId)) {
       return exercise.name
     }
   }
@@ -963,7 +1020,7 @@ const lastLoggedIndex = computed(() => lastLoggedByExercise(workoutData.sessions
 
 /** The unit last time's distance was typed in; null when it had none. */
 const lastDistanceUnit = (exercise: WorkoutExercise): DistanceUnit | null => {
-  const round = exercise.sets.find(set => Number(set.distance) > 0)
+  const round = exercise.sets.find((set) => Number(set.distance) > 0)
   if (!round) {
     return null
   }
@@ -995,13 +1052,12 @@ const getLastPerformance = (exerciseId: number) => {
       duration: activity.seconds,
       distance: activity.metres,
       distanceUnit: lastDistanceUnit(exercise),
-      effort: exercise.effort,
       isCardio: true,
-      date: session.date
+      date: session.date,
     }
   }
 
-  const completedSets = exercise.sets.filter(set => isSetCounted(exercise, set))
+  const completedSets = exercise.sets.filter((set) => isSetCounted(exercise, set))
   const lastSet = completedSets[completedSets.length - 1]
   return {
     weight: lastSet.weight,
@@ -1011,27 +1067,26 @@ const getLastPerformance = (exerciseId: number) => {
     duration: lastSet.duration,
     distance: lastSet.distance,
     distanceUnit: null,
-    effort: undefined as number | undefined,
     isCardio: false,
-    date: session.date
+    date: session.date,
   }
 }
 
 // Heaviest lift across completed sessions for the exercise
 const getHeaviestLift = (exerciseId: number) => {
   const completedSessions = workoutData.sessions.value
-    .filter(session => session.isCompleted)
+    .filter((session) => session.isCompleted)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
   let best: { weight: number; reps: number; date: Date } | null = null
 
   for (const session of completedSessions) {
-    const exercise = session.exercises.find(e => e.exerciseId === exerciseId)
+    const exercise = session.exercises.find((e) => e.exerciseId === exerciseId)
     if (!exercise) continue
 
     for (const set of exercise.sets) {
       if (!set.isCompleted) continue
-      
+
       // Progress kg: lbs converted, only the extra load on body weight sets.
       const w = setProgressKg(exercise, set)
       const r = Number(set.reps) || 0
@@ -1051,10 +1106,10 @@ const getHeaviestLift = (exerciseId: number) => {
           best = { weight: w, reps: r, date: new Date(session.date) }
         } else if (r === best.reps) {
           // If weight and reps are equal, prefer the more recent date.
-          // Since we iterate from newest to oldest, the first one we found (current 'best') 
+          // Since we iterate from newest to oldest, the first one we found (current 'best')
           // is already the newest, so we don't update.
           if (new Date(session.date).getTime() > new Date(best.date).getTime()) {
-             best = { weight: w, reps: r, date: new Date(session.date) }
+            best = { weight: w, reps: r, date: new Date(session.date) }
           }
         }
       }
@@ -1087,50 +1142,64 @@ const updateAppSaveState = () => {
   const updateEvent = new CustomEvent('updateAppSaveState', {
     detail: {
       hasUnsavedChanges: hasUnsavedChanges.value,
-      isSaving: isSaving.value
-    }
+      isSaving: isSaving.value,
+    },
   })
   window.dispatchEvent(updateEvent)
 }
 
 // Completing long after the start (usually a session left running) asks for the real duration
 const showLongSessionSheet = ref(false)
-const longSessionInfo = ref<{ elapsedMinutes: number; averageMinutes: number | null; loggedSeconds: number; removalNote: string | null }>({
+const longSessionInfo = ref<{
+  elapsedMinutes: number
+  averageMinutes: number | null
+  loggedSeconds: number
+  removalNote: string | null
+}>({
   elapsedMinutes: 0,
   averageMinutes: null,
   loggedSeconds: 0,
-  removalNote: null
+  removalNote: null,
 })
 
 const handleCompleteWorkout = () => {
   // A round whose clock is still running is kept: completing banks its time.
-  const incompleteExercises = session.value?.exercises.filter(exercise =>
-    !exercise.sets.some(set => set.isCompleted || isSetRunning(set))
-  ) || []
+  const incompleteExercises =
+    session.value?.exercises.filter(
+      (exercise) => !exercise.sets.some((set) => set.isCompleted || isSetRunning(set))
+    ) || []
 
-  const incompleteSets = session.value?.exercises.reduce((total, exercise) =>
-    total + exercise.sets.filter(set => !set.isCompleted && !isSetRunning(set)).length, 0
-  ) || 0
+  const incompleteSets =
+    session.value?.exercises.reduce(
+      (total, exercise) =>
+        total + exercise.sets.filter((set) => !set.isCompleted && !isSetRunning(set)).length,
+      0
+    ) || 0
 
-  const exercisesText = incompleteExercises.length === 1 ? '1 unfinished exercise' : `${incompleteExercises.length} unfinished exercises`
+  const exercisesText =
+    incompleteExercises.length === 1
+      ? '1 unfinished exercise'
+      : `${incompleteExercises.length} unfinished exercises`
   const unfinishedText = `${incompleteSets} unfinished ${setsWord(incompleteSets)}`
-  const removalNote = incompleteExercises.length > 0 || incompleteSets > 0
-    ? `Note: ${exercisesText} and ${unfinishedText} will be removed from the session before it's saved.`
-    : null
+  const removalNote =
+    incompleteExercises.length > 0 || incompleteSets > 0
+      ? `Note: ${exercisesText} and ${unfinishedText} will be removed from the session before it's saved.`
+      : null
 
   // The sheet replaces the confirm box, so the note about removed sets goes there
   const elapsedMinutes = session.value ? minutesSince(session.value.date, Date.now()) : 0
   if (session.value && isLongSession(elapsedMinutes)) {
     // Banked cardio time can raise where the fields start (see suggestedMinutes); saving cuts it to fit (see stopCardioTimers)
     const loggedSeconds = session.value.exercises.reduce(
-      (sum, ex) => sum + ex.sets.reduce((s, set) => (isSetCounted(ex, set) ? s + setDuration(ex, set) : s), 0),
+      (sum, ex) =>
+        sum + ex.sets.reduce((s, set) => (isSetCounted(ex, set) ? s + setDuration(ex, set) : s), 0),
       0
     )
     longSessionInfo.value = {
       elapsedMinutes,
       averageMinutes: templateAverageMinutes(workoutData.sessions.value, session.value.templateId),
       loggedSeconds,
-      removalNote
+      removalNote,
     }
     showLongSessionSheet.value = true
     return
@@ -1163,13 +1232,15 @@ const saveLongSession = (minutes: number) => {
 }
 
 const handleAbandonWorkout = () => {
-  const incompleteExercises = session.value?.exercises.filter(exercise =>
-    !exercise.sets.some(set => set.isCompleted)
-  ) || []
+  const incompleteExercises =
+    session.value?.exercises.filter((exercise) => !exercise.sets.some((set) => set.isCompleted)) ||
+    []
 
-  const incompleteSets = session.value?.exercises.reduce((total, exercise) =>
-    total + exercise.sets.filter(set => !set.isCompleted).length, 0
-  ) || 0
+  const incompleteSets =
+    session.value?.exercises.reduce(
+      (total, exercise) => total + exercise.sets.filter((set) => !set.isCompleted).length,
+      0
+    ) || 0
 
   let message = "Discard this session? This can't be undone."
 
@@ -1193,14 +1264,14 @@ const abandonWorkout = async () => {
       exercisesToPersist = localChanges.exercises
       const tmpSession: WorkoutSession = {
         ...session.value,
-        exercises: exercisesToPersist
+        exercises: exercisesToPersist,
       }
       const cleaned = await cleanupSessionData(tmpSession)
       exercisesToPersist = cleaned.exercises
     }
 
     await workoutData.updateWorkoutSessionOffline(sessionId, {
-      exercises: exercisesToPersist
+      exercises: exercisesToPersist,
     })
 
     await workoutData.abandonWorkoutSession(sessionId)
@@ -1209,12 +1280,13 @@ const abandonWorkout = async () => {
     console.log('✅ Workout abandoned and synced successfully')
     router.push('/')
   } catch (error: any) {
-    console.error("❌ Error abandoning workout:", error)
-    if (error.message && (
-      error.message.includes("not authenticated") ||
-      error.message.includes("Session expired") ||
-      error.message.includes("Please log in again")
-    )) {
+    console.error('❌ Error abandoning workout:', error)
+    if (
+      error.message &&
+      (error.message.includes('not authenticated') ||
+        error.message.includes('Session expired') ||
+        error.message.includes('Please log in again'))
+    ) {
       alert("Your sign-in has expired. You'll be taken to the sign-in page.")
       router.push('/login')
       return
@@ -1245,14 +1317,14 @@ const completeWorkout = async (durationMinutes?: number) => {
       exercisesToPersist = localChanges.exercises
       const tmpSession: WorkoutSession = {
         ...session.value,
-        exercises: exercisesToPersist
+        exercises: exercisesToPersist,
       }
       const cleaned = await cleanupSessionData(tmpSession)
       exercisesToPersist = cleaned.exercises
     }
 
     await workoutData.updateWorkoutSessionOffline(sessionId, {
-      exercises: exercisesToPersist
+      exercises: exercisesToPersist,
     })
 
     // The XP is saved together with the completion
@@ -1265,12 +1337,13 @@ const completeWorkout = async (durationMinutes?: number) => {
     showSessionXpMoment(sessionId)
     router.push(`/session/${sessionId}`)
   } catch (error: any) {
-    console.error("❌ Error completing workout:", error)
-    if (error.message && (
-      error.message.includes("not authenticated") ||
-      error.message.includes("Session expired") ||
-      error.message.includes("Please log in again")
-    )) {
+    console.error('❌ Error completing workout:', error)
+    if (
+      error.message &&
+      (error.message.includes('not authenticated') ||
+        error.message.includes('Session expired') ||
+        error.message.includes('Please log in again'))
+    ) {
       alert("Your sign-in has expired. You'll be taken to the sign-in page.")
       router.push('/login')
       return
@@ -1308,20 +1381,24 @@ const cleanupSessionData = async (sessionData: WorkoutSession): Promise<WorkoutS
     exercise.sets = exercise.sets.filter((set: any) => {
       const isComplete = isSetCounted(exercise, set)
       if (!isComplete) {
-        console.log(`🧹 Removing incomplete set from "${exercise.name}" - weight: ${set.weight}, reps: ${set.reps}`)
+        console.log(
+          `🧹 Removing incomplete set from "${exercise.name}" - weight: ${set.weight}, reps: ${set.reps}`
+        )
         totalSetsRemoved++
       }
       return isComplete
     })
   })
 
-  cleanedSession.exercises = cleanedSession.exercises.filter((exercise: any) => exercise.sets.length > 0)
+  cleanedSession.exercises = cleanedSession.exercises.filter(
+    (exercise: any) => exercise.sets.length > 0
+  )
 
   console.log('🧹 Session cleaned up:', {
     originalExercises: originalExerciseCount,
     cleanedExercises: cleanedSession.exercises.length,
     totalSetsRemoved,
-    exercisesRemoved: originalExerciseCount - cleanedSession.exercises.length
+    exercisesRemoved: originalExerciseCount - cleanedSession.exercises.length,
   })
 
   return cleanedSession
@@ -1340,7 +1417,7 @@ const syncLocalChangesToSupabase = async () => {
 
     if (local?.exercises) {
       await workoutData.updateWorkoutSessionOffline(sessionId, {
-        exercises: local.exercises
+        exercises: local.exercises,
       })
       clearLocalChanges(sessionId)
       hasUnsavedChanges.value = false
@@ -1351,11 +1428,12 @@ const syncLocalChangesToSupabase = async () => {
     }
   } catch (error: any) {
     console.error('❌ Error syncing local changes:', error)
-    if (error.message && (
-      error.message.includes("not authenticated") ||
-      error.message.includes("Session expired") ||
-      error.message.includes("Please log in again")
-    )) {
+    if (
+      error.message &&
+      (error.message.includes('not authenticated') ||
+        error.message.includes('Session expired') ||
+        error.message.includes('Please log in again'))
+    ) {
       alert("Your sign-in has expired. You'll be taken to the sign-in page.")
       router.push('/login')
       return
@@ -1436,23 +1514,28 @@ const isExerciseCompleted = (exercise: any): boolean => {
 onMounted(async () => {
   const sessionId = route.params.id as string
 
-  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent
+  )
   const isPWA = window.matchMedia('(display-mode: standalone)').matches
 
   console.log('📱 WorkoutSession mounted:', {
     sessionId,
     isMobile: isMobileUA,
-    isPWA
+    isPWA,
   })
 
   if (workoutData.isLoading.value) {
     await new Promise<void>((resolve) => {
-      const unwatch = watch(() => workoutData.isLoading.value, (newValue) => {
-        if (!newValue) {
-          unwatch()
-          resolve()
+      const unwatch = watch(
+        () => workoutData.isLoading.value,
+        (newValue) => {
+          if (!newValue) {
+            unwatch()
+            resolve()
+          }
         }
-      })
+      )
     })
   }
 
@@ -1518,8 +1601,12 @@ onMounted(async () => {
         )
         // Ensure we clean these up later
         addCleanup(() => {
-          try { stopSessionsWatch() } catch {}
-          try { stopAuthWatch() } catch {}
+          try {
+            stopSessionsWatch()
+          } catch {}
+          try {
+            stopAuthWatch()
+          } catch {}
         })
       }
     } catch (error) {
@@ -1557,7 +1644,11 @@ onMounted(async () => {
   }
 
   const handleSaveEvent = (event: CustomEvent) => {
-    if (event.detail.sessionId === session.value?.id && hasUnsavedChanges.value && !isSaving.value) {
+    if (
+      event.detail.sessionId === session.value?.id &&
+      hasUnsavedChanges.value &&
+      !isSaving.value
+    ) {
       syncLocalChangesToSupabase()
     }
   }
@@ -1568,7 +1659,7 @@ onMounted(async () => {
 
   watch(pendingChangesCount, (newCount) => {
     const updateEvent = new CustomEvent('updatePendingChangesCount', {
-      detail: { pendingChangesCount: newCount }
+      detail: { pendingChangesCount: newCount },
     })
     window.dispatchEvent(updateEvent)
   })
@@ -1650,30 +1741,38 @@ onMounted(async () => {
 })
 
 // Watch for route changes to warn about unsaved changes
-watch(() => route.params.id, async (newId, oldId) => {
-  if (newId && oldId && newId !== oldId) {
-    if (hasUnsavedChanges.value) {
-      const shouldLeave = confirm('Save your changes first?')
-      if (shouldLeave) {
-        await syncLocalChangesToSupabase()
+watch(
+  () => route.params.id,
+  async (newId, oldId) => {
+    if (newId && oldId && newId !== oldId) {
+      if (hasUnsavedChanges.value) {
+        const shouldLeave = confirm('Save your changes first?')
+        if (shouldLeave) {
+          await syncLocalChangesToSupabase()
+        }
+      }
+      const foundSession = workoutData.getSessionById(newId as string)
+      if (foundSession) {
+        session.value = foundSession
+        startTime.value = new Date(foundSession.date)
+        hasUnsavedChanges.value = false
       }
     }
-    const foundSession = workoutData.getSessionById(newId as string)
-    if (foundSession) {
-      session.value = foundSession
-      startTime.value = new Date(foundSession.date)
-      hasUnsavedChanges.value = false
-    }
   }
-})
+)
 </script>
 
 <template>
   <div class="space-y-3">
     <!-- Loading state -->
-    <div v-if="workoutData.isLoading.value || !session" class="flex items-center justify-center py-12">
+    <div
+      v-if="workoutData.isLoading.value || !session"
+      class="flex items-center justify-center py-12"
+    >
       <div class="text-center">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500 mx-auto mb-3"></div>
+        <div
+          class="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-b-2 border-primary-500"
+        ></div>
         <p class="text-dark-300">Loading session...</p>
       </div>
     </div>
@@ -1682,30 +1781,41 @@ watch(() => route.params.id, async (newId, oldId) => {
     <div v-else>
       <!-- Sticky compact header -->
       <!-- Sticks right below App.vue's top strip (--top-bar), out of the band iOS blurs; the padding above it comes from main -->
-      <div class="sticky top-[var(--top-bar)] z-30 -mx-4 px-4 pt-2 pb-2 bg-dark-900/80 backdrop-blur supports-[backdrop-filter]:backdrop-blur border-b border-dark-700">
-        <Breadcrumbs 
-          :breadcrumbs="[
-            { name: 'Sessions', path: '/' },
-            { name: 'Active session' }
-          ]"
-        />
+      <div
+        class="sticky top-[var(--top-bar)] z-30 -mx-4 border-b border-dark-700 bg-dark-900/80 px-4 pb-2 pt-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur"
+      >
+        <Breadcrumbs :breadcrumbs="[{ name: 'Sessions', path: '/' }, { name: 'Active session' }]" />
         <div class="mt-2 flex items-center justify-between">
-          <div class="flex items-center gap-3 min-w-0">
-            <router-link 
-              to="/" 
-              class="inline-flex items-center justify-center w-9 h-9 bg-[#3F302A] hover:bg-[#4A3A32] rounded-lg transition-colors flex-shrink-0"
+          <div class="flex min-w-0 items-center gap-3">
+            <router-link
+              to="/"
+              class="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#3F302A] transition-colors hover:bg-[#4A3A32]"
             >
-              <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+              <svg
+                class="h-5 w-5 text-primary-500"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M15 19l-7-7 7-7"
+                />
               </svg>
             </router-link>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <h1 class="text-lg md:text-xl font-semibold text-white truncate">{{ session?.templateName }}</h1>
+                <h1 class="truncate text-lg font-semibold text-white md:text-xl">
+                  {{ session?.templateName }}
+                </h1>
               </div>
               <div class="mt-1 flex items-center gap-3 text-xs text-dark-300">
                 <template v-if="isCardioOnly">
-                  <span class="tabular-nums">Active time {{ formatClock(sessionCardioSeconds) }}</span>
+                  <span class="tabular-nums">
+                    Active time {{ formatClock(sessionCardioSeconds) }}
+                  </span>
                 </template>
                 <template v-else>
                   <span>{{ completedSets }} / {{ totalSets }} {{ setsWord(totalSets) }}</span>
@@ -1723,7 +1833,7 @@ watch(() => route.params.id, async (newId, oldId) => {
             <button
               type="button"
               @click="handleAbandonWorkout"
-              class="inline-flex items-center justify-center min-h-[2.75rem] px-3 rounded-lg text-sm font-medium text-[#f87171] hover:text-red-300 active:bg-[#7f1d1d40] transition-colors"
+              class="inline-flex min-h-[2.75rem] items-center justify-center rounded-lg px-3 text-sm font-medium text-[#f87171] transition-colors hover:text-red-300 active:bg-[#7f1d1d40]"
               title="Discard session"
             >
               Discard
@@ -1731,24 +1841,39 @@ watch(() => route.params.id, async (newId, oldId) => {
           </div>
         </div>
         <!-- Progress bar -->
-        <div class="mt-2 h-1 w-full bg-dark-800 rounded">
-          <div class="h-1 rounded bg-primary-500 transition-all" :style="{ width: progressPercentage + '%' }"></div>
+        <div class="mt-2 h-1 w-full rounded bg-dark-800">
+          <div
+            class="h-1 rounded bg-primary-500 transition-all"
+            :style="{ width: progressPercentage + '%' }"
+          ></div>
         </div>
       </div>
 
       <!-- Status row -->
       <div class="mt-3 flex flex-wrap items-center gap-2">
-        <div v-if="!workoutData.isOnline.value" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-yellow-600/20 border border-yellow-500/40 text-yellow-300 text-xs">
-          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+        <div
+          v-if="!workoutData.isOnline.value"
+          class="inline-flex items-center gap-1.5 rounded-full border border-yellow-500/40 bg-yellow-600/20 px-2.5 py-1 text-xs text-yellow-300"
+        >
+          <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
+            <path
+              fill-rule="evenodd"
+              d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+              clip-rule="evenodd"
+            />
           </svg>
           <span>Offline: saving on this device</span>
         </div>
-        <div v-if="workoutData.isOnline.value && pendingChangesCount > 0" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-600/20 border border-blue-500/40 text-blue-300 text-xs">
-          <span>{{ pendingChangesCount }} {{ pendingChangesCount === 1 ? 'change' : 'changes' }}</span>
+        <div
+          v-if="workoutData.isOnline.value && pendingChangesCount > 0"
+          class="inline-flex items-center gap-2 rounded-full border border-blue-500/40 bg-blue-600/20 px-2.5 py-1 text-xs text-blue-300"
+        >
+          <span>
+            {{ pendingChangesCount }} {{ pendingChangesCount === 1 ? 'change' : 'changes' }}
+          </span>
           <button
             @click="syncPendingChanges"
-            class="px-2 py-0.5 rounded bg-blue-500 hover:bg-blue-600 text-white text-[11px]"
+            class="rounded bg-blue-500 px-2 py-0.5 text-[11px] text-white hover:bg-blue-600"
             :disabled="isSyncingPendingChanges"
           >
             <span v-if="isSyncingPendingChanges">Syncing…</span>
@@ -1765,7 +1890,11 @@ watch(() => route.params.id, async (newId, oldId) => {
           :show-swipe-hint="false"
           :disabled="draggingIndex !== null"
           :class="{ 'ex-item--dragging': draggingIndex === exerciseIndex }"
-          :style="draggingIndex === exerciseIndex ? { transform: `translateY(${dragTranslateY}px)` } : undefined"
+          :style="
+            draggingIndex === exerciseIndex
+              ? { transform: `translateY(${dragTranslateY}px)` }
+              : undefined
+          "
           @delete="removeExercise(exerciseIndex)"
         >
           <button
@@ -1786,26 +1915,50 @@ watch(() => route.params.id, async (newId, oldId) => {
             <span class="ex-row__right">
               <!-- Cardio shows its clock, live while it runs, instead of a set count -->
               <template v-if="isCardioExercise(exercise)">
-                <span v-if="isExerciseRunning(exercise)" class="ex-row__badge ex-row__badge--running">
+                <span
+                  v-if="isExerciseRunning(exercise)"
+                  class="ex-row__badge ex-row__badge--running"
+                >
                   <span class="ex-row__live-dot"></span>
                   {{ formatClock(liveExerciseSeconds(exercise, now)) }}
                 </span>
-                <span v-else-if="liveExerciseSeconds(exercise, now) > 0" class="ex-row__badge ex-row__badge--done">
+                <span
+                  v-else-if="liveExerciseSeconds(exercise, now) > 0"
+                  class="ex-row__badge ex-row__badge--done"
+                >
                   {{ formatClock(liveExerciseSeconds(exercise, now)) }}
                 </span>
                 <span v-else class="ex-row__badge">Not started</span>
               </template>
-              <span v-else-if="isExerciseCompleted(exercise)" class="ex-row__badge ex-row__badge--done">
-                <svg class="w-2.5 h-2.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+              <span
+                v-else-if="isExerciseCompleted(exercise)"
+                class="ex-row__badge ex-row__badge--done"
+              >
+                <svg
+                  class="h-2.5 w-2.5 flex-shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="3"
+                    d="M5 13l4 4L19 7"
+                  />
                 </svg>
                 {{ setsText(exercise.sets.length) }}
               </span>
               <span v-else class="ex-row__badge">
-                {{ exercise.sets.filter(s => s.isCompleted).length }}/{{ exercise.sets.length }}
+                {{ exercise.sets.filter((s) => s.isCompleted).length }}/{{ exercise.sets.length }}
               </span>
               <svg class="ex-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M9 5l7 7-7 7"
+                />
               </svg>
             </span>
           </button>
@@ -1814,14 +1967,19 @@ watch(() => route.params.id, async (newId, oldId) => {
 
       <!-- Quick actions -->
       <div class="mt-4 flex flex-wrap items-center gap-3">
-        <button 
+        <button
           v-if="!showResetConfirm"
-          class="md:hidden btn-secondary py-2.5 flex items-center justify-center gap-2 flex-1"
+          class="btn-secondary flex flex-1 items-center justify-center gap-2 py-2.5 md:hidden"
           :disabled="availableExercises.length === 0"
           @click="openMobileAddExercise()"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 6v6m0 0v6m0-6h6m-6 0H6"
+            />
           </svg>
           <span>Add exercise</span>
         </button>
@@ -1834,8 +1992,13 @@ watch(() => route.params.id, async (newId, oldId) => {
             title="Remove all exercises from this session"
             @click="showResetConfirm = true"
           >
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              />
             </svg>
             <span>Clear exercises</span>
           </button>
@@ -1866,79 +2029,110 @@ watch(() => route.params.id, async (newId, oldId) => {
       >
         <div v-if="exerciseQuickViewData" class="space-y-4">
           <!-- Best Lift Card -->
-          <div v-if="exerciseQuickViewData.best" class="mt-1 mb-6">
-            <div class="text-xs font-medium text-dark-400 mb-2 uppercase tracking-wide">Personal best</div>
-            <div class="bg-gradient-to-br from-yellow-500/10 to-yellow-600/5 border border-yellow-500/20 rounded-xl p-3 flex items-center justify-between">
+          <div v-if="exerciseQuickViewData.best" class="mb-6 mt-1">
+            <div class="mb-2 text-xs font-medium uppercase tracking-wide text-dark-400">
+              Personal best
+            </div>
+            <div
+              class="flex items-center justify-between rounded-xl border border-yellow-500/20 bg-gradient-to-br from-yellow-500/10 to-yellow-600/5 p-3"
+            >
               <div class="flex items-center gap-3">
-                <div class="bg-yellow-500/10 p-2 rounded-lg text-yellow-500">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                <div class="rounded-lg bg-yellow-500/10 p-2 text-yellow-500">
+                  <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M13 10V3L4 14h7v7l9-11h-7z"
+                    />
                   </svg>
                 </div>
                 <div>
-                  <div class="text-white font-bold text-lg leading-none">
-                    {{ formatWeightNumber(exerciseQuickViewData.best.weight) }} <span class="text-sm font-normal text-yellow-500/80">{{ units.weight }}</span>
+                  <div class="text-lg font-bold leading-none text-white">
+                    {{ formatWeightNumber(exerciseQuickViewData.best.weight) }}
+                    <span class="text-sm font-normal text-yellow-500/80">{{ units.weight }}</span>
                   </div>
-                  <div class="text-xs text-yellow-500/60 mt-0.5">
-                    {{ exerciseQuickViewData.best.reps }} {{ exerciseQuickViewData.best.reps === 1 ? 'rep' : 'reps' }} • {{ formatDate(exerciseQuickViewData.best.date) }}
+                  <div class="mt-0.5 text-xs text-yellow-500/60">
+                    {{ exerciseQuickViewData.best.reps }}
+                    {{ exerciseQuickViewData.best.reps === 1 ? 'rep' : 'reps' }} •
+                    {{ formatDate(exerciseQuickViewData.best.date) }}
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="flex items-center justify-between mb-1">
-            <div class="text-xs font-medium text-dark-400 uppercase tracking-wide">History</div>
+          <div class="mb-1 flex items-center justify-between">
+            <div class="text-xs font-medium uppercase tracking-wide text-dark-400">History</div>
           </div>
 
           <div class="space-y-3">
-            <div 
+            <div
               v-for="group in exerciseQuickViewData.history"
               :key="group.date.getTime()"
-              class="bg-dark-800/40 rounded-xl overflow-hidden border border-dark-700/50"
+              class="overflow-hidden rounded-xl border border-dark-700/50 bg-dark-800/40"
             >
               <!-- Session Header -->
-              <div class="bg-dark-800/60 px-3 py-2 flex items-center gap-2 border-b border-dark-700/50">
-                <svg class="w-3.5 h-3.5 text-dark-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              <div
+                class="flex items-center gap-2 border-b border-dark-700/50 bg-dark-800/60 px-3 py-2"
+              >
+                <svg
+                  class="h-3.5 w-3.5 text-dark-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
                 </svg>
-                <span class="text-xs font-bold text-dark-300 uppercase tracking-wider">
+                <span class="text-xs font-bold uppercase tracking-wider text-dark-300">
                   {{ formatDate(group.date) }}
                 </span>
               </div>
-              
+
               <!-- Sets List -->
               <div class="p-1">
-                <div 
+                <div
                   v-for="(set, idx) in group.sets"
                   :key="set.id"
-                  class="flex items-center justify-between py-2 px-3 hover:bg-dark-700/30 rounded-lg transition-colors"
+                  class="flex items-center justify-between rounded-lg px-3 py-2 transition-colors hover:bg-dark-700/30"
                 >
-                  <span class="text-[10px] text-dark-500 font-mono w-6">#{{ idx + 1 }}</span>
+                  <span class="w-6 font-mono text-[10px] text-dark-500">#{{ idx + 1 }}</span>
                   <div class="flex items-baseline gap-1">
-                      <span class="text-white font-semibold">{{ set.reps }}</span>
-                      <span class="text-dark-400 text-xs px-0.5">×</span>
-                      <span class="text-white font-semibold">{{ set.text }}</span>
+                    <span class="font-semibold text-white">{{ set.reps }}</span>
+                    <span class="px-0.5 text-xs text-dark-400">×</span>
+                    <span class="font-semibold text-white">{{ set.text }}</span>
                   </div>
                 </div>
               </div>
             </div>
-            
-            <div v-if="exerciseQuickViewData.history.length === 0" class="text-center py-8">
-              <p class="text-dark-400 text-sm">No history yet</p>
+
+            <div v-if="exerciseQuickViewData.history.length === 0" class="py-8 text-center">
+              <p class="text-sm text-dark-400">No history yet</p>
             </div>
           </div>
-
         </div>
         <div v-else class="text-sm text-dark-300">Loading…</div>
 
         <template #footer>
           <div class="qv-actions">
-            <button type="button" class="btn-secondary qv-actions__google" @click="searchQuickViewExerciseOnGoogle">
-              Google ↗
-            </button>
-            <button type="button" class="btn-primary qv-actions__page" @click="openQuickViewExercisePage">
+            <button
+              type="button"
+              class="btn-primary qv-actions__page"
+              @click="openQuickViewExercisePage"
+            >
               Open exercise page
+            </button>
+            <button
+              type="button"
+              class="btn-secondary qv-actions__google"
+              @click="searchQuickViewExerciseOnGoogle"
+            >
+              Google ↗
             </button>
           </div>
         </template>
@@ -1948,16 +2142,26 @@ watch(() => route.params.id, async (newId, oldId) => {
       <div class="mt-4">
         <div class="rounded-xl border border-dark-700 bg-dark-800/60 p-4">
           <!-- Each kind of training only shows up when it's part of the session -->
-          <div class="grid gap-3 text-center" :style="{ gridTemplateColumns: `repeat(${summaryTiles.length}, minmax(0, 1fr))` }">
+          <div
+            class="grid gap-3 text-center"
+            :style="{ gridTemplateColumns: `repeat(${summaryTiles.length}, minmax(0, 1fr))` }"
+          >
             <div v-for="tile in summaryTiles" :key="tile.key">
-              <p class="text-lg font-bold" :class="tile.cardio ? 'text-cyan-400 tabular-nums' : 'text-primary-500'">{{ tile.value }}</p>
+              <p
+                class="text-lg font-bold"
+                :class="tile.cardio ? 'tabular-nums text-cyan-400' : 'text-primary-500'"
+              >
+                {{ tile.value }}
+              </p>
               <p class="text-[12px] text-dark-300">{{ tile.label }}</p>
             </div>
           </div>
 
           <!-- Weekly goal for the groups this session trains — before the session, plus today on top -->
-          <div v-if="goalRows.length" class="ws-goal mt-4 pt-3 border-t border-dark-700">
-            <p v-if="allGoalsMet" class="ws-goal__done">✓ Weekly goal met for {{ metGroupNames }}</p>
+          <div v-if="goalRows.length" class="ws-goal mt-4 border-t border-dark-700 pt-3">
+            <p v-if="allGoalsMet" class="ws-goal__done">
+              ✓ Weekly goal met for {{ metGroupNames }}
+            </p>
             <template v-else>
               <p class="ws-goal__title">Weekly goal</p>
               <!-- One grid for all rows, so every track starts and ends in the same place -->
@@ -1967,13 +2171,25 @@ watch(() => route.params.id, async (newId, oldId) => {
                   <span class="ws-goal__track">
                     <span
                       :class="['ws-goal__seg', { 'ws-goal__seg--end': row.todayShare === 0 }]"
-                      :style="{ left: '0', width: row.beforeShare * 100 + '%', background: goalRowColor(row) }"></span>
+                      :style="{
+                        left: '0',
+                        width: row.beforeShare * 100 + '%',
+                        background: goalRowColor(row),
+                      }"
+                    ></span>
                     <span
                       v-if="row.todayShare > 0"
                       class="ws-goal__seg ws-goal__seg--today ws-goal__seg--end"
-                      :style="{ left: row.beforeShare * 100 + '%', width: row.todayShare * 100 + '%', background: goalRowColor(row) }"></span>
+                      :style="{
+                        left: row.beforeShare * 100 + '%',
+                        width: row.todayShare * 100 + '%',
+                        background: goalRowColor(row),
+                      }"
+                    ></span>
                   </span>
-                  <span :class="['ws-goal__value', { 'ws-goal__value--met': row.met }]">{{ goalRowValue(row) }}</span>
+                  <span :class="['ws-goal__value', { 'ws-goal__value--met': row.met }]">
+                    {{ goalRowValue(row) }}
+                  </span>
                 </div>
               </div>
             </template>
@@ -1983,70 +2199,71 @@ watch(() => route.params.id, async (newId, oldId) => {
 
       <!-- Complete Button -->
       <div class="mt-5">
-        <button 
+        <button
           @click="handleCompleteWorkout"
-          class="w-full btn-primary py-3 flex items-center justify-center gap-2"
+          class="btn-primary flex w-full items-center justify-center gap-2 py-3"
           :disabled="!canComplete"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M5 13l4 4L19 7"
+            />
           </svg>
           Finish session
         </button>
-        <p v-if="!canComplete" class="text-xs text-dark-400 text-center mt-2">
-          {{ isCardioOnly ? 'Start the clock or enter a time to finish the session' : 'Complete at least one set to finish the session' }}
+        <p v-if="!canComplete" class="mt-2 text-center text-xs text-dark-400">
+          {{
+            isCardioOnly
+              ? 'Start the clock or enter a time to finish the session'
+              : 'Complete at least one set to finish the session'
+          }}
         </p>
       </div>
 
       <!-- Add Exercise Modal (desktop) -->
-      <div v-if="showAddExerciseModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50">
-        <div class="bg-dark-800 rounded-lg p-6 w-full max-w-md mx-4 border border-dark-700">
-          <div class="flex items-center justify-between mb-3">
+      <div
+        v-if="showAddExerciseModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      >
+        <div class="mx-4 w-full max-w-md rounded-lg border border-dark-700 bg-dark-800 p-6">
+          <div class="mb-3 flex items-center justify-between">
             <h3 class="text-lg font-semibold text-white">Add exercise</h3>
-            <button 
-              @click="showAddExerciseModal = false"
-              class="text-dark-400 hover:text-white"
-            >
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            <button @click="showAddExerciseModal = false" class="text-dark-400 hover:text-white">
+              <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M6 18L18 6M6 6l12 12"
+                />
               </svg>
             </button>
           </div>
           <form @submit.prevent="addExerciseToSession" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-white mb-2">Exercise</label>
-              <div v-if="availableExercises.length === 0" class="text-center py-4">
+              <label class="mb-2 block text-sm font-medium text-white">Exercise</label>
+              <div v-if="availableExercises.length === 0" class="py-4 text-center">
                 <p class="text-dark-300">Every exercise is already in the session.</p>
               </div>
-              <select 
-                v-else
-                v-model="newExerciseId"
-                required
-                class="input-field w-full"
-              >
+              <select v-else v-model="newExerciseId" required class="input-field w-full">
                 <option value="">Choose exercise</option>
-                <option 
-                  v-for="exercise in availableExercises" 
-                  :key="exercise.id" 
+                <option
+                  v-for="exercise in availableExercises"
+                  :key="exercise.id"
                   :value="exercise.id"
                 >
                   {{ exercise.name }}
                 </option>
               </select>
             </div>
-            <div class="flex gap-3 justify-end">
-              <button 
-                type="button"
-                @click="showAddExerciseModal = false"
-                class="btn-secondary"
-              >
+            <div class="flex justify-end gap-3">
+              <button type="button" @click="showAddExerciseModal = false" class="btn-secondary">
                 Cancel
               </button>
-              <button 
-                v-if="availableExercises.length > 0"
-                type="submit"
-                class="btn-primary"
-              >
+              <button v-if="availableExercises.length > 0" type="submit" class="btn-primary">
                 Add exercise
               </button>
             </div>
@@ -2065,15 +2282,29 @@ watch(() => route.params.id, async (newId, oldId) => {
         @click.self="closeExerciseSheet"
       >
         <!-- Backdrop -->
-        <div class="ex-sheet__backdrop" :style="exSheetBackdropStyle" @click="closeExerciseSheet"></div>
+        <div
+          class="ex-sheet__backdrop"
+          :style="exSheetBackdropStyle"
+          @click="closeExerciseSheet"
+        ></div>
 
         <!-- Panel -->
         <div ref="exSheetPanel" class="ex-sheet__panel" :style="exSheetPanelStyle">
-
           <!-- The top (handle and header) pulls the sheet down; the click that ends a pull is stopped here -->
-          <div class="ex-sheet__grab" @pointerdown="onExSheetGrabDown" @click.capture="onExSheetGrabClick">
+          <div
+            class="ex-sheet__grab"
+            @pointerdown="onExSheetGrabDown"
+            @click.capture="onExSheetGrabClick"
+          >
             <!-- Drag handle -->
-            <div class="ex-sheet__handle" role="button" tabindex="0" aria-label="Close" @click="closeExerciseSheet" @keydown.enter="closeExerciseSheet"></div>
+            <div
+              class="ex-sheet__handle"
+              role="button"
+              tabindex="0"
+              aria-label="Close"
+              @click="closeExerciseSheet"
+              @keydown.enter="closeExerciseSheet"
+            ></div>
 
             <!-- Header: prev / name+ref / next -->
             <div class="ex-sheet__header">
@@ -2083,8 +2314,13 @@ watch(() => route.params.id, async (newId, oldId) => {
                 aria-label="Previous exercise"
                 @click="prevExercise"
               >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M15 19l-7-7 7-7"
+                  />
                 </svg>
               </button>
 
@@ -2097,23 +2333,59 @@ watch(() => route.params.id, async (newId, oldId) => {
                 </p>
                 <button
                   class="ex-sheet__title-btn"
-                  @click="openExerciseQuickView(session.exercises[activeExerciseIndex].exerciseId, session.exercises[activeExerciseIndex].name)"
+                  @click="
+                    openExerciseQuickView(
+                      session.exercises[activeExerciseIndex].exerciseId,
+                      session.exercises[activeExerciseIndex].name
+                    )
+                  "
                 >
                   {{ session.exercises[activeExerciseIndex].name }}
-                  <svg class="w-3.5 h-3.5 text-dark-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/>
+                  <svg
+                    class="h-3.5 w-3.5 flex-shrink-0 text-dark-500"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M13 16h-1v-4h-1m1-4h.01M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"
+                    />
                   </svg>
                 </button>
                 <p
-                  v-if="lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId) || getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)"
+                  v-if="
+                    lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId) ||
+                    getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)
+                  "
                   class="ex-sheet__ref"
                 >
-                  <span v-if="lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId)">
+                  <span
+                    v-if="lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId)"
+                  >
                     {{ lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId) }}
                   </span>
-                  <span v-if="lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId) && getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)" class="ex-sheet__ref-sep"> · </span>
-                  <span v-if="getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)" class="ex-sheet__ref-pb">
-                    PB {{ formatWeight(getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)!.weight) }}
+                  <span
+                    v-if="
+                      lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId) &&
+                      getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)
+                    "
+                    class="ex-sheet__ref-sep"
+                  >
+                    ·
+                  </span>
+                  <span
+                    v-if="getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)"
+                    class="ex-sheet__ref-pb"
+                  >
+                    PB
+                    {{
+                      formatWeight(
+                        getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)!.weight
+                      )
+                    }}
                   </span>
                 </p>
               </div>
@@ -2124,8 +2396,13 @@ watch(() => route.params.id, async (newId, oldId) => {
                 aria-label="Next exercise"
                 @click="nextExercise"
               >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M9 5l7 7-7 7"
+                  />
                 </svg>
               </button>
             </div>
@@ -2143,150 +2420,222 @@ watch(() => route.params.id, async (newId, oldId) => {
 
           <!-- Set table, or the stopwatch view for cardio -->
           <div class="ex-sheet__body">
-
             <CardioActivity
               v-if="activeExerciseIsCardio"
               :key="session.exercises[activeExerciseIndex].exerciseId"
               :exercise="session.exercises[activeExerciseIndex]"
               :now="now"
-              :default-distance-unit="defaultDistanceUnit(session.exercises[activeExerciseIndex].exerciseId)"
+              :default-distance-unit="
+                defaultDistanceUnit(session.exercises[activeExerciseIndex].exerciseId)
+              "
               @change="persistExercisesToLocal"
               @remove-exercise="removeExercise(activeExerciseIndex!)"
             />
 
             <template v-else>
-            <!-- Unit for this exercise today — the kg machine may be taken — and body weight on top -->
-            <div class="ex-unit-row">
-              <div class="ex-unit" role="group" aria-label="Unit">
-                <button
-                  v-for="unit in UNIT_OPTIONS"
-                  :key="unit"
-                  type="button"
-                  class="ex-unit__btn"
-                  :class="{ 'ex-unit__btn--on': activeUnit === unit }"
-                  :aria-pressed="activeUnit === unit"
-                  @click="setExerciseWeighing(activeExerciseIndex!, { unit, withBodyweight: activeWithBodyweight })"
-                ><span class="ex-unit__label">{{ unit }}</span></button>
-              </div>
-              <button
-                type="button"
-                class="ex-unit__toggle"
-                :class="{ 'ex-unit__toggle--on': activeWithBodyweight }"
-                :aria-pressed="activeWithBodyweight"
-                @click="setExerciseWeighing(activeExerciseIndex!, { unit: activeUnit, withBodyweight: !activeWithBodyweight })"
-              >+ bodyweight</button>
-            </div>
-            <p v-if="activeWithBodyweight" class="ex-unit__bw">
-              <template v-if="profileBodyweight">Bodyweight <strong>{{ profileBodyweightText }}</strong> · from your profile</template>
-              <template v-else>Add your bodyweight under Profile to count it in the volume</template>
-            </p>
-            <!-- Column headers -->
-            <div class="ex-set__headers">
-              <span>#</span>
-              <span>Reps</span>
-              <span>{{ weightHeader }}</span>
-              <!-- Volume is in the preferred unit, whatever unit the weight is typed in -->
-              <span class="ex-set__col-right ex-set__head-volume">Volume ({{ units.weight }})</span>
-            </div>
-
-            <!-- Keyed wrapper: switching exercises remounts the list so TransitionGroup -->
-            <!-- does not run leave/enter on the same DOM keys from different exercises -->
-            <div class="ex-set__rows" :key="activeExerciseIndex">
-            <TransitionGroup
-              name="set"
-              tag="div"
-              enter-active-class="transition duration-200 ease-out"
-              leave-active-class="transition duration-200 ease-in"
-            >
-              <div
-                v-for="(set, setIndex) in session.exercises[activeExerciseIndex].sets"
-                :key="set.id"
-                class="ex-set__swipe-wrapper"
-                @touchstart="setSwipe.onTouchStart($event, set.id)"
-                @touchmove="setSwipe.onTouchMove($event, set.id)"
-                @touchend="setSwipe.onTouchEnd(set.id)"
-                @touchcancel="setSwipe.onTouchCancel()"
-              >
-                <!-- Swipe delete background -->
-                <div
-                  class="ex-set__swipe-bg"
-                  :class="{ 'ex-set__swipe-bg--visible': setSwipe.revealed[set.id] }"
-                >
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1 1v3M4 7h16"/>
-                  </svg>
+              <!-- Unit for this exercise today — the kg machine may be taken — and body weight on top -->
+              <div class="ex-unit-row">
+                <div class="ex-unit" role="group" aria-label="Unit">
+                  <button
+                    v-for="unit in UNIT_OPTIONS"
+                    :key="unit"
+                    type="button"
+                    class="ex-unit__btn"
+                    :class="{ 'ex-unit__btn--on': activeUnit === unit }"
+                    :aria-pressed="activeUnit === unit"
+                    @click="
+                      setExerciseWeighing(activeExerciseIndex!, {
+                        unit,
+                        withBodyweight: activeWithBodyweight,
+                      })
+                    "
+                  >
+                    <span class="ex-unit__label">{{ unit }}</span>
+                  </button>
                 </div>
-
-                <!-- Actual row content, slides on swipe -->
-                <div
-                  class="ex-set__row"
-                  :class="{ 'ex-set__row--done': set.isCompleted }"
-                  :style="{ transform: `translateX(${setSwipe.offset[set.id] ?? 0}px)`, transition: setSwipe.offset[set.id] ? 'none' : 'transform 0.2s ease-out' }"
+                <button
+                  type="button"
+                  class="ex-unit__toggle"
+                  :class="{ 'ex-unit__toggle--on': activeWithBodyweight }"
+                  :aria-pressed="activeWithBodyweight"
+                  @click="
+                    setExerciseWeighing(activeExerciseIndex!, {
+                      unit: activeUnit,
+                      withBodyweight: !activeWithBodyweight,
+                    })
+                  "
                 >
-                <span
-                  class="ex-set__num"
-                  :class="{ 'ex-set__num--done': set.isCompleted }"
-                >{{ setIndex + 1 }}</span>
-
-                <input
-                  :value="set.reps === 0 ? '' : set.reps"
-                  type="text"
-                  inputmode="numeric"
-                  pattern="[0-9]*"
-                  min="0"
-                  class="ex-set__input"
-                  :class="{ 'ex-set__input--done': set.isCompleted }"
-                  :placeholder="getLastPerformance(session.exercises[activeExerciseIndex].exerciseId)?.reps?.toString() || '–'"
-                  :id="`sreps-${activeExerciseIndex}-${setIndex}`"
-                  :data-exercise-index="activeExerciseIndex"
-                  :data-set-index="setIndex"
-                  :ref="el => registerInputRef(activeExerciseIndex!, setIndex, 'reps', el as HTMLInputElement)"
-                  @focus="markFocus"
-                  @input="(event) => handleRepsInput(event, activeExerciseIndex!, setIndex)"
-                  @blur="(event) => handleRepsBlur(event, activeExerciseIndex!, setIndex)"
-                />
-
-                <input
-                  :value="set.weight === 0 ? '' : set.weight"
-                  type="text"
-                  inputmode="decimal"
-                  pattern="^[0-9]+([\\.,][0-9]{1,2})?$"
-                  min="0"
-                  step="0.5"
-                  class="ex-set__input"
-                  :class="{ 'ex-set__input--done': set.isCompleted }"
-                  :placeholder="weightPlaceholder(session.exercises[activeExerciseIndex].exerciseId)"
-                  :id="`sweight-${activeExerciseIndex}-${setIndex}`"
-                  :data-exercise-index="activeExerciseIndex"
-                  :data-set-index="setIndex"
-                  :ref="el => registerInputRef(activeExerciseIndex!, setIndex, 'weight', el as HTMLInputElement)"
-                  @focus="markFocus"
-                  @input="(event) => handleWeightInput(event, activeExerciseIndex!, setIndex)"
-                  @blur="(event) => handleWeightBlur(event, activeExerciseIndex!, setIndex)"
-                />
-
-                <span class="ex-set__vol" :class="{ 'ex-set__vol--done': set.isCompleted }">
-                  {{ isSetLogged(session.exercises[activeExerciseIndex], set) ? formatVolumeNumber(setVolume(session.exercises[activeExerciseIndex], set)) : '–' }}
+                  + bodyweight
+                </button>
+              </div>
+              <p v-if="activeWithBodyweight" class="ex-unit__bw">
+                <template v-if="profileBodyweight">
+                  Bodyweight
+                  <strong>{{ profileBodyweightText }}</strong>
+                  · from your profile
+                </template>
+                <template v-else>
+                  Add your bodyweight under Profile to count it in the volume
+                </template>
+              </p>
+              <!-- Column headers -->
+              <div class="ex-set__headers">
+                <span>#</span>
+                <span>Reps</span>
+                <span>{{ weightHeader }}</span>
+                <!-- Volume is in the preferred unit, whatever unit the weight is typed in -->
+                <span class="ex-set__col-right ex-set__head-volume">
+                  Volume ({{ units.weight }})
                 </span>
-                </div><!-- /.ex-set__row -->
-              </div><!-- /.ex-set__swipe-wrapper -->
-            </TransitionGroup>
-            </div>
+              </div>
 
-            <!-- Sheet footer: volume + add set -->
-            <div class="ex-card__footer">
-              <span class="ex-card__footer-vol">
-                {{ formatVolume(calculateExerciseVolume(session.exercises[activeExerciseIndex])) }} total
-              </span>
-              <button class="ex-card__add-set" @click="addSet(activeExerciseIndex)">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                </svg>
-                Set
-              </button>
-            </div>
+              <!-- Keyed wrapper: switching exercises remounts the list so TransitionGroup -->
+              <!-- does not run leave/enter on the same DOM keys from different exercises -->
+              <div class="ex-set__rows" :key="activeExerciseIndex">
+                <TransitionGroup
+                  name="set"
+                  tag="div"
+                  enter-active-class="transition duration-200 ease-out"
+                  leave-active-class="transition duration-200 ease-in"
+                >
+                  <div
+                    v-for="(set, setIndex) in session.exercises[activeExerciseIndex].sets"
+                    :key="set.id"
+                    class="ex-set__swipe-wrapper"
+                    @touchstart="setSwipe.onTouchStart($event, set.id)"
+                    @touchmove="setSwipe.onTouchMove($event, set.id)"
+                    @touchend="setSwipe.onTouchEnd(set.id)"
+                    @touchcancel="setSwipe.onTouchCancel()"
+                  >
+                    <!-- Swipe delete background -->
+                    <div
+                      class="ex-set__swipe-bg"
+                      :class="{ 'ex-set__swipe-bg--visible': setSwipe.revealed[set.id] }"
+                    >
+                      <svg
+                        class="h-4 w-4 text-white"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1 1v3M4 7h16"
+                        />
+                      </svg>
+                    </div>
+
+                    <!-- Actual row content, slides on swipe -->
+                    <div
+                      class="ex-set__row"
+                      :class="{ 'ex-set__row--done': set.isCompleted }"
+                      :style="{
+                        transform: `translateX(${setSwipe.offset[set.id] ?? 0}px)`,
+                        transition: setSwipe.offset[set.id] ? 'none' : 'transform 0.2s ease-out',
+                      }"
+                    >
+                      <span class="ex-set__num" :class="{ 'ex-set__num--done': set.isCompleted }">
+                        {{ setIndex + 1 }}
+                      </span>
+
+                      <input
+                        :value="set.reps === 0 ? '' : set.reps"
+                        type="text"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        min="0"
+                        class="ex-set__input"
+                        :class="{ 'ex-set__input--done': set.isCompleted }"
+                        :placeholder="
+                          getLastPerformance(
+                            session.exercises[activeExerciseIndex].exerciseId
+                          )?.reps?.toString() || '–'
+                        "
+                        :id="`sreps-${activeExerciseIndex}-${setIndex}`"
+                        :data-exercise-index="activeExerciseIndex"
+                        :data-set-index="setIndex"
+                        :ref="
+                          (el) =>
+                            registerInputRef(
+                              activeExerciseIndex!,
+                              setIndex,
+                              'reps',
+                              el as HTMLInputElement
+                            )
+                        "
+                        @focus="markFocus"
+                        @input="(event) => handleRepsInput(event, activeExerciseIndex!, setIndex)"
+                        @blur="(event) => handleRepsBlur(event, activeExerciseIndex!, setIndex)"
+                      />
+
+                      <input
+                        :value="set.weight === 0 ? '' : set.weight"
+                        type="text"
+                        inputmode="decimal"
+                        pattern="^[0-9]+([\\.,][0-9]{1,2})?$"
+                        min="0"
+                        step="0.5"
+                        class="ex-set__input"
+                        :class="{ 'ex-set__input--done': set.isCompleted }"
+                        :placeholder="
+                          weightPlaceholder(session.exercises[activeExerciseIndex].exerciseId)
+                        "
+                        :id="`sweight-${activeExerciseIndex}-${setIndex}`"
+                        :data-exercise-index="activeExerciseIndex"
+                        :data-set-index="setIndex"
+                        :ref="
+                          (el) =>
+                            registerInputRef(
+                              activeExerciseIndex!,
+                              setIndex,
+                              'weight',
+                              el as HTMLInputElement
+                            )
+                        "
+                        @focus="markFocus"
+                        @input="(event) => handleWeightInput(event, activeExerciseIndex!, setIndex)"
+                        @blur="(event) => handleWeightBlur(event, activeExerciseIndex!, setIndex)"
+                      />
+
+                      <span class="ex-set__vol" :class="{ 'ex-set__vol--done': set.isCompleted }">
+                        {{
+                          isSetLogged(session.exercises[activeExerciseIndex], set)
+                            ? formatVolumeNumber(
+                                setVolume(session.exercises[activeExerciseIndex], set)
+                              )
+                            : '–'
+                        }}
+                      </span>
+                    </div>
+                    <!-- /.ex-set__row -->
+                  </div>
+                  <!-- /.ex-set__swipe-wrapper -->
+                </TransitionGroup>
+              </div>
+
+              <!-- Sheet footer: volume + add set -->
+              <div class="ex-card__footer">
+                <span class="ex-card__footer-vol">
+                  {{
+                    formatVolume(calculateExerciseVolume(session.exercises[activeExerciseIndex]))
+                  }}
+                  total
+                </span>
+                <button class="ex-card__add-set" @click="addSet(activeExerciseIndex)">
+                  <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2.5"
+                      d="M12 4v16m8-8H4"
+                    />
+                  </svg>
+                  Set
+                </button>
+              </div>
             </template>
-
           </div>
         </div>
       </div>
@@ -2304,13 +2653,20 @@ watch(() => route.params.id, async (newId, oldId) => {
     :removal-note="longSessionInfo.removalNote"
     @close="showLongSessionSheet = false"
     @keep="keepLongSession"
-    @save="saveLongSession" />
+    @save="saveLongSession"
+  />
 </template>
 
 <style scoped>
 /* TransitionGroup fade for set rows */
-.set-enter-from, .set-leave-to { opacity: 0; }
-.set-leave-from, .set-enter-to { opacity: 1; }
+.set-enter-from,
+.set-leave-to {
+  opacity: 0;
+}
+.set-leave-from,
+.set-enter-to {
+  opacity: 1;
+}
 
 /* ── Compact exercise row list ───────────────────────────────────────────── */
 
@@ -2364,13 +2720,21 @@ watch(() => route.params.id, async (newId, oldId) => {
   cursor: grabbing;
 }
 
-.ex-row:active { background: #131c2b; }
-@media (hover: hover) and (pointer: fine) {
-  .ex-row:hover { background: #131c2b; }
+.ex-row:active {
+  background: #131c2b;
 }
-.ex-row--done { background: #052e160a; }
 @media (hover: hover) and (pointer: fine) {
-  .ex-row--done:hover { background: #052e1612; }
+  .ex-row:hover {
+    background: #131c2b;
+  }
+}
+.ex-row--done {
+  background: #052e160a;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ex-row--done:hover {
+    background: #052e1612;
+  }
 }
 
 .ex-row__dot {
@@ -2399,7 +2763,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   text-overflow: ellipsis;
 }
 
-.ex-row--done .ex-row__name { color: #86efac; }
+.ex-row--done .ex-row__name {
+  color: #86efac;
+}
 
 .ex-row__ref {
   font-size: 0.6875rem;
@@ -2447,12 +2813,19 @@ watch(() => route.params.id, async (newId, oldId) => {
 }
 
 @keyframes ex-row-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ex-row__live-dot { animation: none; }
+  .ex-row__live-dot {
+    animation: none;
+  }
 }
 
 .ex-row__chevron {
@@ -2518,7 +2891,9 @@ watch(() => route.params.id, async (newId, oldId) => {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ex-sheet__handle:hover::before { background: #9ca3af; }
+  .ex-sheet__handle:hover::before {
+    background: #9ca3af;
+  }
 }
 
 /* Sheet header */
@@ -2564,7 +2939,9 @@ watch(() => route.params.id, async (newId, oldId) => {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ex-sheet__title-btn:hover { color: #f97316; }
+  .ex-sheet__title-btn:hover {
+    color: #f97316;
+  }
 }
 
 .ex-sheet__ref {
@@ -2573,9 +2950,13 @@ watch(() => route.params.id, async (newId, oldId) => {
   margin-top: 0.25rem;
 }
 
-.ex-sheet__ref-sep { color: #374151; }
+.ex-sheet__ref-sep {
+  color: #374151;
+}
 
-.ex-sheet__ref-pb { color: #f59e0baa; }
+.ex-sheet__ref-pb {
+  color: #f59e0baa;
+}
 
 .ex-sheet__nav-btn {
   display: flex;
@@ -2589,7 +2970,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   color: #9ca3af;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2617,7 +3000,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   height: 0.3125rem;
   border-radius: 50%;
   background: #4b5a6e;
-  transition: background 0.2s, transform 0.2s;
+  transition:
+    background 0.2s,
+    transform 0.2s;
 }
 
 .ex-sheet__dot--active {
@@ -2655,7 +3040,7 @@ watch(() => route.params.id, async (newId, oldId) => {
 
 /* The dot between kg and lbs sits on the seam, so it takes no room of its own */
 .ex-unit__btn + .ex-unit__btn::before {
-  content: "·";
+  content: '·';
   position: absolute;
   left: 0;
   top: 50%;
@@ -2725,7 +3110,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   color: #6b7a8d;
 }
 
-.ex-set__col-right { text-align: right; }
+.ex-set__col-right {
+  text-align: right;
+}
 
 /* Wider than its column: keep it on one line and let it reach left into the weight column */
 .ex-set__head-volume {
@@ -2743,7 +3130,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   transition: background 0.15s;
 }
 
-.ex-set__row--done { background: #16a34a12; }
+.ex-set__row--done {
+  background: #16a34a12;
+}
 
 /* ── Set row swipe-to-delete ─────────────────────────────────────────────── */
 
@@ -2753,7 +3142,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   border-bottom: 1px solid #2d3a4f80;
 }
 
-.ex-set__swipe-wrapper:last-child { border-bottom: none; }
+.ex-set__swipe-wrapper:last-child {
+  border-bottom: none;
+}
 
 .ex-set__swipe-bg {
   position: absolute;
@@ -2767,7 +3158,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   transition: opacity 0.15s;
 }
 
-.ex-set__swipe-bg--visible { opacity: 1; }
+.ex-set__swipe-bg--visible {
+  opacity: 1;
+}
 
 .ex-set__num {
   width: 2.25rem;
@@ -2781,7 +3174,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   user-select: none;
 }
 
-.ex-set__num--done { color: #4ade8070; }
+.ex-set__num--done {
+  color: #4ade8070;
+}
 
 .ex-set__input {
   width: 100%;
@@ -2796,14 +3191,31 @@ watch(() => route.params.id, async (newId, oldId) => {
   text-align: center;
   -webkit-appearance: none;
   appearance: none;
-  transition: border-color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 }
 
-.ex-set__input::placeholder { color: #5a6e85; font-weight: 400; font-size: 0.875rem; }
-.ex-set__input:focus { outline: none; border-color: #f97316; background: #2d3a4f; box-shadow: 0 0 0 3px #f9731620; }
-.ex-set__input--done { color: #86efac; border-color: #16a34a50; background: #16a34a15; }
+.ex-set__input::placeholder {
+  color: #5a6e85;
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+.ex-set__input:focus {
+  outline: none;
+  border-color: #f97316;
+  background: #2d3a4f;
+  box-shadow: 0 0 0 3px #f9731620;
+}
+.ex-set__input--done {
+  color: #86efac;
+  border-color: #16a34a50;
+  background: #16a34a15;
+}
 
-.ex-set__input--right { text-align: right; }
+.ex-set__input--right {
+  text-align: right;
+}
 
 .ex-set__vol {
   text-align: right;
@@ -2813,7 +3225,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   white-space: nowrap;
 }
 
-.ex-set__vol--done { color: #4ade8080; }
+.ex-set__vol--done {
+  color: #4ade8080;
+}
 
 /* Sheet footer */
 .ex-card__footer {
@@ -2826,7 +3240,10 @@ watch(() => route.params.id, async (newId, oldId) => {
   border-top: 1px solid #2d3a4f;
 }
 
-.ex-card__footer-vol { font-size: 0.6875rem; color: #7b8fa8; }
+.ex-card__footer-vol {
+  font-size: 0.6875rem;
+  color: #7b8fa8;
+}
 
 .ex-card__add-set {
   display: inline-flex;
@@ -2844,14 +3261,23 @@ watch(() => route.params.id, async (newId, oldId) => {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ex-card__add-set:hover { background: #f9731622; }
+  .ex-card__add-set:hover {
+    background: #f9731622;
+  }
 }
 
 /* ── Sheet slide-up transition ───────────────────────────────────────────── */
 
-.ex-sheet-enter-active { transition: opacity 0.25s ease; }
-.ex-sheet-leave-active { transition: opacity 0.2s ease; }
-.ex-sheet-enter-from, .ex-sheet-leave-to { opacity: 0; }
+.ex-sheet-enter-active {
+  transition: opacity 0.25s ease;
+}
+.ex-sheet-leave-active {
+  transition: opacity 0.2s ease;
+}
+.ex-sheet-enter-from,
+.ex-sheet-leave-to {
+  opacity: 0;
+}
 
 .ex-sheet-enter-active .ex-sheet__panel {
   transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
@@ -2878,7 +3304,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   border: 1px solid #374151;
   border-radius: 0.5rem;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
   white-space: nowrap;
   margin-left: auto;
 }
@@ -2971,7 +3399,9 @@ watch(() => route.params.id, async (newId, oldId) => {
   position: absolute;
   top: 0;
   bottom: 0;
-  transition: width 0.3s ease-out, left 0.3s ease-out;
+  transition:
+    width 0.3s ease-out,
+    left 0.3s ease-out;
 }
 
 /* Today's sets: same colour, lighter — no new shades */
@@ -3010,5 +3440,3 @@ watch(() => route.params.id, async (newId, oldId) => {
   }
 }
 </style>
-
-

@@ -26,7 +26,6 @@ import { getMuscleGroupColor, getMuscleGroupLabel } from '@/data/muscleGroups'
 import { openGoogleSearch } from '@/composables/googleSearch'
 import { templateColorOf } from '@/composables/templateColors'
 import {
-  averageEffort,
   cardioWeeks,
   collectCardioActivities,
   formatTotalTime,
@@ -496,7 +495,6 @@ const cardioStats = computed(() => {
   const activities = cardioActivities.value
   const seconds = activities.reduce((sum, a) => sum + a.seconds, 0)
   const metres = activities.reduce((sum, a) => sum + a.metres, 0)
-  const effort = averageEffort(activities)
 
   const stats = [
     { label: 'Total time', value: formatTotalTime(seconds) },
@@ -506,8 +504,6 @@ const cardioStats = computed(() => {
     },
   ]
   if (metres > 0) stats.push({ label: 'Distance', value: formatDistance(metres) })
-  if (effort !== null)
-    stats.push({ label: 'Avg effort', value: `${formatNumber(effort, 1)}/10` })
   return stats
 })
 

@@ -1,5 +1,5 @@
 import type { DistanceUnit, ExerciseTrackingType, UnitPreferences, WeightUnit, WorkoutExercise, WorkoutSession } from "@/types/workout";
-import { LBS_TO_KG, formatNumber, fromDistanceUnit, toDistanceUnit, toWeightUnit } from "./unitFormat";
+import { LBS_TO_KG, formatNumber, toDistanceUnit, toWeightUnit } from "./unitFormat";
 
 /**
  * Single source of truth for how the two kinds of exercise are measured.
@@ -182,18 +182,6 @@ export const setWeightParts = (set: SetLike, units: UnitPreferences): { value: s
 export const setWeightText = (set: SetLike, units: UnitPreferences): string => {
   const { value, unit } = setWeightParts(set, units);
   return unit ? `${value} ${unit}` : value;
-};
-
-/** Pace as "5:30 /km" or "8:51 /mi", or null when it can't be derived. */
-export const formatPace = (seconds: number, metres: number, units: UnitPreferences): string | null => {
-  const s = num(seconds);
-  const m = num(metres);
-  if (s <= 0 || m <= 0) {
-    return null;
-  }
-
-  const unitMetres = fromDistanceUnit(1, units.distance);
-  return `${formatDuration((s / m) * unitMetres)} /${units.distance}`;
 };
 
 // ---------------------------------------------------------------------------

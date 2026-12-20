@@ -4,7 +4,6 @@ import {
   DEFAULT_STRENGTH_SETS,
   isCardioExercise,
   isSetCounted,
-  setDistance,
   setDuration,
   setVolume,
   setsWord,
@@ -12,7 +11,7 @@ import {
 } from "./useSetMetrics";
 import { sessionGoalRows, type GoalGapKind, type WeekTally, type WeekTargetId } from "./goalStreak";
 import { isStrengthMuscleGroupId, type MuscleGroupId, type StrengthMuscleGroupId } from "../data/muscleGroups";
-import { formatDate, formatGoalKm } from "./unitFormat";
+import { formatDate } from "./unitFormat";
 
 /**
  * The numbers on a template tile and its sheet: what the last session held (the
@@ -40,7 +39,6 @@ export interface SessionSummary {
   kind: TemplateKind | null;
   volumeKg: number;
   cardioSeconds: number;
-  cardioMetres: number;
 }
 
 export interface TemplateHistory {
@@ -58,8 +56,6 @@ export interface TemplateHistory {
   avgMinutes: number;
   /** Mean active cardio time per session, in seconds. */
   avgCardioSeconds: number;
-  /** Mean cardio distance per session, in metres. */
-  avgCardioMetres: number;
 }
 
 const mean = (values: number[]): number => (values.length === 0 ? 0 : values.reduce((sum, v) => sum + v, 0) / values.length);
@@ -88,7 +84,6 @@ export const templateHistories = (sessions: WorkoutSession[]): Map<string, Templ
       let cardio = false;
       let volumeKg = 0;
       let cardioSeconds = 0;
-      let cardioMetres = 0;
       for (const exercise of session.exercises ?? []) {
         const isCardio = isCardioExercise(exercise);
         for (const set of exercise.sets ?? []) {
@@ -97,10 +92,9 @@ export const templateHistories = (sessions: WorkoutSession[]): Map<string, Templ
           else strength = true;
           volumeKg += setVolume(exercise, set);
           cardioSeconds += setDuration(exercise, set);
-          cardioMetres += setDistance(exercise, set);
         }
       }
-      return { kind: kindOf(strength, cardio), volumeKg, cardioSeconds, cardioMetres };
+      return { kind: kindOf(strength, cardio), volumeKg, cardioSeconds };
     });
 
     const kinds = summaries.map((summary) => summary.kind);
@@ -115,7 +109,6 @@ export const templateHistories = (sessions: WorkoutSession[]): Map<string, Templ
       avgVolumeKg: mean(summaries.map((summary) => summary.volumeKg)),
       avgMinutes: mean(recent.map((session) => Number(session.duration) || 0)),
       avgCardioSeconds: mean(summaries.map((summary) => summary.cardioSeconds)),
-      avgCardioMetres: mean(summaries.map((summary) => summary.cardioMetres)),
     });
   });
   return result;
@@ -190,7 +183,7 @@ export interface TemplateEstimate {
 /**
  * A strength exercise starts with as many sets as were counted last time, else
  * DEFAULT_STRENGTH_SETS (the rule of `startingSetCount`); a cardio exercise is
- * counted as last time's time and distance, or nothing. Ids the library can't
+ * counted as last time's time, or nothing. Ids the library can't
  * resolve are skipped.
  */
 export const templateEstimate = (
@@ -198,7 +191,7 @@ export const templateEstimate = (
   index: Map<number, LibraryEntry>,
   lastLogged: Map<number, LastLogged>,
 ): TemplateEstimate => {
-  const tally: WeekTally = { setsByGroup: {}, cardioSeconds: 0, cardioMetres: 0 };
+  const tally: WeekTally = { setsByGroup: {}, cardioSeconds: 0 };
   const groups: StrengthMuscleGroupId[] = [];
   let hasCardio = false;
   let strengthSets = 0;
@@ -214,7 +207,6 @@ export const templateEstimate = (
       for (const set of last?.sets ?? []) {
         if (!last || !isSetCounted(last, set)) continue;
         tally.cardioSeconds += setDuration(last, set);
-        tally.cardioMetres += setDistance(last, set);
       }
       continue;
     }
@@ -251,13 +243,10 @@ export interface TemplateGoalPlan {
   rows: TemplateGoalRow[];
   addSets: number;
   addMinutes: number;
-  addKm: number;
   allMetNow: boolean;
-  /** "+9 sets toward goal", "+38 min · +6.2 km", "✓ Met this week" — or null when there's nothing to say. */
+  /** "+9 sets toward goal", "+9 sets · +38 min", "✓ Met this week" — or null when there's nothing to say. */
   summary: string | null;
 }
-
-const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 /**
  * The template's goal rows, by the same rule as the live session's
@@ -266,7 +255,7 @@ const round1 = (value: number): number => Math.round(value * 10) / 10;
  * capped at the target: the sheet says what the whole session adds, overshoot
  * included.
  */
-export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, goals: TrainingGoals, units: UnitPreferences): TemplateGoalPlan | null => {
+export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, goals: TrainingGoals): TemplateGoalPlan | null => {
   const sessionRows = sessionGoalRows(week, estimate.tally, estimate.groups, estimate.hasCardio, goals);
   if (sessionRows.length === 0) return null;
 
@@ -279,14 +268,13 @@ export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, go
       done: row.before,
       target: row.target,
       metNow,
-      add: row.kind === "km" ? round1(added) : Math.round(added),
+      add: Math.round(added),
     };
   });
 
   const sumOf = (kind: GoalGapKind) => rows.filter((row) => row.kind === kind).reduce((sum, row) => sum + row.add, 0);
   const addSets = sumOf("strength");
   const addMinutes = sumOf("minutes");
-  const addKm = round1(sumOf("km"));
   const allMetNow = rows.every((row) => row.metNow);
 
   const parts: string[] = [];
@@ -294,14 +282,11 @@ export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, go
     parts.push(`+${addSets} ${setsWord(addSets)}`);
   }
   if (addMinutes > 0) parts.push(`+${addMinutes} min`);
-  if (addKm > 0) {
-    parts.push(`+${formatGoalKm(addKm, units)} ${units.distance}`);
-  }
 
   let summary: string | null = null;
   if (parts.length === 1 && addSets > 0) summary = `${parts[0]} toward goal`;
   else if (parts.length > 0) summary = parts.join(" · ");
   else if (allMetNow) summary = "✓ Met this week";
 
-  return { rows, addSets, addMinutes, addKm, allMetNow, summary };
+  return { rows, addSets, addMinutes, allMetNow, summary };
 };

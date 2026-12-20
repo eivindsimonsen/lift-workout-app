@@ -57,7 +57,7 @@ export const useTemplateStats = (weekTally: Ref<WeekTally>) => {
     const g = goals.value;
     return {
       strength: Object.values(g.setsPerMuscleGroup).filter((sets) => (sets ?? 0) > 0).length,
-      cardio: (g.cardio.minutesPerWeek > 0 ? 1 : 0) + (g.cardio.kilometresPerWeek > 0 ? 1 : 0),
+      cardio: g.cardio.minutesPerWeek > 0 ? 1 : 0,
     };
   });
 
@@ -76,7 +76,7 @@ export const useTemplateStats = (weekTally: Ref<WeekTally>) => {
         kind: history?.kind ?? templateKindFromLibrary(template, index),
         lastLabel: history ? lastTrainedLabel(history.lastDate, now, units.value) : null,
         estimate,
-        goal: estimate && hasGoals.value ? templateGoalPlan(estimate, weekTally.value, goals.value, units.value) : null,
+        goal: estimate && hasGoals.value ? templateGoalPlan(estimate, weekTally.value, goals.value) : null,
         goalPending,
         goalPendingRows: goalPending
           ? pendingGoalRows(template.exercises.length, targetCounts.value.strength, targetCounts.value.cardio, history?.kind ?? null)

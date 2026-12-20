@@ -22,7 +22,7 @@
     (e: "open", templateId: string): void;
   }>();
 
-  const { units, formatDistance, formatVolumeNumber } = useUnits();
+  const { units, formatVolumeNumber } = useUnits();
 
   const color = computed(() => templateColorOf(props.template));
 
@@ -44,7 +44,7 @@
         ...figure,
         value: String(Math.round(last.cardioSeconds / 60)),
         unit: "min",
-        label: last.cardioMetres > 0 ? `last session · ${formatDistance(last.cardioMetres)}` : "last session",
+        label: "last session",
       };
     }
     return {

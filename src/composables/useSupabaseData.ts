@@ -893,7 +893,6 @@ const createSupabaseData = () => {
         exerciseId: ex.exerciseId,
         name: ex.name,
         trackingType: ex.trackingType,
-        effort: ex.effort,
         note: ex.note,
         sets: ex.sets.map((set) => ({
           id: set.id,
