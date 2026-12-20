@@ -70,7 +70,7 @@ export default defineConfig({
           },
         ],
         categories: ["fitness", "health", "lifestyle"],
-        lang: "no",
+        lang: "en",
         dir: "ltr",
       },
       devOptions: {

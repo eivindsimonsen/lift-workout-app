@@ -146,10 +146,10 @@
             v-if="isAuthenticated && !hideBottomNav"
             class="pwa-navigation fixed bottom-0 left-0 right-0 z-50 border-t border-dark-700 bg-dark-800 md:hidden"
           >
-            <div class="flex justify-around">
+            <div class="flex">
               <router-link
                 to="/"
-                class="flex flex-col items-center px-4 py-3 text-dark-300 transition-colors hover:text-white"
+                class="flex min-w-0 flex-1 flex-col items-center px-1 py-3 text-dark-300 transition-colors hover:text-white"
                 :class="{
                   'nav-link-active':
                     $route.path === '/' ||
@@ -178,7 +178,7 @@
 
               <router-link
                 to="/exercises"
-                class="flex flex-col items-center px-4 py-3 text-dark-300 transition-colors hover:text-white"
+                class="flex min-w-0 flex-1 flex-col items-center px-1 py-3 text-dark-300 transition-colors hover:text-white"
                 :class="{
                   'nav-link-active':
                     $route.path === '/exercises' || $route.path.startsWith('/exercise/'),
@@ -197,7 +197,7 @@
 
               <router-link
                 to="/history"
-                class="flex flex-col items-center px-4 py-3 text-dark-300 transition-colors hover:text-white"
+                class="flex min-w-0 flex-1 flex-col items-center px-1 py-3 text-dark-300 transition-colors hover:text-white"
                 :class="{
                   'nav-link-active':
                     $route.path === '/history' || $route.path.startsWith('/session/'),
@@ -216,7 +216,7 @@
 
               <router-link
                 to="/stats"
-                class="flex flex-col items-center px-4 py-3 text-dark-300 transition-colors hover:text-white"
+                class="flex min-w-0 flex-1 flex-col items-center px-1 py-3 text-dark-300 transition-colors hover:text-white"
                 :class="{ 'nav-link-active': $route.path === '/stats' }"
               >
                 <svg class="mb-1 h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -232,7 +232,7 @@
 
               <router-link
                 to="/profile"
-                class="flex flex-col items-center px-4 py-3 text-dark-300 transition-colors hover:text-white"
+                class="flex min-w-0 flex-1 flex-col items-center px-1 py-3 text-dark-300 transition-colors hover:text-white"
               >
                 <div
                   class="mb-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary-500"
