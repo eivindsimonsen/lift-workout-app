@@ -37,13 +37,16 @@
     background: var(--lift-page-glow);
   }
 
-  /* The solid strip under the iPhone status bar (App.vue). It gets the same glow,
-     sized to the whole screen from the top-left corner, so it lines up with the
-     glow on the page instead of showing as a black band. */
-  .top-bar-strip {
+  /* A solid bar that hides what scrolls under it but looks like the page: the strip
+     under the iPhone status bar (App.vue) and the active session's sticky header.
+     The glow is sized to the whole screen and moved up by --glow-top, the bar's
+     distance from the top, so it lines up with the glow behind the page instead of
+     showing as a dark band. */
+  .page-glow-bar {
     background-color: #080c16;
     background-image: var(--lift-page-glow);
-    background-size: 100% 100vh;
+    background-size: 100vw 100vh;
+    background-position: 0 calc(-1 * var(--glow-top, 0px));
     background-repeat: no-repeat;
   }
 

@@ -127,12 +127,14 @@
   const showStrengthPanel = computed(() => hasStrength.value || week.setsGoalProgress.value.hasTarget);
   const showCardioPanel = computed(() => hasCardio.value || hasCardioGoal.value);
 
-  type KeyFigure = { key: string; label: string; value: string; comparison: StatComparison; cardio?: boolean };
+  type KeyFigure = { key: string; label: string; value: string; comparison: StatComparison };
+
+  type CardioTimeFigure = { value: string; comparison: StatComparison };
 
   /**
-   * Sessions and duration describe every week. Strength and cardio figures only
-   * appear when the week has that kind of training, so a week of lifting isn't
-   * padded with empty cardio tiles, or the other way round.
+   * Sessions and duration describe every week. Strength figures only appear when
+   * the week has strength training. Cardio has no tiles: its time is in the
+   * cardio panel (cardioTimeFigure).
    */
   const keyFigures = computed<KeyFigure[]>(() => {
     const t = week.totals.value;
@@ -159,16 +161,22 @@
         },
       );
     }
-    if (hasCardio.value) {
-      figures.push({
-        key: "cardioTime",
-        label: "Cardio time",
-        value: formatSeconds(t.cardioSeconds),
-        comparison: vsLastWeek(t.cardioSeconds, prev.cardioSeconds, formatSeconds),
-        cardio: true,
-      });
-    }
     return figures;
+  });
+
+  /** The week's cardio time and the comparison with last week, shown at the top of the cardio panel. */
+  const cardioTimeFigure = computed<CardioTimeFigure | null>(() => {
+    if (!hasCardio.value) {
+      return null;
+    }
+
+    const seconds = week.totals.value.cardioSeconds;
+    const previousSeconds = week.previousWeekTotals.value.cardioSeconds;
+
+    return {
+      value: formatSeconds(seconds),
+      comparison: vsLastWeek(seconds, previousSeconds, formatSeconds),
+    };
   });
 
   /** Muscle groups are strength only, so this is always reps and volume. */
@@ -326,9 +334,9 @@
       </div>
 
       <template v-else>
-        <!-- Key figures: shared ones first, then strength, then cardio -->
+        <!-- Key figures: shared ones first, then strength. Cardio time is in the cardio panel. -->
         <div class="wk-stats">
-          <div v-for="stat in keyFigures" :key="stat.key" :class="['wk-stat', { 'wk-stat--cardio': stat.cardio }]">
+          <div v-for="stat in keyFigures" :key="stat.key" class="wk-stat">
             <span class="wk-stat__value">{{ stat.value }}</span>
             <span class="wk-stat__label">{{ stat.label }}</span>
             <!-- Always rendered, so every tile has the same height with or without a comparison -->
@@ -419,11 +427,23 @@
           </div>
         </section>
 
-        <!-- Cardio goal: progress toward the goal, then cardio per day -->
+        <!-- Cardio goal: the week's cardio time, progress toward the goal, then cardio per day -->
         <section v-if="showCardioPanel" class="wk-card">
           <div class="wk-section-head">
             <h2 class="wk-section-title">Cardio goals</h2>
-            <span class="wk-section-meta wk-section-meta--cardio">{{ formatDuration(week.cardioGoalProgress.value.minutesDone) }}</span>
+            <!-- The time figure below already shows the minutes when there's cardio -->
+            <span v-if="!cardioTimeFigure" class="wk-section-meta wk-section-meta--cardio">{{ formatDuration(week.cardioGoalProgress.value.minutesDone) }}</span>
+          </div>
+
+          <div v-if="cardioTimeFigure" class="wk-cardio-time">
+            <span class="wk-cardio-time__value">{{ cardioTimeFigure.value }}</span>
+            <span class="wk-cardio-time__label">Cardio time</span>
+            <span
+              v-if="cardioTimeFigure.comparison"
+              class="wk-cardio-time__change"
+              :class="`wk-stat__change--${cardioTimeFigure.comparison.tone}`">
+              {{ cardioTimeFigure.comparison.text }}
+            </span>
           </div>
 
           <template v-if="week.cardioGoalProgress.value.hasTarget">
@@ -691,13 +711,40 @@
     font-weight: 500;
   }
 
-  /* Cardio borrows the Cardio accent so the section reads as its own thing. */
-  .wk-stat--cardio {
-    border-color: #06b6d433;
+  /* ── Cardio time (top of the cardio panel) ──────────────────────────────── */
+
+  .wk-cardio-time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    margin-top: 0.75rem;
   }
 
-  .wk-stat--cardio .wk-stat__value {
+  .wk-cardio-time__value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.1;
     color: #22d3ee;
+  }
+
+  .wk-cardio-time__label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .wk-cardio-time__change {
+    margin-left: auto;
+    font-size: 0.6875rem;
+    font-weight: 700;
+  }
+
+  /* "last week X" is a reference point, as in the tiles */
+  .wk-cardio-time__change.wk-stat__change--muted {
+    font-weight: 500;
   }
 
   /* ── Goals CTA ───────────────────────────────────────────────────────────── */

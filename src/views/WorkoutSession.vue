@@ -1780,9 +1780,11 @@ watch(
     <!-- Session content -->
     <div v-else>
       <!-- Sticky compact header -->
-      <!-- Sticks right below App.vue's top strip (--top-bar), out of the band iOS blurs; the padding above it comes from main -->
+      <!-- Sticks right below App.vue's top strip (--top-bar), out of the band iOS blurs; the padding above it comes from main.
+           page-glow-bar (style.css) gives it the page's glow, lined up with the page behind it. -->
       <div
-        class="sticky top-[var(--top-bar)] z-30 -mx-4 border-b border-dark-700 bg-dark-900/80 px-4 pb-2 pt-2 backdrop-blur supports-[backdrop-filter]:backdrop-blur"
+        class="page-glow-bar sticky top-[var(--top-bar)] z-30 -mx-4 border-b border-dark-700 px-4 pb-2 pt-2"
+        style="--glow-top: var(--top-bar)"
       >
         <Breadcrumbs :breadcrumbs="[{ name: 'Sessions', path: '/' }, { name: 'Active session' }]" />
         <div class="mt-2 flex items-center justify-between">

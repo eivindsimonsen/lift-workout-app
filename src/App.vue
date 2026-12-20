@@ -7,7 +7,7 @@
            the band under the status bar that iOS blurs (--top-bar in style.css). Above sticky page
            headers (z-30), below sheets and modals (z-50+); 0px tall where there's no safe area. -->
       <div
-        class="top-bar-strip fixed inset-x-0 top-0 z-40"
+        class="page-glow-bar fixed inset-x-0 top-0 z-40"
         style="height: var(--top-bar)"
         aria-hidden="true"
       ></div>
