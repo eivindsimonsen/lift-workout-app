@@ -3,11 +3,11 @@
     <!-- No background here: the page colour and its glow are on body (style.css) -->
     <div class="min-h-screen">
       <!-- The installed app is drawn under the iPhone status bar (black-translucent), so this strip
-           in the page colour keeps scrolled content from showing behind the clock. It also covers
+           in the page colour and glow keeps scrolled content from showing behind the clock. It also covers
            the band under the status bar that iOS blurs (--top-bar in style.css). Above sticky page
            headers (z-30), below sheets and modals (z-50+); 0px tall where there's no safe area. -->
       <div
-        class="fixed inset-x-0 top-0 z-40 bg-dark-900"
+        class="top-bar-strip fixed inset-x-0 top-0 z-40"
         style="height: var(--top-bar)"
         aria-hidden="true"
       ></div>
