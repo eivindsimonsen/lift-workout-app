@@ -2,6 +2,7 @@ import { computed } from "vue";
 import { useHybridData } from "./useHybridData";
 import { useTrainingGoals } from "./useTrainingGoals";
 import { useLevelStart } from "./useLevelStart";
+import { useUnits } from "./useUnits";
 import { isCardioExercise, isSetCounted } from "./useSetMetrics";
 import {
   buildLevelLedger,
@@ -32,6 +33,7 @@ export const useLevel = () => {
   const workoutData = useHybridData();
   const { hasGoals } = useTrainingGoals();
   const { levelStart } = useLevelStart();
+  const { units } = useUnits();
 
   /** The sessions are read and the start is known; until then views show placeholders. */
   const ready = computed(() => workoutData.localDataReady.value && levelStart.value !== null);
@@ -78,7 +80,7 @@ export const useLevel = () => {
       hasCardio: hasCardio.value,
     };
 
-    return getLevelAchievementList(savedAchievements.value, visibility);
+    return getLevelAchievementList(savedAchievements.value, visibility, units.value);
   });
 
   const weeklyXp = computed(() => buildWeeklyXp(ledger.value, new Date(), CHART_WEEKS));

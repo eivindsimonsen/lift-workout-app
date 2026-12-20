@@ -1,6 +1,7 @@
 import type { ExerciseIndexEntry } from "./useHybridData";
 import type { TrainingGoals } from "./useTrainingGoals";
 import type {
+  UnitPreferences,
   WorkoutExercise,
   WorkoutSession,
   WorkoutSessionXp,
@@ -34,6 +35,7 @@ import {
   setVolume,
 } from "./useSetMetrics";
 import { evaluateLevelAchievements, findLevelAchievement, type LevelAchievementFacts } from "./levelAchievements";
+import { MI_TO_M, formatNumber, toDistanceUnit, toWeightUnit } from "./unitFormat";
 
 /**
  * Pure rules for levels and XP: what a session earns when it's completed, and
@@ -79,6 +81,8 @@ export type LevelContext = {
   now: Date;
   /** Week key of the level start; achievements only count sessions from this week on. */
   levelStart: string;
+  /** The preferred units when the session is scored; they pick the achievement thresholds. */
+  units: UnitPreferences;
 };
 
 export type LevelEntryText = {
@@ -712,8 +716,8 @@ const buildAchievementEntries = (context: LevelContext, sessionId: string, saved
   const saved = new Set(savedAchievementIds);
   const entries: WorkoutSessionXpEntry[] = [];
 
-  for (const achievement of evaluateLevelAchievements(factsSoFar)) {
-    const definition = findLevelAchievement(achievement.id);
+  for (const achievement of evaluateLevelAchievements(factsSoFar, context.units)) {
+    const definition = findLevelAchievement(achievement.id, context.units);
     if (!definition || saved.has(achievement.id)) {
       continue;
     }
@@ -916,24 +920,30 @@ export const getAverageWeekXp = (ledger: LevelLedger, levelStart: string, now: D
 // Text for an entry, shared by the moment after a session and the session page
 // ---------------------------------------------------------------------------
 
-const formatNumber = (value: number, maximumFractionDigits: number): string => {
-  return value.toLocaleString("no-NO", { maximumFractionDigits });
-};
-
-const formatRecordAmount = (entry: WorkoutSessionXpEntry): string => {
+/** Amounts are saved in kg, metres and seconds per km; shown in `units`. */
+const formatRecordAmount = (entry: WorkoutSessionXpEntry, units: UnitPreferences): string => {
   switch (entry.recordKind) {
-    case "distance":
-      return `${formatNumber(entry.amount / 1000, 1)} km`;
+    case "distance": {
+      const distance = toDistanceUnit(entry.amount, units.distance);
+      return `${formatNumber(distance, units, 1)} ${units.distance}`;
+    }
+
     case "duration":
       return formatDuration(entry.amount);
-    case "pace":
-      return `${formatDuration(entry.amount)} /km`;
-    default:
-      return `${formatNumber(entry.amount, 1)} kg`;
+
+    case "pace": {
+      const unitKm = units.distance === "mi" ? MI_TO_M / 1000 : 1;
+      return `${formatDuration(entry.amount * unitKm)} /${units.distance}`;
+    }
+
+    default: {
+      const weight = toWeightUnit(entry.amount, units.weight);
+      return `${formatNumber(weight, units, 1)} ${units.weight}`;
+    }
   }
 };
 
-export const getLevelEntryText = (entry: WorkoutSessionXpEntry): LevelEntryText => {
+export const getLevelEntryText = (entry: WorkoutSessionXpEntry, units: UnitPreferences): LevelEntryText => {
   switch (entry.kind) {
     case "session":
       return { title: "Økt fullført", detail: "", chip: "Økt" };
@@ -948,7 +958,7 @@ export const getLevelEntryText = (entry: WorkoutSessionXpEntry): LevelEntryText 
       return { title: "Kondisjon", detail: `${entry.amount} min`, chip: `${entry.amount} min kondisjon` };
 
     case "record":
-      return { title: entry.name, detail: formatRecordAmount(entry), chip: `PR ${entry.name}` };
+      return { title: entry.name, detail: formatRecordAmount(entry, units), chip: `PR ${entry.name}` };
 
     case "target": {
       const targetName = getWeekTargetLabel(entry.name);
@@ -959,15 +969,15 @@ export const getLevelEntryText = (entry: WorkoutSessionXpEntry): LevelEntryText 
       return { title: "Ukesmålet nådd", detail: `Uke ${entry.amount}`, chip: "Ukesmålet nådd" };
 
     case "achievement": {
-      const achievementTitle = getAchievementTitle(entry);
+      const achievementTitle = getAchievementTitle(entry, units);
       return { title: achievementTitle, detail: "Prestasjon", chip: achievementTitle };
     }
   }
 };
 
-/** The title from the achievement list; the saved name when the achievement is no longer there. */
-export const getAchievementTitle = (entry: WorkoutSessionXpEntry): string => {
-  const definition = findLevelAchievement(entry.achievementId ?? "");
+/** The title from the achievement list, in `units`; the saved name when the achievement is no longer there. */
+export const getAchievementTitle = (entry: WorkoutSessionXpEntry, units: UnitPreferences): string => {
+  const definition = findLevelAchievement(entry.achievementId ?? "", units);
   if (!definition) {
     return entry.name;
   }

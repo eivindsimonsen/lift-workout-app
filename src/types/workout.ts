@@ -130,6 +130,18 @@ export interface WorkoutExercise {
 /** The unit `weight` was typed in — the machine's or the plates'. */
 export type WeightUnit = 'kg' | 'lbs';
 
+/** The unit a cardio distance was typed in. */
+export type DistanceUnit = 'km' | 'mi';
+
+export type DateFormatId = 'uk' | 'us';
+
+/** What the user prefers to see, from user_metadata.units. */
+export interface UnitPreferences {
+  weight: WeightUnit;
+  distance: DistanceUnit;
+  dateFormat: DateFormatId;
+}
+
 export interface WorkoutSet {
   id: string;
   reps: number;
@@ -145,6 +157,8 @@ export interface WorkoutSet {
   duration?: number;
   /** Metres. */
   distance?: number;
+  /** Missing means km — every round logged before units existed. */
+  distanceUnit?: DistanceUnit;
   /** Cardio only: epoch ms when the stopwatch on this round was (re)started; absent when stopped. */
   timerStartedAt?: number | null;
   isCompleted: boolean;

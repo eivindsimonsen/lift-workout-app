@@ -1,6 +1,7 @@
 import { computed, type Ref } from "vue";
 import { useHybridData } from "./useHybridData";
 import { useTrainingGoals } from "./useTrainingGoals";
+import { useUnits } from "./useUnits";
 import { lastLoggedByExercise } from "./useSetMetrics";
 import type { WeekTally } from "./goalStreak";
 import {
@@ -45,6 +46,7 @@ export interface TemplateTileStats {
 export const useTemplateStats = (weekTally: Ref<WeekTally>) => {
   const workoutData = useHybridData();
   const { goals, hasGoals } = useTrainingGoals();
+  const { units } = useUnits();
 
   const histories = computed(() => templateHistories(workoutData.sessions.value));
   // Lazy: only read once the library is loaded.
@@ -72,9 +74,9 @@ export const useTemplateStats = (weekTally: Ref<WeekTally>) => {
       result.set(template.id, {
         history,
         kind: history?.kind ?? templateKindFromLibrary(template, index),
-        lastLabel: history ? lastTrainedLabel(history.lastDate, now) : null,
+        lastLabel: history ? lastTrainedLabel(history.lastDate, now, units.value) : null,
         estimate,
-        goal: estimate && hasGoals.value ? templateGoalPlan(estimate, weekTally.value, goals.value) : null,
+        goal: estimate && hasGoals.value ? templateGoalPlan(estimate, weekTally.value, goals.value, units.value) : null,
         goalPending,
         goalPendingRows: goalPending
           ? pendingGoalRows(template.exercises.length, targetCounts.value.strength, targetCounts.value.cardio, history?.kind ?? null)

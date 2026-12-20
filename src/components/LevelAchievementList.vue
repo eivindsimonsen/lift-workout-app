@@ -1,6 +1,7 @@
 <script lang="ts" setup>
   import { computed, ref } from "vue";
   import type { LevelAchievement } from "@/composables/levelAchievements";
+  import { useUnits } from "@/composables/useUnits";
 
   /**
    * The achievements as compact rows: earned ones first, newest on top, with
@@ -50,7 +51,9 @@
     return `Vis alle (${sortedAchievements.value.length})`;
   });
 
-  /** «3. nov.», with the year only when it isn't this year. */
+  const { formatDate, formatNumber } = useUnits();
+
+  /** «3 Nov» or «Nov 3», with the year only when it isn't this year. */
   const formatEarnedDate = (date: Date): string => {
     const isThisYear = date.getFullYear() === new Date().getFullYear();
 
@@ -63,11 +66,11 @@
       options.year = "numeric";
     }
 
-    return date.toLocaleDateString("no-NO", options);
+    return formatDate(date, options);
   };
 
   const formatXp = (xp: number): string => {
-    return `+${xp.toLocaleString("no-NO")}`;
+    return `+${formatNumber(xp)}`;
   };
 </script>
 

@@ -53,7 +53,7 @@ Fargene er i dag hex-verdier i scoped CSS, ikke variabler. Bruk verdiene under, 
 
 ## Typografi
 
-Fonten er Inter (Google Fonts, se `index.html`) og brukes overalt. Tallene formateres med `Intl` og `no-NO`, altså mellomrom i tusener og desimalkomma («12 400 kg», «77,5»).
+Fonten er Inter (Google Fonts, se `index.html`) og brukes overalt. Tallene formateres med `Intl` og brukerens format (en-GB eller en-US via `useUnits`): komma i tusener og desimalpunktum («12,400 kg», «77.5»).
 
 | Rolle | Størrelse og vekt | Farge |
 |---|---|---|
@@ -137,7 +137,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 
 | Type | Utseende |
 |---|---|
-| Pille | Radius 999px, tonet aksentfarge. Brukes til PR, anstrengelse og av/på-valg som «+ Km». |
+| Pille | Radius 999px, tonet aksentfarge. Brukes til PR, anstrengelse og av/på-valg som «+ Distanse». |
 | Av/på-pille | Av: felt-palett. På: tonet oransje, med × for å slå av. |
 
 ### Settliste

@@ -904,6 +904,7 @@ const createSupabaseData = () => {
           bodyweight: set.bodyweight,
           duration: set.duration,
           distance: set.distance,
+          distanceUnit: set.distanceUnit,
           timerStartedAt: set.timerStartedAt,
           isCompleted: Boolean(set.isCompleted),
         })),
@@ -952,7 +953,14 @@ const createSupabaseData = () => {
           return d >= weekStart && d <= weekEnd;
         })
         .reduce((tot, s) => tot + (s.totalVolume || 0), 0);
-      weeklyProgress.push({ week: weekStart.toLocaleDateString("no-NO", { month: "short", day: "numeric" }), volume });
+      // An ISO date from local time: no view reads this, so the data layer needs no units.
+      const weekLabel = [
+        weekStart.getFullYear(),
+        String(weekStart.getMonth() + 1).padStart(2, "0"),
+        String(weekStart.getDate()).padStart(2, "0"),
+      ].join("-");
+
+      weeklyProgress.push({ week: weekLabel, volume });
     }
 
     return { totalWorkouts, totalVolume: totalVolumeSum, averageWorkoutDuration: avgDuration, mostUsedExercises, weeklyProgress };

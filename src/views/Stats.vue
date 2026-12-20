@@ -5,7 +5,8 @@
   import { computed, ref, watch } from "vue";
   import { useHybridData } from "@/composables/useHybridData";
   import type { WorkoutSession } from "@/types/workout";
-  import { isCardioExercise, isSetCounted, setReps, setVolume, formatDuration, formatDistance } from "@/composables/useSetMetrics";
+  import { isCardioExercise, isSetCounted, setReps, setVolume, formatDuration } from "@/composables/useSetMetrics";
+  import { useUnits } from "@/composables/useUnits";
   import {
     getMuscleGroupColor,
     getMuscleGroupLabel,
@@ -43,10 +44,17 @@
   // Formatting
   // ---------------------------------------------------------------------------
 
-  const formatNumber = (num: number): string => new Intl.NumberFormat("no-NO").format(Math.round(num));
-  const formatDecimal = (num: number): string => num.toLocaleString("no-NO", { maximumFractionDigits: 1 });
+  const { units, formatNumber, formatDate: formatDateIn, formatDistance, formatVolumeNumber } = useUnits();
 
-  const formatDate = (date: Date): string => new Intl.DateTimeFormat("no-NO", { day: "numeric", month: "short", year: "numeric" }).format(new Date(date));
+  const formatDecimal = (num: number): string => formatNumber(num, 1);
+
+  const formatDate = (date: Date): string => {
+    return formatDateIn(date, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  };
 
   const formatEffortAverage = (effort: number | null): string | null => (effort === null ? null : formatDecimal(effort));
 
@@ -81,7 +89,12 @@
 
   const currentMonth = ref(new Date());
 
-  const monthLabel = computed(() => new Intl.DateTimeFormat("no-NO", { month: "long", year: "numeric" }).format(currentMonth.value));
+  const monthLabel = computed(() => {
+    return formatDateIn(currentMonth.value, {
+      month: "long",
+      year: "numeric",
+    });
+  });
 
   const canGoPrev = computed(() => selectedYear.value === "all" || currentMonth.value.getMonth() > 0);
 
@@ -214,10 +227,10 @@
   const strengthStats = computed(() => {
     const t = strengthTotals.value;
     return [
-      { label: "Volum", value: formatNumber(t.volume), unit: "kg" },
+      { label: "Volum", value: formatVolumeNumber(t.volume), unit: units.value.weight },
       { label: "Sett", value: formatNumber(t.sets), unit: "" },
       { label: "Reps", value: formatNumber(t.reps), unit: "" },
-      { label: "Snitt per økt", value: t.sessions > 0 ? formatNumber(t.volume / t.sessions) : "–", unit: t.sessions > 0 ? "kg" : "" },
+      { label: "Snitt per økt", value: t.sessions > 0 ? formatVolumeNumber(t.volume / t.sessions) : "–", unit: t.sessions > 0 ? units.value.weight : "" },
     ];
   });
 

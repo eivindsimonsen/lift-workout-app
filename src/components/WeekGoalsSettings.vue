@@ -14,6 +14,8 @@
     type StrengthMuscleGroupId,
   } from "@/data/muscleGroups";
   import { getIsoWeekNumber, startOfIsoWeek } from "@/composables/useWeekStats";
+  import { stepGoalDistance } from "@/composables/unitFormat";
+  import { useUnits } from "@/composables/useUnits";
 
   // ---------------------------------------------------------------------------
   // Props / Emits
@@ -31,6 +33,7 @@
   // ---------------------------------------------------------------------------
 
   const { goals, savedGoals, isWeekLocked, hasGoals, hasStreakTarget, buildFromPlan, saveGoals } = useTrainingGoals();
+  const { units, formatGoalKm } = useUnits();
 
   const MAX_SETS = 60;
   const MAX_SESSIONS = 14;
@@ -166,12 +169,39 @@
   };
 
   /** Cardio goals are time and distance; sets say nothing about a run. */
-  const adjustCardio = (field: "minutesPerWeek" | "kilometresPerWeek", delta: number) => {
-    const max = field === "minutesPerWeek" ? MAX_CARDIO_MINUTES : MAX_CARDIO_KM;
-    const next = Math.max(0, Math.min(max, draft.value.cardio[field] + delta));
-    draft.value.cardio = { ...draft.value.cardio, [field]: next };
+  const adjustCardioMinutes = (delta: number) => {
+    const next = Math.max(0, Math.min(MAX_CARDIO_MINUTES, draft.value.cardio.minutesPerWeek + delta));
+    draft.value.cardio = { ...draft.value.cardio, minutesPerWeek: next };
     markCustom();
   };
+
+  /** The distance goal steps in whole km or whole mi, and is stored in km. */
+  const nextDistanceGoal = (delta: 1 | -1): number => {
+    return stepGoalDistance(draft.value.cardio.kilometresPerWeek, units.value.distance, delta);
+  };
+
+  const canIncreaseDistance = computed(() => nextDistanceGoal(1) <= MAX_CARDIO_KM);
+
+  const adjustCardioDistance = (delta: 1 | -1) => {
+    const next = nextDistanceGoal(delta);
+    if (next > MAX_CARDIO_KM) {
+      return;
+    }
+
+    draft.value.cardio = { ...draft.value.cardio, kilometresPerWeek: next };
+    markCustom();
+  };
+
+  const distanceGoalLabel = computed(() => (units.value.distance === "mi" ? "Miles" : "Kilometer"));
+
+  const distanceGoalText = computed(() => {
+    const km = draft.value.cardio.kilometresPerWeek;
+    if (km <= 0) {
+      return "–";
+    }
+
+    return formatGoalKm(km);
+  });
 
   const adjustSessions = (delta: number) => {
     draft.value.sessionsPerWeek = Math.max(0, Math.min(MAX_SESSIONS, draft.value.sessionsPerWeek + delta));
@@ -330,7 +360,7 @@
                 class="goals__step-btn"
                 :disabled="draft.cardio.minutesPerWeek <= 0"
                 aria-label="Færre minutter"
-                @click="adjustCardio('minutesPerWeek', -10)">
+                @click="adjustCardioMinutes(-10)">
                 −
               </button>
               <span class="goals__step-value">{{ draft.cardio.minutesPerWeek || "–" }}</span>
@@ -339,7 +369,7 @@
                 class="goals__step-btn"
                 :disabled="draft.cardio.minutesPerWeek >= MAX_CARDIO_MINUTES"
                 aria-label="Flere minutter"
-                @click="adjustCardio('minutesPerWeek', 10)">
+                @click="adjustCardioMinutes(10)">
                 +
               </button>
             </div>
@@ -349,23 +379,23 @@
             <span
               class="goals__dot"
               :style="{ backgroundColor: getMuscleGroupColor(CARDIO_MUSCLE_GROUP_ID) }"></span>
-            <span class="goals__row-label">Kilometer</span>
+            <span class="goals__row-label">{{ distanceGoalLabel }}</span>
             <div class="goals__stepper">
               <button
                 type="button"
                 class="goals__step-btn"
                 :disabled="draft.cardio.kilometresPerWeek <= 0"
-                aria-label="Færre kilometer"
-                @click="adjustCardio('kilometresPerWeek', -1)">
+                :aria-label="`Færre ${distanceGoalLabel.toLowerCase()}`"
+                @click="adjustCardioDistance(-1)">
                 −
               </button>
-              <span class="goals__step-value">{{ draft.cardio.kilometresPerWeek || "–" }}</span>
+              <span class="goals__step-value">{{ distanceGoalText }}</span>
               <button
                 type="button"
                 class="goals__step-btn"
-                :disabled="draft.cardio.kilometresPerWeek >= MAX_CARDIO_KM"
-                aria-label="Flere kilometer"
-                @click="adjustCardio('kilometresPerWeek', 1)">
+                :disabled="!canIncreaseDistance"
+                :aria-label="`Flere ${distanceGoalLabel.toLowerCase()}`"
+                @click="adjustCardioDistance(1)">
                 +
               </button>
             </div>

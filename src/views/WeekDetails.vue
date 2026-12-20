@@ -10,7 +10,8 @@
   import Breadcrumbs from "@/components/Breadcrumbs.vue";
   import WeekGoalsSettings from "@/components/WeekGoalsSettings.vue";
   // Aliased: the local formatDuration takes minutes, this one takes seconds.
-  import { formatDuration as formatSeconds, formatDistance, formatPace, isSetCounted, setDistance } from "@/composables/useSetMetrics";
+  import { formatDuration as formatSeconds, isSetCounted, setDistance } from "@/composables/useSetMetrics";
+  import { useUnits } from "@/composables/useUnits";
   import { templateColorOf } from "@/composables/templateColors";
   import type { WorkoutSession } from "@/types/workout";
 
@@ -22,6 +23,7 @@
   const router = useRouter();
   const workoutData = useHybridData();
   const { hasGoals, hasCardioGoal } = useTrainingGoals();
+  const { units, formatNumber, formatDate, formatDistance, formatPace, formatVolume, formatVolumeNumber, formatGoalKm } = useUnits();
 
   /** How far back the week picker reaches. 0 = current week only. */
   const MAX_WEEKS_BACK = 5;
@@ -74,8 +76,6 @@
   // Formatting
   // ---------------------------------------------------------------------------
 
-  const formatNumber = (num: number): string => new Intl.NumberFormat("no-NO").format(Math.round(num));
-
   const formatDuration = (minutes: number): string => {
     if (minutes <= 0) return "0 min";
     const hours = Math.floor(minutes / 60);
@@ -85,8 +85,13 @@
     return `${hours} t ${rest} min`;
   };
 
-  const formatSessionDate = (date: Date): string =>
-    new Intl.DateTimeFormat("no-NO", { weekday: "short", day: "numeric", month: "short" }).format(new Date(date));
+  const formatSessionDate = (date: Date): string => {
+    return formatDate(date, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+  };
 
   const formatChange = (pct: number): string => `${pct > 0 ? "+" : ""}${pct} %`;
 
@@ -117,7 +122,7 @@
     return { text: formatChange(pct), tone: better ? "up" : "down" };
   };
 
-  /** Seconds per km; 0 when there's no distance to divide by. */
+  /** Seconds per km whatever the unit, so weeks compare; 0 when there's no distance to divide by. */
   const paceSecondsPerKm = (seconds: number, metres: number): number => (seconds > 0 && metres > 0 ? (seconds / metres) * 1000 : 0);
   const formatPaceValue = (secondsPerKm: number): string => formatPace(secondsPerKm, 1000) ?? "–";
 
@@ -155,8 +160,18 @@
       figures.push(
         { key: "sets", label: "Sett", value: String(t.sets), comparison: vsLastWeek(t.sets, prev.sets, String) },
         { key: "reps", label: "Reps", value: formatNumber(t.reps), comparison: vsLastWeek(t.reps, prev.reps, formatNumber) },
-        { key: "avgVolume", label: "Snitt volum (kg)", value: formatNumber(t.avgVolumePerWorkout), comparison: vsLastWeek(t.avgVolumePerWorkout, prev.avgVolumePerWorkout, formatNumber) },
-        { key: "volume", label: "Volum (kg)", value: formatNumber(t.volume), comparison: vsLastWeek(t.volume, prev.volume, formatNumber) },
+        {
+          key: "avgVolume",
+          label: `Snitt volum (${units.value.weight})`,
+          value: formatVolumeNumber(t.avgVolumePerWorkout),
+          comparison: vsLastWeek(t.avgVolumePerWorkout, prev.avgVolumePerWorkout, formatVolumeNumber),
+        },
+        {
+          key: "volume",
+          label: `Volum (${units.value.weight})`,
+          value: formatVolumeNumber(t.volume),
+          comparison: vsLastWeek(t.volume, prev.volume, formatVolumeNumber),
+        },
       );
     }
     if (hasCardio.value) {
@@ -178,8 +193,8 @@
     return figures;
   });
 
-  /** Muscle groups are strength only, so this is always reps and kilos. */
-  const muscleGroupMeta = (group: { reps: number; volume: number }): string => `${formatNumber(group.reps)} reps · ${formatNumber(group.volume)} kg`;
+  /** Muscle groups are strength only, so this is always reps and volume. */
+  const muscleGroupMeta = (group: { reps: number; volume: number }): string => `${formatNumber(group.reps)} reps · ${formatVolume(group.volume)}`;
 
   const trainedGroups = computed(() => week.muscleGroups.value.filter((g) => g.sets > 0));
 
@@ -197,10 +212,10 @@
   /** Column height as a share of the week's biggest day, with a sliver for any non-zero day. */
   const barHeight = (value: number, max: number): string => (max > 0 ? `${Math.max(value > 0 ? 6 : 0, (value / max) * 100)}%` : "0%");
 
-  /** "tor. 15. okt. · 92 min · 8,40 km" — kilos only when something was lifted. */
+  /** "Thu 15 Oct · 92 min · 8.40 km" — volume only when something was lifted. */
   const sessionMeta = (session: WorkoutSession): string => {
     const parts = [formatSessionDate(session.date), `${session.duration} min`];
-    if ((session.totalVolume || 0) > 0) parts.push(`${formatNumber(session.totalVolume || 0)} kg`);
+    if ((session.totalVolume || 0) > 0) parts.push(formatVolume(session.totalVolume || 0));
     const metres = session.exercises.reduce(
       (sum, ex) => sum + ex.sets.reduce((s, set) => (isSetCounted(ex, set) ? s + setDistance(ex, set) : s), 0),
       0,
@@ -456,8 +471,8 @@
                   <span class="wk-mg__dot" style="background-color: #06b6d4"></span>
                   <span class="wk-mg__name">Distanse</span>
                   <span class="wk-mg__sets">
-                    <strong :class="{ 'wk-mg__sets--met': week.cardioGoalProgress.value.kmPct >= 100 }">{{ week.cardioGoalProgress.value.kmDone }}</strong>
-                    / {{ week.cardioGoalProgress.value.kmTarget }} km
+                    <strong :class="{ 'wk-mg__sets--met': week.cardioGoalProgress.value.kmPct >= 100 }">{{ formatGoalKm(week.cardioGoalProgress.value.kmDone) }}</strong>
+                    / {{ formatGoalKm(week.cardioGoalProgress.value.kmTarget) }} {{ units.distance }}
                   </span>
                 </div>
                 <div class="wk-mg__bar">

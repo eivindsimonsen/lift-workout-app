@@ -9,7 +9,8 @@
   import Breadcrumbs from "@/components/Breadcrumbs.vue";
   import CardioActivitySummary from "@/components/CardioActivitySummary.vue";
   import SessionXpPanel from "@/components/SessionXpPanel.vue";
-  import { isCardioExercise, isSetCounted, setReps, setVolume, setProgressKg, setWeightParts, setWeightText } from "@/composables/useSetMetrics";
+  import { isCardioExercise, isSetCounted, setReps, setVolume, setProgressKg } from "@/composables/useSetMetrics";
+  import { useUnits } from "@/composables/useUnits";
   import { formatTotalTime } from "@/composables/useCardioActivities";
   import { getMuscleGroupColor, getMuscleGroupLabel, type MuscleGroupId } from "@/data/muscleGroups";
 
@@ -28,23 +29,20 @@
   // Formatting
   // ---------------------------------------------------------------------------
 
-  const formatNumber = (num: number): string => new Intl.NumberFormat("no-NO").format(Math.round(num));
+  const { units, formatNumber, formatDate: formatDateIn, formatVolumeNumber, setWeightParts, setWeightText } = useUnits();
 
-  /** Weights keep their halves: "77,5". */
-  const formatKg = (kg: number): string => kg.toLocaleString("no-NO", { maximumFractionDigits: 2 });
-
-  /** "tor. 15. okt., 18:42" — with the year only when it isn't this one. */
+  /** "Thu 15 Oct, 18:42" or "Thu, Oct 15, 06:42 PM" — with the year only when it isn't this one. */
   const formatDate = (date: Date): string => {
     const d = new Date(date);
     const sameYear = d.getFullYear() === new Date().getFullYear();
-    return new Intl.DateTimeFormat("no-NO", {
+    return formatDateIn(d, {
       weekday: "short",
       day: "numeric",
       month: "short",
       ...(sameYear ? {} : { year: "numeric" }),
       hour: "2-digit",
       minute: "2-digit",
-    }).format(d);
+    });
   };
 
   // ---------------------------------------------------------------------------
@@ -127,7 +125,7 @@
         volume,
         share: Math.round((volume / totalVolume) * 100),
         isPR,
-        // +2.5 in the set's own unit, so lbs and body weight read right ("KV + 2,5 kg", "46,5 kg").
+        // +2.5 in the set's own unit, so lbs and body weight read right ("KV + 2.5 kg", "46.5 kg").
         nextHint: topReps >= 5 ? setWeightText({ ...top, weight: (Number(top.weight) || 0) + 2.5 }) : `${setWeightText(top)} og +1 rep`,
       };
     });
@@ -368,8 +366,8 @@
             <div class="sd-stat">
               <dt>Volum</dt>
               <dd>
-                {{ formatNumber(strengthTotals.volume) }}
-                <span class="sd-stat__unit">kg</span>
+                {{ formatVolumeNumber(strengthTotals.volume) }}
+                <span class="sd-stat__unit">{{ units.weight }}</span>
               </dd>
             </div>
             
@@ -380,8 +378,8 @@
             <div class="sd-stat">
               <dt>Per minutt</dt>
               <dd>
-                {{ formatNumber(strengthTotals.perMinute) }}
-                <span class="sd-stat__unit">kg</span>
+                {{ formatVolumeNumber(strengthTotals.perMinute) }}
+                <span class="sd-stat__unit">{{ units.weight }}</span>
               </dd>
             </div>
           </dl>
@@ -394,7 +392,7 @@
                 </button>
                 <span v-if="row.isPR" class="sd-ex__pr">PR</span>
                 <span class="sd-ex__volume">
-                  {{ formatNumber(row.volume) }} kg
+                  {{ formatVolumeNumber(row.volume) }} {{ units.weight }}
                   <span class="sd-ex__share">{{ row.share }} %</span>
                 </span>
               </div>

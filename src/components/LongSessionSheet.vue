@@ -4,6 +4,7 @@
   import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
   import { formatTotalTime } from "@/composables/useCardioActivities";
   import { minutesFromFields, startedLabel, suggestedMinutes } from "@/composables/longSession";
+  import { useUnits } from "@/composables/useUnits";
 
   /**
    * Shown instead of the «are you sure» box when a session is completed more
@@ -32,6 +33,8 @@
     (e: "save", minutes: number): void;
   }>();
 
+  const { units } = useUnits();
+
   const hoursText = ref("");
   const minutesText = ref("");
   // The sheet stays mounted with the session, so «i dag / i går» is worked out from when it opens
@@ -52,7 +55,7 @@
 
   const enteredMinutes = computed(() => minutesFromFields(hoursText.value, minutesText.value));
   const elapsedText = computed(() => formatTotalTime(props.elapsedMinutes * 60));
-  const meta = computed(() => `${props.templateName} · startet ${startedLabel(new Date(props.startedAt), new Date(openedAt.value))}`);
+  const meta = computed(() => `${props.templateName} · startet ${startedLabel(new Date(props.startedAt), new Date(openedAt.value), units.value)}`);
   const hint = computed(() =>
     props.averageMinutes === null ? "" : `Snittet ditt for ${props.templateName} er ${formatTotalTime(props.averageMinutes * 60)}.`,
   );

@@ -1,5 +1,6 @@
-import type { WorkoutSession } from "@/types/workout";
+import type { UnitPreferences, WorkoutSession } from "@/types/workout";
 import { AVERAGE_OVER } from "./templateStats";
+import { formatDate } from "./unitFormat";
 
 /**
  * A session left running: completing it more than three hours after the start
@@ -69,17 +70,23 @@ const digitsOf = (text: string): number => parseInt(text.replace(/\D/g, ""), 10)
 export const minutesFromFields = (hoursText: string, minutesText: string): number =>
   digitsOf(hoursText) * 60 + Math.min(59, digitsOf(minutesText));
 
-const weekdayFormat = new Intl.DateTimeFormat("no-NO", { weekday: "long" });
-const dateFormat = new Intl.DateTimeFormat("no-NO", { day: "numeric", month: "short" });
-
 const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
-/** «i dag kl. 08:05», «i går kl. 18:06», «søndag kl. 18:06» within the week, else «9. nov. kl. 18:06». */
-export const startedLabel = (start: Date, now: Date): string => {
+/** «i dag kl. 08:05», «i går kl. 18:06», «Sunday kl. 18:06» within the week, else «9 Nov kl. 18:06»; US with a 12-hour clock. */
+export const startedLabel = (start: Date, now: Date, units: UnitPreferences): string => {
   // Rounded, so a DST change in between doesn't shift the day count
   const days = Math.round((startOfDay(now) - startOfDay(start)) / 86_400_000);
-  const day = days <= 0 ? "i dag" : days === 1 ? "i går" : days < 7 ? weekdayFormat.format(start) : dateFormat.format(start);
-  const clock = `${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`;
+
+  let day = formatDate(start, units, { day: "numeric", month: "short" });
+  if (days <= 0) {
+    day = "i dag";
+  } else if (days === 1) {
+    day = "i går";
+  } else if (days < 7) {
+    day = formatDate(start, units, { weekday: "long" });
+  }
+
+  const clock = formatDate(start, units, { hour: "2-digit", minute: "2-digit" });
   return `${day} kl. ${clock}`;
 };
 

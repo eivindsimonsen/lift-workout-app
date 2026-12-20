@@ -6,6 +6,8 @@
   import VueApexCharts from "vue3-apexcharts";
   import type { ApexOptions } from "apexcharts";
   import { formatTotalTime, type CardioWeek } from "@/composables/useCardioActivities";
+  import { toDistanceUnit } from "@/composables/unitFormat";
+  import { useUnits } from "@/composables/useUnits";
 
   // ---------------------------------------------------------------------------
   // Props
@@ -13,7 +15,7 @@
 
   /**
    * Cardio per week as columns — time by default, distance on request. One
-   * measure at a time on one axis: minutes and kilometres don't share a scale.
+   * measure at a time on one axis: minutes and distance don't share a scale.
    */
   const props = defineProps<{
     weeks: CardioWeek[];
@@ -24,18 +26,41 @@
   // State
   // ---------------------------------------------------------------------------
 
+  const { units, formatNumber } = useUnits();
+
   const hasDistance = computed(() => props.weeks.some((w) => w.metres > 0));
   const measure = ref<"time" | "distance">("time");
   const showDistance = computed(() => measure.value === "distance" && hasDistance.value);
 
-  const valueOf = (week: CardioWeek): number => (showDistance.value ? Math.round(week.metres / 100) / 10 : Math.round(week.seconds / 60));
+  /** Distance in the preferred unit with one decimal, or whole minutes. */
+  const valueOf = (week: CardioWeek): number => {
+    if (showDistance.value) {
+      const distance = toDistanceUnit(week.metres, units.value.distance);
+      return Math.round(distance * 10) / 10;
+    }
+
+    return Math.round(week.seconds / 60);
+  };
 
   const values = computed(() => props.weeks.map(valueOf));
+
+  const distanceOrMinutesLabel = computed(() => {
+    if (!showDistance.value) {
+      return "Minutter";
+    }
+
+    return units.value.distance === "mi" ? "Miles" : "Kilometer";
+  });
   const hasData = computed(() => values.value.some((v) => v > 0));
 
-  /** Minutes as "45 min" or "2 t 5 min"; kilometres with one decimal. */
-  const formatValue = (value: number): string =>
-    showDistance.value ? `${value.toLocaleString("no-NO", { maximumFractionDigits: 1 })} km` : formatTotalTime(value * 60);
+  /** Minutes as "45 min" or "2 t 5 min"; distance with one decimal. */
+  const formatValue = (value: number): string => {
+    if (showDistance.value) {
+      return `${formatNumber(value, 1)} ${units.value.distance}`;
+    }
+
+    return formatTotalTime(value * 60);
+  };
 
   /** Selective direct labels: the average and the best week, not a number per column. */
   const caption = computed(() => {
@@ -117,12 +142,12 @@
           Tid
         </button>
         <button type="button" class="cweek__toggle-btn" :class="{ 'cweek__toggle-btn--active': showDistance }" :aria-pressed="showDistance" @click="measure = 'distance'">
-          Km
+          {{ units.distance === "mi" ? "Mi" : "Km" }}
         </button>
       </div>
     </div>
 
-    <p class="cweek__unit">{{ showDistance ? "Kilometer" : "Minutter" }} per uke · siste {{ weeks.length }} uker</p>
+    <p class="cweek__unit">{{ distanceOrMinutesLabel }} per uke · siste {{ weeks.length }} uker</p>
 
     <div v-if="!hasData" class="cweek__empty">Ingen kondisjon i perioden ennå.</div>
     <template v-else>

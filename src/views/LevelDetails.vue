@@ -5,6 +5,7 @@
   import LevelWeeklyChart from "@/components/LevelWeeklyChart.vue";
   import LevelAchievementList from "@/components/LevelAchievementList.vue";
   import { useLevel } from "@/composables/useLevel";
+  import { useUnits } from "@/composables/useUnits";
   import { LEVEL_XP_RULES } from "@/composables/levelRules";
   import { LEVEL_ACHIEVEMENT_XP } from "@/composables/levelAchievements";
 
@@ -21,9 +22,7 @@
   /** Rows of placeholders in the achievement panel, as many as it shows. */
   const ACHIEVEMENT_PLACEHOLDER_ROWS = 8;
 
-  const formatNumber = (value: number): string => {
-    return value.toLocaleString("no-NO");
-  };
+  const { formatNumber } = useUnits();
 
   const formatPlus = (value: number): string => {
     return `+${formatNumber(value)}`;

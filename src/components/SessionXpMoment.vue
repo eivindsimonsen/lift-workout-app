@@ -9,6 +9,7 @@
   import { useSessionXpMoment } from "@/composables/useSessionXpMoment";
   import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
   import { vibrate } from "@/composables/useHaptics";
+  import { useUnits } from "@/composables/useUnits";
   import { getLevelEntryText, getLevelProgress, type LevelProgress } from "@/composables/levelRules";
   import {
     buildSessionXpMomentSteps,
@@ -65,9 +66,7 @@
   // Text
   // ---------------------------------------------------------------------------
 
-  const formatNumber = (value: number): string => {
-    return value.toLocaleString("no-NO");
-  };
+  const { units, formatNumber } = useUnits();
 
   const formatPlus = (value: number): string => {
     return `+${formatNumber(value)}`;
@@ -109,7 +108,7 @@
   const buildChip = (step: ChipStep, index: number): MomentChip => {
     return {
       key: `${step.entry.kind}-${index}`,
-      text: getLevelEntryText(step.entry).chip,
+      text: getLevelEntryText(step.entry, units.value).chip,
       xp: step.xp,
     };
   };

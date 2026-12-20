@@ -9,6 +9,8 @@
   import { getWeekTargetColor, getWeekTargetLabel } from "@/composables/goalStreak";
   import { getMuscleGroupColor, getMuscleGroupLabel, type MuscleGroupIdOrOther } from "@/data/muscleGroups";
   import { formatTotalTime } from "@/composables/useCardioActivities";
+  import { useUnits } from "@/composables/useUnits";
+  import { toDistanceUnit, toWeightUnit } from "@/composables/unitFormat";
   import type { TemplateGoalRow } from "@/composables/templateStats";
   import type { TemplateTileStats } from "@/composables/useTemplateStats";
   import type { WorkoutTemplate } from "@/types/workout";
@@ -31,11 +33,9 @@
   }>();
 
   const workoutData = useHybridData();
+  const { units, formatNumber, formatGoalKm } = useUnits();
 
   const OTHER_COLOR = "#475569";
-
-  const kgFormat = new Intl.NumberFormat("no-NO");
-  const kmFormat = new Intl.NumberFormat("no-NO", { maximumFractionDigits: 1 });
 
   const color = computed(() => templateColorOf(props.template));
 
@@ -45,7 +45,13 @@
     return `${count} ${count === 1 ? "øvelse" : "øvelser"}${sets > 0 ? ` · ${sets} sett` : ""}`;
   });
 
-  /** Four key figures: kilos for strength (and mixed), time and distance for cardio. */
+  /** The average volume to the nearest 10, in the unit shown. */
+  const formatAverageVolume = (kg: number): string => {
+    const volume = toWeightUnit(kg, units.value.weight);
+    return formatNumber(Math.round(volume / 10) * 10);
+  };
+
+  /** Four key figures: volume for strength (and mixed), time and distance for cardio. */
   const facts = computed<{ label: string; value: string; unit: string }[]>(() => {
     const stats = props.stats;
     const history = stats?.history ?? null;
@@ -53,16 +59,16 @@
     const count = { label: "Økter", value: String(history?.count ?? 0), unit: "" };
 
     if (stats?.kind === "cardio") {
-      const km = history ? history.avgCardioMetres / 1000 : 0;
+      const distance = history ? toDistanceUnit(history.avgCardioMetres, units.value.distance) : 0;
       return [
         { label: "Snitt tid", value: history ? formatTotalTime(history.avgCardioSeconds) : "–", unit: "" },
-        { label: "Snitt distanse", value: km > 0 ? kmFormat.format(km) : "–", unit: km > 0 ? "km" : "" },
+        { label: "Snitt distanse", value: distance > 0 ? formatNumber(distance, 1) : "–", unit: distance > 0 ? units.value.distance : "" },
         lastTrained,
         count,
       ];
     }
     return [
-      { label: "Snitt volum", value: history ? kgFormat.format(Math.round(history.avgVolumeKg / 10) * 10) : "–", unit: history ? "kg" : "" },
+      { label: "Snitt volum", value: history ? formatAverageVolume(history.avgVolumeKg) : "–", unit: history ? units.value.weight : "" },
       { label: "Snitt tid", value: history ? formatTotalTime(history.avgMinutes * 60) : "–", unit: "" },
       lastTrained,
       count,
@@ -71,8 +77,19 @@
 
   const goal = computed(() => props.stats?.goal ?? null);
 
-  const formatValue = (row: TemplateGoalRow, value: number): string => (row.kind === "km" ? kmFormat.format(value) : String(value));
-  const GOAL_UNIT: Record<TemplateGoalRow["kind"], string> = { strength: "", minutes: " min", km: " km" };
+  const formatValue = (row: TemplateGoalRow, value: number): string => (row.kind === "km" ? formatGoalKm(value) : String(value));
+
+  const goalUnit = (row: TemplateGoalRow): string => {
+    if (row.kind === "km") {
+      return ` ${units.value.distance}`;
+    }
+
+    if (row.kind === "minutes") {
+      return " min";
+    }
+
+    return "";
+  };
 
   // ---------------------------------------------------------------------------
   // Exercises — grouped by muscle group for display only; the session keeps the template's order
@@ -189,7 +206,7 @@
               <span class="tpl-sheet__dot" :style="{ background: getWeekTargetColor(row.targetId) }" aria-hidden="true"></span>
               <span class="tpl-sheet__goal-name">{{ getWeekTargetLabel(row.targetId) }}</span>
               <span class="tpl-sheet__goal-value">
-                <strong>{{ formatValue(row, row.done) }}</strong>/{{ formatValue(row, row.target) }}{{ GOAL_UNIT[row.kind] }}
+                <strong>{{ formatValue(row, row.done) }}</strong>/{{ formatValue(row, row.target) }}{{ goalUnit(row) }}
               </span>
               <span class="tpl-sheet__goal-add">
                 <template v-if="row.metNow">✓ nådd</template>

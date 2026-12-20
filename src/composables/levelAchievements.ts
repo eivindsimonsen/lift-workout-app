@@ -4,6 +4,9 @@
  * only decide when it's first met.
  */
 
+import type { UnitPreferences } from "@/types/workout";
+import { MI_TO_M } from "./unitFormat";
+
 export type LevelAchievementTier = "common" | "uncommon" | "rare" | "epic" | "legendary";
 
 // One-time rewards, so they are worth a lot more than a session.
@@ -108,6 +111,16 @@ type LevelAchievementTotals = {
 /** «always» shows for everyone; «goals» and «cardio» only for users who have them, or once earned. */
 type LevelAchievementGroup = "always" | "goals" | "cardio";
 
+type LevelAchievementCheck = (totals: LevelAchievementTotals) => boolean;
+
+/** A round threshold in lbs or mi, used when that's the preferred unit. Same id and XP. */
+type LevelAchievementImperial = {
+  unit: "lbs" | "mi";
+  title: string;
+  description: string;
+  isMet: LevelAchievementCheck;
+};
+
 type LevelAchievementDefinition = {
   id: string;
   icon: string;
@@ -115,7 +128,15 @@ type LevelAchievementDefinition = {
   description: string;
   tier: LevelAchievementTier;
   group: LevelAchievementGroup;
-  isMet: (totals: LevelAchievementTotals) => boolean;
+  isMet: LevelAchievementCheck;
+  imperial?: LevelAchievementImperial;
+};
+
+/** What the user sees and is judged by: the metric or the imperial variant. */
+type LevelAchievementVariant = {
+  title: string;
+  description: string;
+  isMet: LevelAchievementCheck;
 };
 
 /** The share badges can't be taken on a first session. */
@@ -152,6 +173,19 @@ const isBalanced = (totals: LevelAchievementTotals): boolean => {
 
 const hasPaceUnder = (totals: LevelAchievementTotals, secPerKm: number): boolean => {
   return totals.bestRoundPaceSecPerKm !== null && totals.bestRoundPaceSecPerKm <= secPerKm;
+};
+
+/**
+ * In whole seconds per mile, as the pace is shown: a mile typed as 10:00 is stored
+ * as 1 609 m, which is a hair over 10:00 per mi unrounded.
+ */
+const hasPaceUnderPerMile = (totals: LevelAchievementTotals, secPerMile: number): boolean => {
+  if (totals.bestRoundPaceSecPerKm === null) {
+    return false;
+  }
+
+  const paceSecPerMile = Math.round((totals.bestRoundPaceSecPerKm * MI_TO_M) / 1000);
+  return paceSecPerMile <= secPerMile;
 };
 
 // ---------------------------------------------------------------------------
@@ -527,6 +561,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "common",
     group: "always",
     isMet: (totals) => Math.round(totals.volumeKg) >= 100000,
+    imperial: {
+      unit: "lbs",
+      title: "250 000 lbs totalvolum",
+      description: "Løftet 250 000 lbs totalt.",
+      isMet: (totals) => Math.round(totals.volumeKg) >= 113398,
+    },
   },
   {
     id: "volume-250k",
@@ -536,6 +576,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "uncommon",
     group: "always",
     isMet: (totals) => Math.round(totals.volumeKg) >= 250000,
+    imperial: {
+      unit: "lbs",
+      title: "500 000 lbs totalvolum",
+      description: "Løftet 500 000 lbs totalt.",
+      isMet: (totals) => Math.round(totals.volumeKg) >= 226796,
+    },
   },
   {
     id: "volume-500k",
@@ -545,6 +591,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "rare",
     group: "always",
     isMet: (totals) => Math.round(totals.volumeKg) >= 500000,
+    imperial: {
+      unit: "lbs",
+      title: "1 000 000 lbs totalvolum",
+      description: "Løftet 1 000 000 lbs totalt.",
+      isMet: (totals) => Math.round(totals.volumeKg) >= 453592,
+    },
   },
   {
     id: "volume-1m",
@@ -554,6 +606,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "rare",
     group: "always",
     isMet: (totals) => Math.round(totals.volumeKg) >= 1000000,
+    imperial: {
+      unit: "lbs",
+      title: "2 500 000 lbs totalvolum",
+      description: "Løftet 2 500 000 lbs totalt.",
+      isMet: (totals) => Math.round(totals.volumeKg) >= 1133980,
+    },
   },
   {
     id: "volume-2500k",
@@ -563,6 +621,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "epic",
     group: "always",
     isMet: (totals) => Math.round(totals.volumeKg) >= 2500000,
+    imperial: {
+      unit: "lbs",
+      title: "5 000 000 lbs totalvolum",
+      description: "Løftet 5 000 000 lbs totalt.",
+      isMet: (totals) => Math.round(totals.volumeKg) >= 2267961,
+    },
   },
   {
     id: "volume-5m",
@@ -572,6 +636,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "legendary",
     group: "always",
     isMet: (totals) => Math.round(totals.volumeKg) >= 5000000,
+    imperial: {
+      unit: "lbs",
+      title: "10 000 000 lbs totalvolum",
+      description: "Løftet 10 000 000 lbs totalt.",
+      isMet: (totals) => Math.round(totals.volumeKg) >= 4535923,
+    },
   },
   {
     id: "1rm-1",
@@ -709,6 +779,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "common",
     group: "cardio",
     isMet: (totals) => totals.cardioMetres >= 10000,
+    imperial: {
+      unit: "mi",
+      title: "5 mi totalt",
+      description: "Totalt 5 mi logget.",
+      isMet: (totals) => totals.cardioMetres >= 8046,
+    },
   },
   {
     id: "cardio-km-100",
@@ -718,6 +794,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "uncommon",
     group: "cardio",
     isMet: (totals) => totals.cardioMetres >= 100000,
+    imperial: {
+      unit: "mi",
+      title: "50 mi totalt",
+      description: "Totalt 50 mi logget.",
+      isMet: (totals) => totals.cardioMetres >= 80467,
+    },
   },
   {
     id: "cardio-km-500",
@@ -727,6 +809,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "rare",
     group: "cardio",
     isMet: (totals) => totals.cardioMetres >= 500000,
+    imperial: {
+      unit: "mi",
+      title: "250 mi totalt",
+      description: "Totalt 250 mi logget.",
+      isMet: (totals) => totals.cardioMetres >= 402336,
+    },
   },
   {
     id: "cardio-long-5k",
@@ -781,6 +869,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "common",
     group: "cardio",
     isMet: (totals) => hasPaceUnder(totals, 360),
+    imperial: {
+      unit: "mi",
+      title: "Under 10:00 per mi",
+      description: "Holdt under 10:00 per mi på et drag på minst 1 km.",
+      isMet: (totals) => hasPaceUnderPerMile(totals, 600),
+    },
   },
   {
     id: "cardio-pace-5",
@@ -790,6 +884,12 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "uncommon",
     group: "cardio",
     isMet: (totals) => hasPaceUnder(totals, 300),
+    imperial: {
+      unit: "mi",
+      title: "Under 8:00 per mi",
+      description: "Holdt under 8:00 per mi på et drag på minst 1 km.",
+      isMet: (totals) => hasPaceUnderPerMile(totals, 480),
+    },
   },
   {
     id: "cardio-pace-4",
@@ -799,20 +899,39 @@ const DEFINITIONS: LevelAchievementDefinition[] = [
     tier: "rare",
     group: "cardio",
     isMet: (totals) => hasPaceUnder(totals, 240),
+    imperial: {
+      unit: "mi",
+      title: "Under 6:30 per mi",
+      description: "Holdt under 6:30 per mi på et drag på minst 1 km.",
+      isMet: (totals) => hasPaceUnderPerMile(totals, 390),
+    },
   },
 ];
 
 const DEFINITIONS_BY_ID = new Map(DEFINITIONS.map((definition) => [definition.id, definition]));
 
+/** The imperial variant when its unit is the preferred one; else the metric one. */
+const variantFor = (definition: LevelAchievementDefinition, units: UnitPreferences): LevelAchievementVariant => {
+  const imperial = definition.imperial;
+  const isImperialWeight = imperial?.unit === "lbs" && units.weight === "lbs";
+  const isImperialDistance = imperial?.unit === "mi" && units.distance === "mi";
+
+  if (imperial && (isImperialWeight || isImperialDistance)) {
+    return imperial;
+  }
+
+  return definition;
+};
+
 /** Title and XP for an achievement id; null for ids no longer in the list. */
-export const findLevelAchievement = (id: string): { title: string; icon: string; xp: number } | null => {
+export const findLevelAchievement = (id: string, units: UnitPreferences): { title: string; icon: string; xp: number } | null => {
   const definition = DEFINITIONS_BY_ID.get(id);
   if (!definition) {
     return null;
   }
 
   return {
-    title: definition.title,
+    title: variantFor(definition, units).title,
     icon: definition.icon,
     xp: LEVEL_ACHIEVEMENT_XP[definition.tier],
   };
@@ -900,8 +1019,8 @@ const addFacts = (totals: LevelAchievementTotals, facts: LevelAchievementFacts):
   totals.bestStreak = Math.max(totals.bestStreak, facts.streakReached);
 };
 
-/** For each achievement met at some point, the first session it was met after. */
-export const evaluateLevelAchievements = (facts: LevelAchievementFacts[]): LevelAchievementEarned[] => {
+/** For each achievement met at some point, the first session it was met after, by the thresholds of `units`. */
+export const evaluateLevelAchievements = (facts: LevelAchievementFacts[], units: UnitPreferences): LevelAchievementEarned[] => {
   const ordered = [...facts].sort((a, b) => a.date.getTime() - b.date.getTime());
   const totals = emptyTotals();
   const earned: LevelAchievementEarned[] = [];
@@ -911,7 +1030,7 @@ export const evaluateLevelAchievements = (facts: LevelAchievementFacts[]): Level
     addFacts(totals, sessionFacts);
 
     for (const definition of DEFINITIONS) {
-      if (earnedIds.has(definition.id) || !definition.isMet(totals)) {
+      if (earnedIds.has(definition.id) || !variantFor(definition, units).isMet(totals)) {
         continue;
       }
 
@@ -927,8 +1046,12 @@ export const evaluateLevelAchievements = (facts: LevelAchievementFacts[]): Level
   return earned;
 };
 
-/** The whole list for display: saved ones as earned, with the XP they gave. */
-export const getLevelAchievementList = (saved: LevelAchievementSaved[], visibility: LevelAchievementVisibility): LevelAchievement[] => {
+/** The whole list for display: saved ones as earned, with the XP they gave, titled in `units`. */
+export const getLevelAchievementList = (
+  saved: LevelAchievementSaved[],
+  visibility: LevelAchievementVisibility,
+  units: UnitPreferences,
+): LevelAchievement[] => {
   const savedById = new Map(saved.map((achievement) => [achievement.id, achievement]));
   const list: LevelAchievement[] = [];
 
@@ -945,11 +1068,13 @@ export const getLevelAchievementList = (saved: LevelAchievementSaved[], visibili
       continue;
     }
 
+    const variant = variantFor(definition, units);
+
     list.push({
       id: definition.id,
       icon: definition.icon,
-      title: definition.title,
-      description: definition.description,
+      title: variant.title,
+      description: variant.description,
       tier: definition.tier,
       xp: earned?.xp ?? LEVEL_ACHIEVEMENT_XP[definition.tier],
       isEarned: earned !== undefined,

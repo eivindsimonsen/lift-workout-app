@@ -5,6 +5,7 @@
   import { getAchievementTitle, getLevelEntryText } from "@/composables/levelRules";
   import { findLevelAchievement } from "@/composables/levelAchievements";
   import type { WorkoutSessionXpEntry } from "@/types/workout";
+  import { useUnits } from "@/composables/useUnits";
 
   type SessionXpPill = "pr" | "goal" | null;
 
@@ -47,9 +48,7 @@
 
   const isPlaceholder = computed(() => !ready.value && hasSavedXp.value);
 
-  const formatNumber = (value: number): string => {
-    return value.toLocaleString("no-NO");
-  };
+  const { units, formatNumber } = useUnits();
 
   const formatPlus = (value: number): string => {
     return `+${formatNumber(value)}`;
@@ -68,7 +67,7 @@
   };
 
   const createRow = (entry: WorkoutSessionXpEntry, index: number): SessionXpRow => {
-    const text = getLevelEntryText(entry);
+    const text = getLevelEntryText(entry, units.value);
 
     // A sub-target's detail is «Mål nådd», which the pill already says
     const detail = entry.kind === "target" ? "" : text.detail;
@@ -83,12 +82,12 @@
   };
 
   const createAchievementRow = (entry: WorkoutSessionXpEntry, index: number): SessionXpAchievementRow => {
-    const achievement = findLevelAchievement(entry.achievementId ?? "");
+    const achievement = findLevelAchievement(entry.achievementId ?? "", units.value);
 
     return {
       key: `${entry.achievementId ?? "achievement"}-${index}`,
       icon: achievement?.icon ?? FALLBACK_ACHIEVEMENT_ICON,
-      title: getAchievementTitle(entry),
+      title: getAchievementTitle(entry, units.value),
       xp: entry.xp,
     };
   };

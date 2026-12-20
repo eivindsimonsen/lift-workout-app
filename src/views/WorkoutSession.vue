@@ -3,7 +3,7 @@ import { ref, computed, onMounted, type Ref, onUnmounted, watch, nextTick } from
 import { useRoute, useRouter } from 'vue-router'
 import { useHybridData } from '@/composables/useHybridData'
 import { useErrorHandler } from '@/composables/useErrorHandler'
-import type { WorkoutSession, WeightUnit } from '@/types/workout'
+import type { DistanceUnit, WorkoutExercise, WorkoutSession, WeightUnit } from '@/types/workout'
 import ExerciseSearchPanel from '@/components/ExerciseSearchPanel.vue'
 import SwipeableCard from '@/components/SwipeableCard.vue'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
@@ -24,8 +24,8 @@ import {
   setDuration,
   setVolume,
   setProgressKg,
-  setWeightText,
   weightUnitOf,
+  distanceUnitOf,
   hasBodyweight,
   formatDuration,
   formatDistance,
@@ -47,12 +47,24 @@ import { useGoalStreak, addSessionToTally, emptyTally } from '@/composables/useG
 import { getWeekTargetColor, getWeekTargetLabel, sessionGoalRows, weekKeyOf, type SessionGoalRow } from '@/composables/goalStreak'
 import { getCompletionXp } from '@/composables/useSessionXpSaver'
 import { useSessionXpMoment } from '@/composables/useSessionXpMoment'
+import { useUnits } from '@/composables/useUnits'
+import { formatWeight as formatWeightIn } from '@/composables/unitFormat'
 
 const route = useRoute()
 const router = useRouter()
 const workoutData = useHybridData()
 const { showSessionXpMoment } = useSessionXpMoment()
 const { handleAuthError } = useErrorHandler()
+const {
+  units,
+  formatDate: formatDateIn,
+  formatGoalKm,
+  formatVolume,
+  formatVolumeNumber,
+  formatWeight,
+  formatWeightNumber,
+  setWeightText,
+} = useUnits()
 
 // State
 const session = ref<WorkoutSession | null>(null)
@@ -312,7 +324,7 @@ const handleRepsBlur = (event: Event, exerciseIndex: number, setIndex: number) =
   unhideNavSoon()
 }
 
-/** "Sist 8×60kg" for strength, "Sist 45:00 · 7,20 km · 7/10" for cardio. */
+/** "Sist 8×60kg" for strength, "Sist 45:00 · 7.20 km · 7/10" for cardio. */
 const lastPerformanceLabel = (exerciseId: number): string | null => {
   const last = getLastPerformance(exerciseId)
   if (!last) return null
@@ -325,7 +337,11 @@ const lastPerformanceLabel = (exerciseId: number): string | null => {
 
   const parts: string[] = []
   if (Number(last.duration) > 0) parts.push(formatDuration(Number(last.duration)))
-  if (Number(last.distance) > 0) parts.push(formatDistance(Number(last.distance)))
+  if (Number(last.distance) > 0) {
+    // In the unit it was typed in, like the strength hint
+    const typedUnits = { ...units.value, distance: last.distanceUnit ?? units.value.distance }
+    parts.push(formatDistance(Number(last.distance), typedUnits))
+  }
   if (last.effort) parts.push(`${last.effort}/10`)
   return parts.length > 0 ? `Sist ${parts.join(' · ')}` : null
 }
@@ -357,7 +373,9 @@ const summaryTiles = computed(() => {
     const done = strength.reduce((sum, ex) => sum + ex.sets.filter(set => isSetCounted(ex, set)).length, 0)
     const total = strength.reduce((sum, ex) => sum + ex.sets.length, 0)
     tiles.push({ key: 'sets', value: `${done} / ${total}`, label: 'Sett' })
-    if (done > 0) tiles.push({ key: 'volume', value: formatNumber(estimatedVolume.value), label: 'Volum (kg)' })
+    if (done > 0) {
+      tiles.push({ key: 'volume', value: formatVolumeNumber(estimatedVolume.value), label: `Volum (${units.value.weight})` })
+    }
   }
 
   if (exercises.some(ex => isCardioExercise(ex))) {
@@ -404,12 +422,22 @@ const goalRows = computed<SessionGoalRow[]>(() => {
 
 const allGoalsMet = computed(() => goalRows.value.length > 0 && goalRows.value.every(row => row.met))
 
-const goalKmFormat = new Intl.NumberFormat('no-NO', { maximumFractionDigits: 1 })
-const GOAL_UNIT = { strength: '', minutes: ' min', km: ' km' } as const
+/** The distance goal is kept in km and shown in the preferred unit. */
+const goalRowUnit = (row: SessionGoalRow): string => {
+  if (row.kind === 'minutes') {
+    return ' min'
+  }
+
+  if (row.kind === 'km') {
+    return ` ${units.value.distance}`
+  }
+
+  return ''
+}
 
 const goalRowValue = (row: SessionGoalRow): string => {
-  const format = (n: number) => (row.kind === 'km' ? goalKmFormat.format(n) : String(n))
-  return `${format(row.before + row.today)} / ${format(row.target)}${GOAL_UNIT[row.kind]}${row.met ? ' ✓' : ''}`
+  const format = (n: number) => (row.kind === 'km' ? formatGoalKm(n) : String(n))
+  return `${format(row.before + row.today)} / ${format(row.target)}${goalRowUnit(row)}${row.met ? ' ✓' : ''}`
 }
 
 const goalRowColor = (row: SessionGoalRow): string => getWeekTargetColor(row.targetId)
@@ -785,12 +813,21 @@ const {
 const openExerciseSheet = (idx: number) => {
   activeExerciseIndex.value = idx
   const exercise = session.value?.exercises[idx]
-  // First open this session: start where last time ended, so a lbs machine or body weight carries over.
+  // First open this session: start where last time ended, so a lbs machine or body weight carries over;
+  // an exercise never logged starts in the preferred unit.
   // Plain kg is what missing values mean, so only write otherwise — opening a sheet shouldn't dirty the session.
   if (exercise && !isCardioExercise(exercise) && !exercise.sets.some(set => set.weightUnit || hasBodyweight(set))) {
     const last = getLastPerformance(exercise.exerciseId)
-    if (last && !last.isCardio && (last.weightUnit !== 'kg' || last.withBodyweight)) {
-      setExerciseWeighing(idx, { unit: last.weightUnit, withBodyweight: last.withBodyweight })
+
+    let unit: WeightUnit = units.value.weight
+    let withBodyweight = false
+    if (last && !last.isCardio) {
+      unit = last.weightUnit
+      withBodyweight = last.withBodyweight
+    }
+
+    if (unit !== 'kg' || withBodyweight) {
+      setExerciseWeighing(idx, { unit, withBodyweight })
     }
   }
 }
@@ -814,8 +851,15 @@ const activeUnit = computed<WeightUnit>(() => weightUnitOf(activeFirstSet.value)
 const activeWithBodyweight = computed(() => hasBodyweight(activeFirstSet.value))
 const weightHeader = computed(() => `${activeWithBodyweight.value ? 'Ekstra' : 'Vekt'} (${activeUnit.value})`)
 
-// Two decimals like formatKg elsewhere, so an old 61,25 kg PB isn't rounded.
-const formatKgShort = (kg: number): string => kg.toLocaleString('no-NO', { maximumFractionDigits: 2 })
+/** The profile's body weight in the exercise's unit, like the sets under it. */
+const profileBodyweightText = computed(() => {
+  if (!profileBodyweight.value) {
+    return ''
+  }
+
+  const exerciseUnits = { ...units.value, weight: activeUnit.value }
+  return formatWeightIn(profileBodyweight.value, exerciseUnits)
+})
 
 /** Writes unit and body weight to every set — body weight on or off can make a 0 kg set count or stop counting. */
 const setExerciseWeighing = (exerciseIndex: number, { unit, withBodyweight }: { unit: WeightUnit; withBodyweight: boolean }) => {
@@ -887,15 +931,11 @@ const resetExercises = () => {
   persistExercisesToLocal()
 }
 
-const formatNumber = (num: number): string => {
-  return new Intl.NumberFormat('no-NO').format(Math.round(num))
-}
-
 const formatDate = (date: Date): string => {
-  return new Intl.DateTimeFormat('no-NO', {
+  return formatDateIn(date, {
     day: 'numeric',
     month: 'short'
-  }).format(date)
+  })
 }
 
 /** Returns the parent exercise group name for a variant ID, or null if it's a standalone exercise. */
@@ -911,6 +951,22 @@ const getParentGroupName = (exerciseId: number): string | null => {
 // Last logging of every exercise, built once. It only reads completed sessions, so
 // logging sets in the active session (or the stopwatch ticking) doesn't rebuild it.
 const lastLoggedIndex = computed(() => lastLoggedByExercise(workoutData.sessions.value))
+
+/** The unit last time's distance was typed in; null when it had none. */
+const lastDistanceUnit = (exercise: WorkoutExercise): DistanceUnit | null => {
+  const round = exercise.sets.find(set => Number(set.distance) > 0)
+  if (!round) {
+    return null
+  }
+
+  return distanceUnitOf(round)
+}
+
+/** The cardio sheet starts in last time's unit, else the preferred one. */
+const defaultDistanceUnit = (exerciseId: number): DistanceUnit => {
+  const last = getLastPerformance(exerciseId)
+  return last?.distanceUnit ?? units.value.distance
+}
 
 const getLastPerformance = (exerciseId: number) => {
   // The most recent completed session with this exercise logged — the same rule the
@@ -929,6 +985,7 @@ const getLastPerformance = (exerciseId: number) => {
       reps: 0,
       duration: activity.seconds,
       distance: activity.metres,
+      distanceUnit: lastDistanceUnit(exercise),
       effort: exercise.effort,
       isCardio: true,
       date: session.date
@@ -944,6 +1001,7 @@ const getLastPerformance = (exerciseId: number) => {
     reps: lastSet.reps,
     duration: lastSet.duration,
     distance: lastSet.distance,
+    distanceUnit: null,
     effort: undefined as number | undefined,
     isCardio: false,
     date: session.date
@@ -1641,7 +1699,7 @@ watch(() => route.params.id, async (newId, oldId) => {
                 <template v-else>
                   <span>{{ completedSets }} / {{ totalSets }} sett</span>
                   <span class="hidden sm:inline">•</span>
-                  <span class="hidden sm:inline">{{ formatNumber(estimatedVolume) }} kg</span>
+                  <span class="hidden sm:inline">{{ formatVolume(estimatedVolume) }}</span>
                 </template>
                 <span class="hidden sm:inline">•</span>
                 <span>{{ sessionDuration }}</span>
@@ -1808,7 +1866,7 @@ watch(() => route.params.id, async (newId, oldId) => {
                 </div>
                 <div>
                   <div class="text-white font-bold text-lg leading-none">
-                    {{ formatKgShort(exerciseQuickViewData.best.weight) }} <span class="text-sm font-normal text-yellow-500/80">kg</span>
+                    {{ formatWeightNumber(exerciseQuickViewData.best.weight) }} <span class="text-sm font-normal text-yellow-500/80">{{ units.weight }}</span>
                   </div>
                   <div class="text-xs text-yellow-500/60 mt-0.5">
                     {{ exerciseQuickViewData.best.reps }} reps • {{ formatDate(exerciseQuickViewData.best.date) }}
@@ -2044,7 +2102,7 @@ watch(() => route.params.id, async (newId, oldId) => {
                   </span>
                   <span v-if="lastPerformanceLabel(session.exercises[activeExerciseIndex].exerciseId) && getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)" class="ex-sheet__ref-sep"> · </span>
                   <span v-if="getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)" class="ex-sheet__ref-pb">
-                    PB {{ formatKgShort(getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)!.weight) }}kg
+                    PB {{ formatWeight(getHeaviestLift(session.exercises[activeExerciseIndex].exerciseId)!.weight) }}
                   </span>
                 </p>
               </div>
@@ -2080,6 +2138,7 @@ watch(() => route.params.id, async (newId, oldId) => {
               :key="session.exercises[activeExerciseIndex].exerciseId"
               :exercise="session.exercises[activeExerciseIndex]"
               :now="now"
+              :default-distance-unit="defaultDistanceUnit(session.exercises[activeExerciseIndex].exerciseId)"
               @change="persistExercisesToLocal"
               @remove-exercise="removeExercise(activeExerciseIndex!)"
             />
@@ -2107,7 +2166,7 @@ watch(() => route.params.id, async (newId, oldId) => {
               >+ kroppsvekt</button>
             </div>
             <p v-if="activeWithBodyweight" class="ex-unit__bw">
-              <template v-if="profileBodyweight">Kroppsvekt <strong>{{ formatKgShort(profileBodyweight) }} kg</strong> · fra profilen</template>
+              <template v-if="profileBodyweight">Kroppsvekt <strong>{{ profileBodyweightText }}</strong> · fra profilen</template>
               <template v-else>Legg inn kroppsvekt under Profil for å få den med i volumet</template>
             </p>
             <!-- Column headers -->
@@ -2115,8 +2174,8 @@ watch(() => route.params.id, async (newId, oldId) => {
               <span>#</span>
               <span>Reps</span>
               <span>{{ weightHeader }}</span>
-              <!-- Volume is always kg, whatever unit the weight is typed in -->
-              <span class="ex-set__col-right ex-set__head-volume">Volum (kg)</span>
+              <!-- Volume is in the preferred unit, whatever unit the weight is typed in -->
+              <span class="ex-set__col-right ex-set__head-volume">Volum ({{ units.weight }})</span>
             </div>
 
             <!-- Keyed wrapper: switching exercises remounts the list so TransitionGroup -->
@@ -2196,7 +2255,7 @@ watch(() => route.params.id, async (newId, oldId) => {
                 />
 
                 <span class="ex-set__vol" :class="{ 'ex-set__vol--done': set.isCompleted }">
-                  {{ isSetLogged(session.exercises[activeExerciseIndex], set) ? formatNumber(setVolume(session.exercises[activeExerciseIndex], set)) : '–' }}
+                  {{ isSetLogged(session.exercises[activeExerciseIndex], set) ? formatVolumeNumber(setVolume(session.exercises[activeExerciseIndex], set)) : '–' }}
                 </span>
                 </div><!-- /.ex-set__row -->
               </div><!-- /.ex-set__swipe-wrapper -->
@@ -2206,7 +2265,7 @@ watch(() => route.params.id, async (newId, oldId) => {
             <!-- Sheet footer: volume + add set -->
             <div class="ex-card__footer">
               <span class="ex-card__footer-vol">
-                {{ formatNumber(calculateExerciseVolume(session.exercises[activeExerciseIndex])) }} kg totalt
+                {{ formatVolume(calculateExerciseVolume(session.exercises[activeExerciseIndex])) }} totalt
               </span>
               <button class="ex-card__add-set" @click="addSet(activeExerciseIndex)">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

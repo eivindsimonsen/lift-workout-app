@@ -4,6 +4,7 @@ import { useSupabaseData } from "./useSupabaseData";
 import { useErrorHandler } from "./useErrorHandler";
 import { goalsForThisWeek, hasStreakTarget as goalsHaveStreakTarget, msUntilNextWeek, planGoalSave, weekKeyOf, type GoalHistoryEntry } from "./goalStreak";
 import { sessionHasCountedSets } from "./useSetMetrics";
+import { clampGoalKm } from "./unitFormat";
 import { STRENGTH_MUSCLE_GROUP_IDS, sumMuscleGroupSets, type MuscleGroupSets, type StrengthMuscleGroupId } from "@/data/muscleGroups";
 
 // ---------------------------------------------------------------------------
@@ -176,7 +177,8 @@ const normalizeGoals = (raw: unknown): TrainingGoals => {
     setsPerMuscleGroup,
     cardio: {
       minutesPerWeek: clamp(rawCardio.minutesPerWeek, MAX_CARDIO_MINUTES),
-      kilometresPerWeek: clamp(rawCardio.kilometresPerWeek, MAX_CARDIO_KM),
+      // Whole metres, not whole km: a goal set in miles is 16.093 km
+      kilometresPerWeek: clampGoalKm(rawCardio.kilometresPerWeek, MAX_CARDIO_KM),
     },
   };
 };

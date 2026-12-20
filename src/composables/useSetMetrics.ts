@@ -1,4 +1,5 @@
-import type { ExerciseTrackingType, WeightUnit, WorkoutExercise, WorkoutSession } from "@/types/workout";
+import type { DistanceUnit, ExerciseTrackingType, UnitPreferences, WeightUnit, WorkoutExercise, WorkoutSession } from "@/types/workout";
+import { LBS_TO_KG, formatNumber, fromDistanceUnit, toDistanceUnit, toWeightUnit } from "./unitFormat";
 
 /**
  * Single source of truth for how the two kinds of exercise are measured.
@@ -12,7 +13,16 @@ import type { ExerciseTrackingType, WeightUnit, WorkoutExercise, WorkoutSession 
 /** Anything with sets: a session exercise, or a template entry. */
 type ExerciseLike = { trackingType?: ExerciseTrackingType | null } | null | undefined;
 type SetLike =
-  | { weight?: unknown; reps?: unknown; duration?: unknown; distance?: unknown; weightUnit?: unknown; withBodyweight?: unknown; bodyweight?: unknown }
+  | {
+      weight?: unknown;
+      reps?: unknown;
+      duration?: unknown;
+      distance?: unknown;
+      distanceUnit?: unknown;
+      weightUnit?: unknown;
+      withBodyweight?: unknown;
+      bodyweight?: unknown;
+    }
   | null
   | undefined;
 
@@ -31,10 +41,11 @@ export const trackingTypeOf = (exercise: ExerciseLike): ExerciseTrackingType =>
 
 export const isCardioExercise = (exercise: ExerciseLike): boolean => trackingTypeOf(exercise) === "cardio";
 
-export const LBS_TO_KG = 0.45359237;
-
 /** Sets logged before units existed have none, and all of those were kg. */
 export const weightUnitOf = (set: SetLike): WeightUnit => (set?.weightUnit === "lbs" ? "lbs" : "kg");
+
+/** Rounds logged before units existed have none, and all of those were km. */
+export const distanceUnitOf = (set: SetLike): DistanceUnit => (set?.distanceUnit === "mi" ? "mi" : "km");
 
 /**
  * Body weight is part of the load. `weightUnit: "bodyweight"` is how the first
@@ -114,33 +125,61 @@ export const formatDuration = (seconds: number): string => {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${minutes}:${pad(secs)}`;
 };
 
-/** Metres → "5,20 km" above a kilometre, "800 m" below it. */
-export const formatDistance = (metres: number): string => {
+/** Metres → "5.20 km", or "800 m" below a kilometre; with miles always "5.00 mi" or "0.50 mi". */
+export const formatDistance = (metres: number, units: UnitPreferences): string => {
   const m = Math.max(0, Math.round(num(metres)));
-  if (m === 0) return "–";
-  if (m < 1000) return `${m} m`;
-  return `${new Intl.NumberFormat("no-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m / 1000)} km`;
+  if (m === 0) {
+    return "–";
+  }
+
+  if (units.distance === "mi") {
+    return `${formatNumber(toDistanceUnit(m, "mi"), units, 2, 2)} mi`;
+  }
+
+  if (m < 1000) {
+    return `${m} m`;
+  }
+
+  return `${formatNumber(toDistanceUnit(m, "km"), units, 2, 2)} km`;
 };
 
-/** A strength set's weight in kg, split for layouts that set the unit in smaller type. */
-export const setWeightParts = (set: SetLike): { value: string; unit: string } => {
-  const kg = typedKg(set).toLocaleString("no-NO", { maximumFractionDigits: weightUnitOf(set) === "lbs" ? 1 : 2 });
-  if (!hasBodyweight(set)) return { value: kg, unit: "kg" };
-  return num(set?.weight) > 0 ? { value: `KV + ${kg}`, unit: "kg" } : { value: "KV", unit: "" };
+/**
+ * A strength set's weight in `units.weight`, split for layouts that set the unit in smaller type.
+ * Typed in that unit, it's the number as typed; else converted with one decimal (60 kg → 132.3 lbs).
+ */
+export const setWeightParts = (set: SetLike, units: UnitPreferences): { value: string; unit: string } => {
+  const unit = units.weight;
+  const isTypedUnit = weightUnitOf(set) === unit;
+  const weight = isTypedUnit ? num(set?.weight) : toWeightUnit(typedKg(set), unit);
+  const text = formatNumber(weight, units, isTypedUnit ? 2 : 1);
+
+  if (!hasBodyweight(set)) {
+    return { value: text, unit };
+  }
+
+  if (num(set?.weight) > 0) {
+    return { value: `KV + ${text}`, unit };
+  }
+
+  return { value: "KV", unit: "" };
 };
 
-/** A strength set's weight in kg for lists: "77,5 kg", "45,4 kg" (from lbs), "KV + 10 kg", "KV". */
-export const setWeightText = (set: SetLike): string => {
-  const { value, unit } = setWeightParts(set);
+/** A strength set's weight for lists: "77.5 kg", "132.3 lbs" (from kg), "KV + 10 kg", "KV". */
+export const setWeightText = (set: SetLike, units: UnitPreferences): string => {
+  const { value, unit } = setWeightParts(set, units);
   return unit ? `${value} ${unit}` : value;
 };
 
-/** Pace as "5:30 /km", or null when it can't be derived. */
-export const formatPace = (seconds: number, metres: number): string | null => {
+/** Pace as "5:30 /km" or "8:51 /mi", or null when it can't be derived. */
+export const formatPace = (seconds: number, metres: number, units: UnitPreferences): string | null => {
   const s = num(seconds);
   const m = num(metres);
-  if (s <= 0 || m <= 0) return null;
-  return `${formatDuration((s / m) * 1000)} /km`;
+  if (s <= 0 || m <= 0) {
+    return null;
+  }
+
+  const unitMetres = fromDistanceUnit(1, units.distance);
+  return `${formatDuration((s / m) * unitMetres)} /${units.distance}`;
 };
 
 // ---------------------------------------------------------------------------

@@ -4,24 +4,29 @@
   // ---------------------------------------------------------------------------
   import { computed, ref } from "vue";
   import { useSwipeToDelete } from "@/composables/useSwipeToDelete";
-  import type { WorkoutExercise } from "@/types/workout";
+  import type { DistanceUnit, WorkoutExercise } from "@/types/workout";
   import { vibrate } from "@/composables/useHaptics";
   import { formatDistance, isSetLogged } from "@/composables/useSetMetrics";
   import {
     addRound,
     cardioTimerState,
+    distanceInputText,
+    exerciseDistanceUnit,
     formatClock,
     isSetRunning,
     lapTimer,
     liveExerciseSeconds,
     liveSetSeconds,
     pauseTimer,
+    setExerciseDistanceUnit,
     setRoundDistance,
     setRoundSeconds,
     startNewRound,
     startOrResume,
   } from "@/composables/useCardioTimer";
   import { EFFORT_LEVELS, activityPace, effortLabel } from "@/composables/useCardioActivities";
+  import { useUnits } from "@/composables/useUnits";
+  import { fromDistanceUnit } from "@/composables/unitFormat";
 
   // ---------------------------------------------------------------------------
   // Props
@@ -39,6 +44,8 @@
     exercise: WorkoutExercise;
     /** Wall clock from the parent's ticker, so the row list and this view agree. */
     now: number;
+    /** Last time's unit for this exercise, else the preferred one; until a round has its own. */
+    defaultDistanceUnit: DistanceUnit;
   }>();
 
   /** `remove-exercise`: the last round was swiped away — like the last strength set, that removes the exercise. */
@@ -50,8 +57,18 @@
 
   const hasDistance = computed(() => props.exercise.sets.some((s) => Number(s.distance) > 0));
 
-  /** Km is opt-in per activity: hidden until asked for, open again only if km was logged. */
+  /** Distance is opt-in per activity: hidden until asked for, open again only if a distance was logged. */
   const distanceOpen = ref(hasDistance.value);
+
+  const DISTANCE_UNIT_OPTIONS: DistanceUnit[] = ["km", "mi"];
+
+  const { units } = useUnits();
+
+  /** km · mi for all the rounds, like kg · lbs on a strength exercise. */
+  const distanceUnit = computed(() => exerciseDistanceUnit(props.exercise, props.defaultDistanceUnit));
+
+  /** The sheet shows distance and pace in the unit they're typed in. */
+  const typedUnits = computed(() => ({ ...units.value, distance: distanceUnit.value }));
 
   const state = computed(() => cardioTimerState(props.exercise));
   const totalSeconds = computed(() => liveExerciseSeconds(props.exercise, props.now));
@@ -70,14 +87,19 @@
 
   const totalMetres = computed(() => props.exercise.sets.reduce((sum, s) => sum + (Number(s.distance) || 0), 0));
 
-  const pace = computed(() =>
-    activityPace(props.exercise.sets.filter((s) => !isSetRunning(s)).map((s) => ({ seconds: Number(s.duration) || 0, metres: Number(s.distance) || 0 }))),
-  );
+  const pace = computed(() => {
+    const finishedRounds = props.exercise.sets.filter((s) => !isSetRunning(s));
+    const rounds = finishedRounds.map((s) => ({ seconds: Number(s.duration) || 0, metres: Number(s.distance) || 0 }));
+
+    return activityPace(rounds, typedUnits.value);
+  });
 
   const summaryParts = computed(() => {
     const parts: string[] = [];
     if (roundCount.value > 1) parts.push(`${roundCount.value} runder`);
-    if (totalMetres.value > 0) parts.push(formatDistance(totalMetres.value));
+    if (totalMetres.value > 0) {
+      parts.push(formatDistance(totalMetres.value, typedUnits.value));
+    }
     if (pace.value) parts.push(pace.value);
     return parts;
   });
@@ -132,11 +154,6 @@
     return focusedInput.value === inputKey ? String(secs) : String(secs).padStart(2, "0");
   };
 
-  const kmOf = (metres: unknown): string => {
-    const m = Number(metres) || 0;
-    return m === 0 ? "" : String(m / 1000).replace(".", ",");
-  };
-
   const onTimeInput = (event: Event, index: number, part: "min" | "sec") => {
     const raw = (event.target as HTMLInputElement).value;
     const entered = raw === "" ? 0 : Math.max(0, parseInt(raw) || 0);
@@ -148,15 +165,24 @@
     commit();
   };
 
+  /** Typed with a comma or a point, in the exercise's unit. */
   const onDistanceInput = (event: Event, index: number) => {
     const raw = (event.target as HTMLInputElement).value.replace(",", ".");
-    const km = raw === "" ? 0 : parseFloat(raw) || 0;
-    setRoundDistance(props.exercise, index, km * 1000);
+    const typed = raw === "" ? 0 : parseFloat(raw) || 0;
+    const metres = fromDistanceUnit(typed, distanceUnit.value);
+
+    setRoundDistance(props.exercise, index, metres, distanceUnit.value);
+    commit();
+  };
+
+  /** Switching after typing keeps the numbers and reads them in the new unit, like kg · lbs. */
+  const onDistanceUnit = (unit: DistanceUnit) => {
+    setExerciseDistanceUnit(props.exercise, unit);
     commit();
   };
 
   /**
-   * Turning km off removes it from the rounds, so what's saved matches what's
+   * Turning distance off removes it from the rounds, so what's saved matches what's
    * shown — a hidden distance would still count towards pace and totals.
    */
   const toggleDistance = () => {
@@ -164,8 +190,8 @@
       distanceOpen.value = true;
       return;
     }
-    if (hasDistance.value && !confirm("Fjerne km fra alle rundene?")) return;
-    props.exercise.sets.forEach((_, index) => setRoundDistance(props.exercise, index, 0));
+    if (hasDistance.value && !confirm("Fjerne distanse fra alle rundene?")) return;
+    props.exercise.sets.forEach((_, index) => setRoundDistance(props.exercise, index, 0, distanceUnit.value));
     distanceOpen.value = false;
     commit();
   };
@@ -175,10 +201,12 @@
     commit();
   };
 
-  /** "04:05 totalt · 1,00 km" under the rounds, like "1 650 kg totalt" under strength sets. */
+  /** "04:05 totalt · 1.00 km" under the rounds, like "1,650 kg totalt" under strength sets. */
   const roundsSummary = computed(() => {
     const parts = [`${formatClock(totalSeconds.value)} totalt`];
-    if (totalMetres.value > 0) parts.push(formatDistance(totalMetres.value));
+    if (totalMetres.value > 0) {
+      parts.push(formatDistance(totalMetres.value, typedUnits.value));
+    }
     return parts.join(" · ");
   });
 
@@ -276,15 +304,29 @@
             class="cardio__chip"
             :class="{ 'cardio__chip--on': distanceOpen }"
             :aria-pressed="distanceOpen"
-            :aria-label="distanceOpen ? 'Fjern km' : 'Legg til km'"
+            :aria-label="distanceOpen ? 'Fjern distanse' : 'Legg til distanse'"
             @click="toggleDistance">
             <svg v-if="distanceOpen" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
             </svg>
             <span v-else aria-hidden="true">+</span>
-            Km
+            Distanse
           </button>
         </div>
+      </div>
+
+      <!-- km · mi for all the rounds, the same underlined switch as kg · lbs on strength -->
+      <div v-if="distanceOpen" class="cardio__unit" role="group" aria-label="Distanseenhet">
+        <button
+          v-for="unit in DISTANCE_UNIT_OPTIONS"
+          :key="unit"
+          type="button"
+          class="cardio__unit-btn"
+          :class="{ 'cardio__unit-btn--on': distanceUnit === unit }"
+          :aria-pressed="distanceUnit === unit"
+          @click="onDistanceUnit(unit)">
+          <span class="cardio__unit-label">{{ unit }}</span>
+        </button>
       </div>
 
       <div class="cardio__rounds">
@@ -339,12 +381,12 @@
 
             <span v-if="distanceOpen" class="cardio__km">
               <input
-                :value="kmOf(set.distance)"
+                :value="distanceInputText(Number(set.distance) || 0, distanceUnit)"
                 type="text"
                 inputmode="decimal"
                 class="cardio__input"
-                placeholder="km"
-                aria-label="Kilometer"
+                :placeholder="distanceUnit"
+                aria-label="Distanse"
                 @input="(event) => onDistanceInput(event, index)" />
             </span>
           </div>
@@ -548,6 +590,44 @@
     margin-top: 0.875rem;
     padding-top: 0.75rem;
     border-top: 1px solid #2d3a4f;
+  }
+
+  /* Same as .ex-unit in WorkoutSession: underlined when on, a dot on the seam */
+  .cardio__unit {
+    display: flex;
+    margin: 0 0 0.25rem;
+  }
+
+  .cardio__unit-btn {
+    position: relative;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #64748b;
+    transition: color 0.15s;
+  }
+
+  .cardio__unit-btn + .cardio__unit-btn::before {
+    content: "·";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    color: #3d5068;
+    pointer-events: none;
+  }
+
+  .cardio__unit-btn--on {
+    color: #f1f5f9;
+  }
+
+  .cardio__unit-label {
+    padding-bottom: 2px;
+    border-bottom: 2px solid transparent;
+    transition: border-color 0.15s;
+  }
+
+  .cardio__unit-btn--on .cardio__unit-label {
+    border-bottom-color: #f97316;
   }
 
   .cardio__section-head {

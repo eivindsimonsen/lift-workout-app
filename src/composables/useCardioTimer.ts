@@ -1,5 +1,6 @@
-import type { WorkoutExercise, WorkoutSet } from "@/types/workout";
-import { isSetLogged } from "./useSetMetrics";
+import type { DistanceUnit, WorkoutExercise, WorkoutSet } from "@/types/workout";
+import { distanceUnitOf, isSetLogged } from "./useSetMetrics";
+import { fromDistanceUnit, toDistanceUnit } from "./unitFormat";
 
 /**
  * Stopwatch for cardio activities, where each set is a round.
@@ -42,14 +43,20 @@ export const cardioTimerState = (exercise: WorkoutExercise): CardioTimerState =>
   return exercise.sets.some((set) => isSetLogged(exercise, set)) ? "paused" : "idle";
 };
 
-const createRound = (exercise: WorkoutExercise): WorkoutSet => ({
-  id: `set-${Date.now()}-${exercise.sets.length}`,
-  reps: 0,
-  weight: 0,
-  duration: undefined,
-  distance: undefined,
-  isCompleted: false,
-});
+/** A new round is typed in the same unit as the rounds before it. */
+const createRound = (exercise: WorkoutExercise): WorkoutSet => {
+  const roundWithUnit = exercise.sets.find((set) => set.distanceUnit);
+
+  return {
+    id: `set-${Date.now()}-${exercise.sets.length}`,
+    reps: 0,
+    weight: 0,
+    duration: undefined,
+    distance: undefined,
+    distanceUnit: roundWithUnit?.distanceUnit,
+    isCompleted: false,
+  };
+};
 
 const syncCompletion = (exercise: WorkoutExercise, set: WorkoutSet) => {
   set.isCompleted = isSetLogged(exercise, set);
@@ -115,11 +122,59 @@ export const setRoundSeconds = (exercise: WorkoutExercise, index: number, second
   syncCompletion(exercise, set);
 };
 
-export const setRoundDistance = (exercise: WorkoutExercise, index: number, metres: number) => {
+/** Sets the distance and the unit it was typed in. */
+export const setRoundDistance = (exercise: WorkoutExercise, index: number, metres: number, unit: DistanceUnit) => {
   const set = exercise.sets[index];
-  if (!set) return;
+  if (!set) {
+    return;
+  }
+
   set.distance = Math.max(0, Math.round(metres)) || undefined;
+  set.distanceUnit = unit;
   syncCompletion(exercise, set);
+};
+
+/** The unit the exercise's rounds are typed in: the first round that has one, else `fallback`. */
+export const exerciseDistanceUnit = (exercise: WorkoutExercise, fallback: DistanceUnit): DistanceUnit => {
+  const roundWithUnit = exercise.sets.find((set) => set.distanceUnit);
+  if (!roundWithUnit) {
+    return fallback;
+  }
+
+  return distanceUnitOf(roundWithUnit);
+};
+
+/** The number as the field shows it: at most 3 decimals, so the round trip through metres doesn't drift. */
+const typedDistance = (metres: number, unit: DistanceUnit): number => {
+  const value = toDistanceUnit(metres, unit);
+  return Math.round(value * 1000) / 1000;
+};
+
+/**
+ * Every round to `unit`. A typed distance keeps its number, read in the new unit
+ * (5.02 km → 5.02 mi), the way kg · lbs works: type the number, fix the unit after.
+ */
+export const setExerciseDistanceUnit = (exercise: WorkoutExercise, unit: DistanceUnit) => {
+  for (const set of exercise.sets) {
+    const metres = Number(set.distance) || 0;
+    if (metres > 0) {
+      const typed = typedDistance(metres, distanceUnitOf(set));
+      set.distance = Math.round(fromDistanceUnit(typed, unit));
+    }
+
+    set.distanceUnit = unit;
+    syncCompletion(exercise, set);
+  }
+};
+
+/** Input text: at most 3 decimals, decimal point, "" for none. */
+export const distanceInputText = (metres: number, unit: DistanceUnit): string => {
+  const m = Number(metres) || 0;
+  if (m === 0) {
+    return "";
+  }
+
+  return String(typedDistance(m, unit));
 };
 
 /** Big-clock format: "04:05", or "1:04:05" once past an hour. */

@@ -2,6 +2,7 @@ import { watch } from "vue";
 import { useHybridData } from "./useHybridData";
 import { useTrainingGoals } from "./useTrainingGoals";
 import { useLevelStart } from "./useLevelStart";
+import { useUnits } from "./useUnits";
 import { weekKeyOf } from "./goalStreak";
 import { buildSessionXp, collectSavedAchievementIds, listUnscoredSessions, type LevelContext } from "./levelRules";
 import type { WorkoutSession, WorkoutSessionXp } from "@/types/workout";
@@ -17,22 +18,24 @@ type SaverDependencies = {
   workoutData: ReturnType<typeof useHybridData>;
   trainingGoals: ReturnType<typeof useTrainingGoals>;
   levelStart: ReturnType<typeof useLevelStart>;
+  units: ReturnType<typeof useUnits>;
 };
 
 let _dependencies: SaverDependencies | null = null;
 let _isRunning = false;
 let _hasPendingRun = false;
 
-/** Every session, the exercise library, and a level start (from this check or the last one). */
+/** Every session, the exercise library, a level start (from this check or the last one), and the units (they pick the achievement thresholds). */
 const isReadyToScore = (dependencies: SaverDependencies): boolean => {
-  const { workoutData, levelStart } = dependencies;
+  const { workoutData, levelStart, units } = dependencies;
 
   const hasUser = Boolean(workoutData.currentUser.value);
   const hasHistory = workoutData.localDataReady.value && workoutData.isSessionHistoryComplete.value;
   const hasLibrary = workoutData.exerciseIndex.value.size > 0;
   const hasStart = levelStart.levelStart.value !== null;
+  const hasUnits = units.isUnitsKnown.value;
 
-  return hasUser && hasHistory && hasLibrary && hasStart;
+  return hasUser && hasHistory && hasLibrary && hasStart && hasUnits;
 };
 
 // Older sessions also wait for Supabase to confirm the start since the app started,
@@ -49,6 +52,7 @@ const buildContext = (dependencies: SaverDependencies, sessions: WorkoutSession[
     savedGoals: dependencies.trainingGoals.savedGoals.value,
     now: new Date(),
     levelStart,
+    units: dependencies.units.units.value,
   };
 };
 
@@ -137,6 +141,7 @@ export const useSessionXpSaver = () => {
     workoutData: useHybridData(),
     trainingGoals: useTrainingGoals(),
     levelStart: useLevelStart(),
+    units: useUnits(),
   };
   _dependencies = dependencies;
 

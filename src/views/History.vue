@@ -15,7 +15,8 @@
   } from "@/composables/historyFilter";
   import FilterModal from "@/components/FilterModal.vue";
   import type { WorkoutSession } from "@/types/workout";
-  import { formatDistance, formatDuration, isCardioExercise, isSetCounted, setDistance, setDuration } from "@/composables/useSetMetrics";
+  import { formatDuration, isCardioExercise, isSetCounted, setDistance, setDuration } from "@/composables/useSetMetrics";
+  import { useUnits } from "@/composables/useUnits";
   import { formatTotalTime } from "@/composables/useCardioActivities";
   import { templateColorOf } from "@/composables/templateColors";
   import { getMuscleGroupLabel, MUSCLE_GROUP_IDS, MUSCLE_GROUPS, type MuscleGroupId } from "@/data/muscleGroups";
@@ -217,20 +218,20 @@
   // Rows
   // ---------------------------------------------------------------------------
 
-  const formatNumber = (num: number): string => new Intl.NumberFormat("no-NO").format(Math.round(num));
+  const { units, formatDate: formatDateIn, formatDistance, formatVolumeNumber } = useUnits();
 
-  /** "tor. 15. okt., 18:42" — with the year only when it isn't this one. */
+  /** "Thu 15 Oct, 18:42" or "Thu, Oct 15, 06:42 PM" — with the year only when it isn't this one. */
   const formatDate = (date: Date): string => {
     const d = new Date(date);
     const sameYear = d.getFullYear() === new Date().getFullYear();
-    return new Intl.DateTimeFormat("no-NO", {
+    return formatDateIn(d, {
       weekday: "short",
       day: "numeric",
       month: "short",
       ...(sameYear ? {} : { year: "numeric" }),
       hour: "2-digit",
       minute: "2-digit",
-    }).format(d);
+    });
   };
 
   /**
@@ -259,7 +260,7 @@
     const hasCardio = cardioSeconds > 0 || cardioMetres > 0;
 
     if (hasStrength) {
-      return { meta, value: formatNumber(session.totalVolume || 0), unit: "kg", label: hasCardio ? "+ kondisjon" : "volum", cardio: hasCardio };
+      return { meta, value: formatVolumeNumber(session.totalVolume || 0), unit: units.value.weight, label: hasCardio ? "+ kondisjon" : "volum", cardio: hasCardio };
     }
     if (hasCardio) {
       return { meta, value: formatDuration(cardioSeconds), unit: "", label: cardioMetres > 0 ? formatDistance(cardioMetres) : "kondisjon", cardio: true };
@@ -276,7 +277,6 @@
     const withRows = (sessions: WorkoutSession[]) => sessions.map((session) => ({ session, row: rowFor(session) }));
     if (!byDate) return [{ key: "all", label: null as string | null, count: pagedSessions.value.length, items: withRows(pagedSessions.value) }];
 
-    const monthFormat = new Intl.DateTimeFormat("no-NO", { month: "long", year: "numeric" });
     const result: Array<{ key: string; label: string | null; count: number; sessions: WorkoutSession[] }> = [];
     // Counts come from the full filtered list, so a month cut by paging still shows its real size.
     const monthTotals = new Map<string, number>();
@@ -291,7 +291,7 @@
       const key = `${d.getFullYear()}-${d.getMonth()}`;
       let group = result[result.length - 1];
       if (!group || group.key !== key) {
-        group = { key, label: monthFormat.format(d), count: monthTotals.get(key) ?? 0, sessions: [] };
+        group = { key, label: formatDateIn(d, { month: "long", year: "numeric" }), count: monthTotals.get(key) ?? 0, sessions: [] };
         result.push(group);
       }
       group.sessions.push(session);

@@ -1,4 +1,4 @@
-import type { ExerciseTrackingType, WorkoutSession, WorkoutTemplate } from "@/types/workout";
+import type { ExerciseTrackingType, UnitPreferences, WorkoutSession, WorkoutTemplate } from "@/types/workout";
 import type { TrainingGoals } from "./useTrainingGoals";
 import {
   DEFAULT_STRENGTH_SETS,
@@ -11,6 +11,7 @@ import {
 } from "./useSetMetrics";
 import { sessionGoalRows, type GoalGapKind, type WeekTally, type WeekTargetId } from "./goalStreak";
 import { isStrengthMuscleGroupId, type MuscleGroupId, type StrengthMuscleGroupId } from "../data/muscleGroups";
+import { formatDate, formatGoalKm } from "./unitFormat";
 
 /**
  * The numbers on a template tile and its sheet: what the last session held (the
@@ -155,19 +156,20 @@ export const pendingGoalRows = (exerciseCount: number, strengthTargets: number, 
 // ---------------------------------------------------------------------------
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const weekdayFormat = new Intl.DateTimeFormat("no-NO", { weekday: "long" });
-const dateFormat = new Intl.DateTimeFormat("no-NO", { day: "numeric", month: "short" });
 
-/** "i dag", "i går", the weekday within the last week ("mandag"), else the date ("4. nov."). Calendar days, local time. */
-export const lastTrainedLabel = (date: Date, now: Date): string => {
+/** "i dag", "i går", the weekday within the last week ("mandag"), else the date ("4 Nov", "Nov 4"). Calendar days, local time. */
+export const lastTrainedLabel = (date: Date, now: Date, units: UnitPreferences): string => {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   // Round: a DST change makes one day 23 or 25 hours long.
   const daysAgo = Math.round((today.getTime() - day.getTime()) / MS_PER_DAY);
   if (daysAgo <= 0) return "i dag";
   if (daysAgo === 1) return "i går";
-  if (daysAgo < 7) return weekdayFormat.format(date);
-  return dateFormat.format(date);
+  if (daysAgo < 7) {
+    return formatDate(date, units, { weekday: "long" });
+  }
+
+  return formatDate(date, units, { day: "numeric", month: "short" });
 };
 
 // ---------------------------------------------------------------------------
@@ -250,11 +252,10 @@ export interface TemplateGoalPlan {
   addMinutes: number;
   addKm: number;
   allMetNow: boolean;
-  /** "+9 sett mot målet", "+38 min · +6,2 km", "✓ Nådd denne uken" — or null when there's nothing to say. */
+  /** "+9 sett mot målet", "+38 min · +6.2 km", "✓ Nådd denne uken" — or null when there's nothing to say. */
   summary: string | null;
 }
 
-const kmFormat = new Intl.NumberFormat("no-NO", { maximumFractionDigits: 1 });
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
 /**
@@ -264,7 +265,7 @@ const round1 = (value: number): number => Math.round(value * 10) / 10;
  * capped at the target: the sheet says what the whole session adds, overshoot
  * included.
  */
-export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, goals: TrainingGoals): TemplateGoalPlan | null => {
+export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, goals: TrainingGoals, units: UnitPreferences): TemplateGoalPlan | null => {
   const sessionRows = sessionGoalRows(week, estimate.tally, estimate.groups, estimate.hasCardio, goals);
   if (sessionRows.length === 0) return null;
 
@@ -290,7 +291,9 @@ export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, go
   const parts: string[] = [];
   if (addSets > 0) parts.push(`+${addSets} sett`);
   if (addMinutes > 0) parts.push(`+${addMinutes} min`);
-  if (addKm > 0) parts.push(`+${kmFormat.format(addKm)} km`);
+  if (addKm > 0) {
+    parts.push(`+${formatGoalKm(addKm, units)} ${units.distance}`);
+  }
 
   let summary: string | null = null;
   if (parts.length === 1 && addSets > 0) summary = `${parts[0]} mot målet`;

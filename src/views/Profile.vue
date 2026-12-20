@@ -7,6 +7,9 @@
   import { useHybridData } from "@/composables/useHybridData";
   import { useSupabase } from "@/composables/useSupabase";
   import { useErrorHandler } from "@/composables/useErrorHandler";
+  import { useUnits } from "@/composables/useUnits";
+  import { formatDate, formatNumber, fromWeightUnit, toWeightUnit } from "@/composables/unitFormat";
+  import type { DateFormatId, DistanceUnit, UnitPreferences, WeightUnit } from "@/types/workout";
 
   // ---------------------------------------------------------------------------
   // State
@@ -16,6 +19,7 @@
   const workoutData = useHybridData();
   const { supabase } = useSupabase();
   const { showError, showSuccess, showWarning, handleAuthError } = useErrorHandler();
+  const { units, applyUnits } = useUnits();
 
   const isLoading = computed(() => workoutData.isLoading.value);
 
@@ -23,8 +27,12 @@
   const profileName = ref("");
   const profileEmail = ref("");
   const phoneNumber = ref("");
-  /** Typed with a comma; stored in user_metadata.bodyweight as kg. */
+  /** Typed with a comma or a point, in the chosen weight unit. */
   const bodyweightInput = ref("");
+  /** The body weight in kg, as stored in user_metadata.bodyweight. The field only shows it, so kg ↔ lbs never changes it. */
+  const bodyweightKg = ref<number | null>(null);
+  /** The units chosen in the form; saved with «Lagre endringer». */
+  const draftUnits = ref<UnitPreferences>({ ...units.value });
   const currentPassword = ref("");
   const newPassword = ref("");
   const confirmPassword = ref("");
@@ -58,6 +66,75 @@
   const displayName = computed(() => currentUser.value?.user_metadata?.name || "Profil");
 
   // ---------------------------------------------------------------------------
+  // Units
+  // ---------------------------------------------------------------------------
+
+  const WEIGHT_UNITS: WeightUnit[] = ["kg", "lbs"];
+  const DISTANCE_UNITS: DistanceUnit[] = ["km", "mi"];
+  const DATE_FORMATS: DateFormatId[] = ["uk", "us"];
+
+  const BODYWEIGHT_MIN_KG = 30;
+  const BODYWEIGHT_MAX_KG = 300;
+
+  /** Today in a format, so the choice shows what it does: "20 Dec" or "Dec 20". */
+  const dateFormatSample = (dateFormat: DateFormatId): string => {
+    const sampleUnits = { ...draftUnits.value, dateFormat };
+    return formatDate(new Date(), sampleUnits, { day: "numeric", month: "short" });
+  };
+
+  /** The body weight as the field shows it: in `unit`, at most one decimal. */
+  const bodyweightText = (kg: number | null, unit: WeightUnit): string => {
+    if (kg === null || !Number.isFinite(kg)) {
+      return "";
+    }
+
+    return formatNumber(toWeightUnit(kg, unit), draftUnits.value, 1);
+  };
+
+  /** What was typed, in kg; null when empty, NaN when it isn't a number. */
+  const onBodyweightInput = () => {
+    const raw = bodyweightInput.value.trim().replace(",", ".");
+    if (raw === "") {
+      bodyweightKg.value = null;
+      return;
+    }
+
+    bodyweightKg.value = fromWeightUnit(Number(raw), draftUnits.value.weight);
+  };
+
+  /** kg ↔ lbs is also the unit the whole app shows; the body weight itself stays as it is. */
+  const setWeightUnit = (unit: WeightUnit) => {
+    draftUnits.value = { ...draftUnits.value, weight: unit };
+
+    if (bodyweightKg.value !== null && Number.isFinite(bodyweightKg.value)) {
+      bodyweightInput.value = bodyweightText(bodyweightKg.value, unit);
+    }
+  };
+
+  const setDistanceUnit = (unit: DistanceUnit) => {
+    draftUnits.value = { ...draftUnits.value, distance: unit };
+  };
+
+  const setDateFormat = (dateFormat: DateFormatId) => {
+    draftUnits.value = { ...draftUnits.value, dateFormat };
+  };
+
+  const isSameUnits = (a: UnitPreferences, b: UnitPreferences): boolean => {
+    return a.weight === b.weight && a.distance === b.distance && a.dateFormat === b.dateFormat;
+  };
+
+  /** The valid range is 30–300 kg, said in the chosen unit. */
+  const bodyweightRangeWarning = (unit: WeightUnit): string => {
+    if (unit === "lbs") {
+      const min = Math.ceil(toWeightUnit(BODYWEIGHT_MIN_KG, "lbs"));
+      const max = Math.floor(toWeightUnit(BODYWEIGHT_MAX_KG, "lbs"));
+      return `Kroppsvekt må være mellom ${min} og ${max} lbs`;
+    }
+
+    return `Kroppsvekt må være mellom ${BODYWEIGHT_MIN_KG} og ${BODYWEIGHT_MAX_KG} kg`;
+  };
+
+  // ---------------------------------------------------------------------------
   // Profile
   // ---------------------------------------------------------------------------
 
@@ -69,7 +146,9 @@
     profileEmail.value = user.email || ""; // Always the auth e-mail — changing it requires verification.
     phoneNumber.value = user.user_metadata?.phone || "";
     const bodyweight = Number(user.user_metadata?.bodyweight);
-    bodyweightInput.value = bodyweight > 0 ? bodyweight.toLocaleString("no-NO", { maximumFractionDigits: 1 }) : "";
+    draftUnits.value = { ...units.value };
+    bodyweightKg.value = bodyweight > 0 ? bodyweight : null;
+    bodyweightInput.value = bodyweightText(bodyweightKg.value, draftUnits.value.weight);
     subscriptionType.value = "free";
     subscriptionStatus.value = "active";
   };
@@ -85,34 +164,44 @@
       const currentPhone = phoneNumber.value.trim();
       const currentEmail = profileEmail.value.trim();
 
-      // Empty clears it; anything else must be a believable body weight.
-      const rawBodyweight = bodyweightInput.value.trim().replace(",", ".");
-      const parsedBodyweight = Number(rawBodyweight);
-      if (rawBodyweight !== "" && (!Number.isFinite(parsedBodyweight) || parsedBodyweight < 30 || parsedBodyweight > 300)) {
-        showWarning("Kroppsvekt må være mellom 30 og 300 kg");
+      // Empty clears it; anything else must be a believable body weight, checked in kg.
+      const typedKg = bodyweightKg.value;
+      const isBodyweightValid = typedKg === null || (Number.isFinite(typedKg) && typedKg >= BODYWEIGHT_MIN_KG && typedKg <= BODYWEIGHT_MAX_KG);
+      if (!isBodyweightValid) {
+        showWarning(bodyweightRangeWarning(draftUnits.value.weight));
         return;
       }
-      const currentBodyweight = rawBodyweight === "" ? null : Math.round(parsedBodyweight * 10) / 10;
+
+      // Two decimals, so 180 lbs reads as 180 again and not 179.9
+      const currentBodyweight = typedKg === null ? null : Math.round(typedKg * 100) / 100;
       const storedBodyweight = Number(user.user_metadata?.bodyweight) > 0 ? Number(user.user_metadata.bodyweight) : null;
 
       const hasNameChange = currentName !== (user.user_metadata?.name || "");
       const hasPhoneChange = currentPhone !== (user.user_metadata?.phone || "");
       const hasBodyweightChange = currentBodyweight !== storedBodyweight;
       const hasEmailChange = currentEmail !== user.email;
+      const hasUnitsChange = !isSameUnits(draftUnits.value, units.value);
 
-      if (!hasNameChange && !hasPhoneChange && !hasBodyweightChange && !hasEmailChange) {
+      if (!hasNameChange && !hasPhoneChange && !hasBodyweightChange && !hasEmailChange && !hasUnitsChange) {
         showWarning("Ingen endringer å oppdatere");
         return;
       }
 
-      if (hasNameChange || hasPhoneChange || hasBodyweightChange) {
-        const metadata = { name: currentName, phone: currentPhone, bodyweight: currentBodyweight };
+      if (hasNameChange || hasPhoneChange || hasBodyweightChange || hasUnitsChange) {
+        const metadata = {
+          name: currentName,
+          phone: currentPhone,
+          bodyweight: currentBodyweight,
+          units: { ...draftUnits.value },
+        };
         const { error: authError } = await supabase.auth.updateUser({ data: metadata });
         if (authError) {
           console.error("Error updating auth user metadata:", authError);
           handleAuthError({ message: "Kunne ikke oppdatere profilen i Supabase Auth" });
           return;
         }
+
+        applyUnits(metadata.units);
 
         // Reflect the change at once, then refresh from Supabase for the canonical copy.
         if (workoutData.currentUser.value) {
@@ -253,11 +342,65 @@
             <input v-model="phoneNumber" type="tel" autocomplete="tel" class="input-field w-full" placeholder="+47 123 45 678" />
             <span class="pf-hint">Brukes for gjenoppretting av konto.</span>
           </label>
-          <label class="pf-field">
-            <span class="pf-label">Kroppsvekt (kg) <span class="pf-label__soft">valgfritt</span></span>
-            <input v-model="bodyweightInput" type="text" inputmode="decimal" class="input-field w-full" placeholder="f.eks. 82,5" />
+          <div class="pf-field">
+            <label class="pf-label" for="pf-bodyweight">Kroppsvekt <span class="pf-label__soft">valgfritt</span></label>
+            <!-- kg/lbs here is the weight unit for the whole app, not just the body weight -->
+            <div class="pf-unit-field">
+              <input
+                id="pf-bodyweight"
+                v-model="bodyweightInput"
+                type="text"
+                inputmode="decimal"
+                class="input-field w-full"
+                :placeholder="draftUnits.weight === 'lbs' ? 'f.eks. 182' : 'f.eks. 82.5'"
+                @input="onBodyweightInput" />
+              <div class="pf-seg" role="group" aria-label="Vektenhet">
+                <button
+                  v-for="unit in WEIGHT_UNITS"
+                  :key="unit"
+                  type="button"
+                  class="pf-seg__option"
+                  :class="{ 'pf-seg__option--on': draftUnits.weight === unit }"
+                  :aria-pressed="draftUnits.weight === unit"
+                  @click="setWeightUnit(unit)">
+                  {{ unit }}
+                </button>
+              </div>
+            </div>
             <span class="pf-hint">Legges til i volumet på øvelser du logger med «+ kroppsvekt», som dips og pull-ups.</span>
-          </label>
+          </div>
+          <div class="pf-field">
+            <div class="pf-unit-row">
+              <span class="pf-label">Distanse</span>
+              <div class="pf-seg" role="group" aria-label="Distanse">
+                <button
+                  v-for="unit in DISTANCE_UNITS"
+                  :key="unit"
+                  type="button"
+                  class="pf-seg__option"
+                  :class="{ 'pf-seg__option--on': draftUnits.distance === unit }"
+                  :aria-pressed="draftUnits.distance === unit"
+                  @click="setDistanceUnit(unit)">
+                  {{ unit }}
+                </button>
+              </div>
+            </div>
+            <div class="pf-unit-row">
+              <span class="pf-label">Datoformat</span>
+              <div class="pf-seg" role="group" aria-label="Datoformat">
+                <button
+                  v-for="dateFormat in DATE_FORMATS"
+                  :key="dateFormat"
+                  type="button"
+                  class="pf-seg__option"
+                  :class="{ 'pf-seg__option--on': draftUnits.dateFormat === dateFormat }"
+                  :aria-pressed="draftUnits.dateFormat === dateFormat"
+                  @click="setDateFormat(dateFormat)">
+                  {{ dateFormatSample(dateFormat) }}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="pf-actions">
@@ -433,6 +576,46 @@
   .pf-hint {
     font-size: 0.75rem;
     color: #64748b;
+  }
+
+  /* ── Units: kg/lbs on the body weight field, distance and date format under it ── */
+
+  .pf-unit-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .pf-unit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+  }
+
+  .pf-seg {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 2px;
+    background: #0d1117;
+    border: 1px solid #1f2937;
+    border-radius: 999px;
+  }
+
+  .pf-seg__option {
+    min-width: 3rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #94a3b8;
+    border-radius: 999px;
+  }
+
+  .pf-seg__option--on {
+    color: #fdba74;
+    background: #f9731618;
+    box-shadow: inset 0 0 0 1px #f9731640;
   }
 
   .pf-actions {

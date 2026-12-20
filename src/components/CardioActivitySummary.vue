@@ -4,8 +4,9 @@
   // ---------------------------------------------------------------------------
   import { computed } from "vue";
   import type { WorkoutExercise } from "@/types/workout";
-  import { formatDistance, formatDuration, formatPace } from "@/composables/useSetMetrics";
+  import { formatDuration } from "@/composables/useSetMetrics";
   import { activityPace, formatEffort, summarizeCardioExercise } from "@/composables/useCardioActivities";
+  import { useUnits } from "@/composables/useUnits";
 
   // ---------------------------------------------------------------------------
   // Props
@@ -23,8 +24,11 @@
   // Derived
   // ---------------------------------------------------------------------------
 
+  // A finished activity shows in the preferred unit, whatever it was typed in.
+  const { units, formatDistance, formatPace } = useUnits();
+
   const summary = computed(() => summarizeCardioExercise(props.exercise));
-  const pace = computed(() => activityPace(summary.value.rounds));
+  const pace = computed(() => activityPace(summary.value.rounds, units.value));
   const effort = computed(() => {
     const n = Number(props.exercise.effort);
     return Number.isInteger(n) && n >= 1 && n <= 10 ? n : null;

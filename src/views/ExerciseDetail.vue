@@ -14,14 +14,13 @@ import CardioWeeklyChart from '@/components/CardioWeeklyChart.vue'
 import type { ExerciseData, WorkoutSession } from '@/types/workout'
 import {
   formatDuration,
-  formatDistance,
-  formatPace,
   isSetCounted,
   setLoadKg,
   setProgressKg,
   setVolume,
-  setWeightParts,
 } from '@/composables/useSetMetrics'
+import { useUnits } from '@/composables/useUnits'
+import { formatAverageWeightNumber, toWeightUnit } from '@/composables/unitFormat'
 import { startOfIsoWeek, getIsoWeekNumber } from '@/composables/useWeekStats'
 import { getMuscleGroupColor, getMuscleGroupLabel } from '@/data/muscleGroups'
 import { openGoogleSearch } from '@/composables/googleSearch'
@@ -110,27 +109,41 @@ const isCardio = computed(() => exercise.value?.trackingType === 'cardio')
 // Formatting
 // ---------------------------------------------------------------------------
 
-const formatNumber = (num: number): string => new Intl.NumberFormat('no-NO').format(Math.round(num))
-
-/** Weights keep their halves: "77,5". */
-const formatKg = (kg: number): string => kg.toLocaleString('no-NO', { maximumFractionDigits: 2 })
+// Weights and volumes are kg everywhere in here; these show them in the preferred unit
+const {
+  units,
+  formatNumber,
+  formatDate: formatDateIn,
+  formatDistance,
+  formatPace,
+  formatVolume,
+  formatVolumeNumber,
+  formatWeight,
+  formatWeightNumber,
+  setWeightParts,
+} = useUnits()
 
 const formatDate = (date: Date): string => {
   const d = new Date(date)
   if (isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat('no-NO', { day: 'numeric', month: 'short' }).format(d)
+  return formatDateIn(d, { day: 'numeric', month: 'short' })
 }
 
-/** "tor. 15. okt." — with the year only when it isn't this one. */
+/** "Thu 15 Oct" or "Thu, Oct 15" — with the year only when it isn't this one. */
 const formatSessionDate = (date: Date): string => {
   const d = new Date(date)
   const sameYear = d.getFullYear() === new Date().getFullYear()
-  return new Intl.DateTimeFormat('no-NO', {
+  return formatDateIn(d, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     ...(sameYear ? {} : { year: 'numeric' }),
-  }).format(d)
+  })
+}
+
+/** Average load per rep, one decimal, in the preferred unit. */
+const formatPerRep = (kg: number): string => {
+  return formatNumber(toWeightUnit(kg, units.value.weight), 1)
 }
 
 /**
@@ -236,7 +249,7 @@ const strengthStats = computed(() => {
     },
     { label: 'Sett', value: formatNumber(sets), unit: '' },
     { label: 'Reps', value: formatNumber(reps), unit: '' },
-    { label: 'Snittvekt', value: formatKg(Math.round(avgWeight * 2) / 2), unit: 'kg' },
+    { label: 'Snittvekt', value: formatAverageWeightNumber(avgWeight, units.value), unit: units.value.weight },
   ]
 })
 
@@ -276,12 +289,16 @@ const progressCaption = computed(() => {
   if (points.length === 0) return null
   const first = points[0]
   const last = points[points.length - 1]
-  if (points.length === 1) return `${formatKg(last.weight!)} kg i uke ${last.weekNumber}`
-  return `Fra ${formatKg(first.weight!)} kg i uke ${first.weekNumber} til ${formatKg(last.weight!)} kg i uke ${last.weekNumber}`
+  if (points.length === 1) return `${formatWeight(last.weight!)} i uke ${last.weekNumber}`
+  return `Fra ${formatWeight(first.weight!)} i uke ${first.weekNumber} til ${formatWeight(last.weight!)} i uke ${last.weekNumber}`
 })
 
+// In the preferred unit, so the axis gets round numbers in it
 const progressSeries = computed(() => [
-  { name: 'Tyngste sett', data: progressWeeks.value.map((w) => w.weight) },
+  {
+    name: 'Tyngste sett',
+    data: progressWeeks.value.map((w) => (w.weight === null ? null : toWeightUnit(w.weight, units.value.weight))),
+  },
 ])
 
 const axisLabel = {
@@ -322,7 +339,7 @@ const progressOptions = computed<ApexOptions>(() => ({
     forceNiceScale: true,
     labels: {
       style: axisLabel,
-      formatter: (v: number) => (v == null ? '' : formatKg(Math.round(v * 2) / 2)),
+      formatter: (v: number) => (v == null ? '' : formatNumber(Math.round(v * 2) / 2, 1)),
     },
   },
   tooltip: {
@@ -334,7 +351,11 @@ const progressOptions = computed<ApexOptions>(() => ({
     y: {
       formatter: (v: number, opts?: { dataPointIndex: number }) => {
         const week = progressWeeks.value[opts?.dataPointIndex ?? 0]
-        return v == null ? '' : `${formatKg(v)} kg × ${week?.reps ?? ''}`
+        if (v == null || week?.weight == null) {
+          return ''
+        }
+
+        return `${formatWeight(week.weight)} × ${week.reps}`
       },
       title: { formatter: () => '' },
     },
@@ -403,9 +424,7 @@ const volumeStats = computed(() => {
     bestMonth: bestMonthEntry
       ? {
           volume: bestMonthEntry.volume,
-          label: new Intl.DateTimeFormat('no-NO', { month: 'long', year: 'numeric' }).format(
-            bestMonthEntry.date
-          ),
+          label: formatDateIn(bestMonthEntry.date, { month: 'long', year: 'numeric' }),
         }
       : null,
     trend: prev4 > 0 ? Math.round(((last4 - prev4) / prev4) * 100) : null,
@@ -457,8 +476,8 @@ const recentSessions = computed(() =>
         id: session.id,
         name: session.templateName,
         date: new Date(session.date),
-        // "KV + 10" / "45,4" — as the set list in the session shows it
-        topWeight: top.set ? setWeightParts(top.set) : { value: '0', unit: 'kg' },
+        // "KV + 10" / "45.4" — as the set list in the session shows it
+        topWeight: top.set ? setWeightParts(top.set) : { value: '0', unit: units.value.weight },
         topReps: top.reps,
         volume: sets.reduce((sum: number, set: any) => sum + setVolume(entry, set), 0),
         count: sets.length,
@@ -499,7 +518,7 @@ const cardioStats = computed(() => {
   ]
   if (metres > 0) stats.push({ label: 'Distanse', value: formatDistance(metres) })
   if (effort !== null)
-    stats.push({ label: 'Snitt anstrengelse', value: `${String(effort).replace('.', ',')}/10` })
+    stats.push({ label: 'Snitt anstrengelse', value: `${formatNumber(effort, 1)}/10` })
   return stats
 })
 
@@ -696,8 +715,8 @@ onMounted(() => {
             </div>
             <div class="ed-row__side">
               <span v-if="activity.effort" class="ed-pill">{{ activity.effort }}/10</span>
-              <span v-if="activityPace(activity.rounds)" class="ed-row__pace">
-                {{ activityPace(activity.rounds) }}
+              <span v-if="activityPace(activity.rounds, units)" class="ed-row__pace">
+                {{ activityPace(activity.rounds, units) }}
               </span>
             </div>
             <svg class="ed-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -733,7 +752,7 @@ onMounted(() => {
 
         <div class="ed-divider">
           <h3 class="ed-sub-title">Tyngste sett per uke</h3>
-          <p class="ed-chart-unit">Kilo · siste {{ WEEKS_TO_SHOW }} uker</p>
+          <p class="ed-chart-unit">{{ units.weight === 'lbs' ? 'Pund' : 'Kilo' }} · siste {{ WEEKS_TO_SHOW }} uker</p>
           <div v-if="!hasProgress" class="ed-chart-empty">Ingen sett i perioden ennå.</div>
           <template v-else>
             <VueApexCharts
@@ -756,8 +775,8 @@ onMounted(() => {
             <span class="ed-pr__reps">{{ pr.reps }} ×</span>
             <span class="ed-pr__weight" :class="{ 'ed-pr__weight--empty': pr.weight === null }">
               <template v-if="pr.weight !== null">
-                {{ formatKg(pr.weight) }}
-                <span class="ed-stat__unit">kg</span>
+                {{ formatWeightNumber(pr.weight) }}
+                <span class="ed-stat__unit">{{ units.weight }}</span>
               </template>
               <template v-else>–</template>
             </span>
@@ -773,13 +792,13 @@ onMounted(() => {
           <div class="ed-line">
             <span class="ed-line__label">Beste uke</span>
             <span class="ed-line__value">
-              {{ formatNumber(volumeStats.bestWeek.volume) }} kg <span class="ed-line__soft">uke {{ volumeStats.bestWeek.weekNumber }}</span>
+              {{ formatVolume(volumeStats.bestWeek.volume) }} <span class="ed-line__soft">uke {{ volumeStats.bestWeek.weekNumber }}</span>
             </span>
           </div>
           <div v-if="volumeStats.bestMonth" class="ed-line">
             <span class="ed-line__label">Beste måned</span>
             <span class="ed-line__value">
-              {{ formatNumber(volumeStats.bestMonth.volume) }} kg <span class="ed-line__soft">{{ volumeStats.bestMonth.label }}</span>
+              {{ formatVolume(volumeStats.bestMonth.volume) }} <span class="ed-line__soft">{{ volumeStats.bestMonth.label }}</span>
             </span>
           </div>
           <div class="ed-line">
@@ -791,11 +810,11 @@ onMounted(() => {
           </div>
         </div>
         <div v-if="intensityWeeks.length > 0" class="ed-divider">
-          <h3 class="ed-sub-title">Snitt kg per rep</h3>
+          <h3 class="ed-sub-title">Snitt {{ units.weight }} per rep</h3>
           <div class="ed-strip">
             <div v-for="week in intensityWeeks" :key="week.key" class="ed-strip__cell">
               <span class="ed-strip__label">Uke {{ week.weekNumber }}</span>
-              <span class="ed-strip__value">{{ formatKg(Math.round(week.kgPerRep * 10) / 10) }}</span>
+              <span class="ed-strip__value">{{ formatPerRep(week.kgPerRep) }}</span>
             </div>
           </div>
         </div>
@@ -833,8 +852,8 @@ onMounted(() => {
             </div>
             <div class="ed-row__side">
               <span class="ed-row__value">
-                {{ formatNumber(s.volume) }}
-                <span class="ed-stat__unit">kg</span>
+                {{ formatVolumeNumber(s.volume) }}
+                <span class="ed-stat__unit">{{ units.weight }}</span>
               </span>
               <span class="ed-row__label">volum</span>
             </div>

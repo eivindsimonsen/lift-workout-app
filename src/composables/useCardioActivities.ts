@@ -1,4 +1,4 @@
-import type { WorkoutExercise, WorkoutSession } from "@/types/workout";
+import type { UnitPreferences, WorkoutExercise, WorkoutSession } from "@/types/workout";
 import { isCardioExercise, isSetCounted, setDuration, setDistance, formatPace } from "./useSetMetrics";
 import { startOfIsoWeek, getIsoWeekNumber } from "./useWeekStats";
 
@@ -129,12 +129,12 @@ export const formatTotalTime = (seconds: number): string => {
   return minutes === 0 ? `${hours} t` : `${hours} t ${minutes} min`;
 };
 
-/** Pace over the rounds that have a distance — time without one would skew it. */
-export const activityPace = (rounds: CardioRound[]): string | null => {
+/** Pace over the rounds that have a distance, in `units.distance` — time without one would skew it. */
+export const activityPace = (rounds: CardioRound[], units: UnitPreferences): string | null => {
   const withDistance = rounds.filter((r) => r.metres > 0);
   const seconds = withDistance.reduce((sum, r) => sum + r.seconds, 0);
   const metres = withDistance.reduce((sum, r) => sum + r.metres, 0);
-  return formatPace(seconds, metres);
+  return formatPace(seconds, metres, units);
 };
 
 // ---------------------------------------------------------------------------

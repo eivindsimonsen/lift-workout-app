@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { computed } from "vue";
   import { templateColorOf } from "@/composables/templateColors";
+  import { useUnits } from "@/composables/useUnits";
   import type { TemplateHistory } from "@/composables/templateStats";
   import type { TemplateTileStats } from "@/composables/useTemplateStats";
   import type { WorkoutTemplate } from "@/types/workout";
@@ -21,15 +22,14 @@
     (e: "open", templateId: string): void;
   }>();
 
-  const kgFormat = new Intl.NumberFormat("no-NO");
-  const kmFormat = new Intl.NumberFormat("no-NO", { maximumFractionDigits: 1 });
+  const { units, formatDistance, formatVolumeNumber } = useUnits();
 
   const color = computed(() => templateColorOf(props.template));
 
   type Figure = { key: string; value: string; unit: string; label: string };
 
   /**
-   * What the last session held: kilos when it held strength (cardio alongside
+   * What the last session held: volume when it held strength (cardio alongside
    * is flagged, not added in), minutes when it was only cardio. Needs only the
    * sessions, so it never waits on the library.
    */
@@ -40,18 +40,17 @@
 
     const last = history.last;
     if (last.kind === "cardio") {
-      const km = last.cardioMetres / 1000;
       return {
         ...figure,
         value: String(Math.round(last.cardioSeconds / 60)),
         unit: "min",
-        label: km > 0 ? `siste økt · ${kmFormat.format(km)} km` : "siste økt",
+        label: last.cardioMetres > 0 ? `siste økt · ${formatDistance(last.cardioMetres)}` : "siste økt",
       };
     }
     return {
       ...figure,
-      value: kgFormat.format(Math.round(last.volumeKg)),
-      unit: "kg",
+      value: formatVolumeNumber(last.volumeKg),
+      unit: units.value.weight,
       label: last.kind === "mixed" ? "siste økt · + kondisjon" : "siste økt",
     };
   };

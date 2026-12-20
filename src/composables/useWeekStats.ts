@@ -2,8 +2,10 @@ import { computed, unref, type ComputedRef, type Ref } from "vue";
 import { useHybridData } from "./useHybridData";
 import { useTrainingGoals } from "./useTrainingGoals";
 import { getMuscleGroupColor, getMuscleGroupLabel, isStrengthMuscleGroupId, STRENGTH_MUSCLE_GROUP_IDS, type StrengthMuscleGroupId } from "@/data/muscleGroups";
-import type { WorkoutSession } from "@/types/workout";
+import type { UnitPreferences, WorkoutSession } from "@/types/workout";
 import { isSetCounted, setVolume, setReps, setDuration, setDistance, isCardioExercise } from "./useSetMetrics";
+import { formatDate } from "./unitFormat";
+import { useUnits } from "./useUnits";
 
 // ---------------------------------------------------------------------------
 // Date helpers (ISO weeks, Monday-first)
@@ -35,16 +37,25 @@ export const getIsoWeekNumber = (date: Date): number => {
   return Math.ceil(((d.getTime() - yearStart.getTime()) / MS_PER_DAY + 1) / 7);
 };
 
-/** Human label for a week, e.g. "17.–23. aug" or "31. juli – 6. aug". */
-export const formatWeekRange = (weekStart: Date): string => {
+/** Human label for a week: "17–23 Aug" (UK) or "Aug 17–23" (US), with both months when it spans two. */
+export const formatWeekRange = (weekStart: Date, units: UnitPreferences): string => {
   const end = new Date(weekStart);
   end.setDate(end.getDate() + 6);
 
-  const dayMonth = new Intl.DateTimeFormat("no-NO", { day: "numeric", month: "short" });
-  if (weekStart.getMonth() === end.getMonth()) {
-    return `${weekStart.getDate()}.–${dayMonth.format(end)}`;
+  const dayMonth: Intl.DateTimeFormatOptions = {
+    day: "numeric",
+    month: "short",
+  };
+
+  if (weekStart.getMonth() !== end.getMonth()) {
+    return `${formatDate(weekStart, units, dayMonth)} – ${formatDate(end, units, dayMonth)}`;
   }
-  return `${dayMonth.format(weekStart)} – ${dayMonth.format(end)}`;
+
+  if (units.dateFormat === "us") {
+    return `${formatDate(weekStart, units, dayMonth)}–${end.getDate()}`;
+  }
+
+  return `${weekStart.getDate()}–${formatDate(end, units, dayMonth)}`;
 };
 
 /** Today's index within the week: Mon=0 … Sun=6. */
@@ -167,6 +178,7 @@ const buildTotals = (sessions: WorkoutSession[]): WeekTotals => {
 export const useWeekStats = (weekOffset: Ref<number> | number = 0) => {
   const workoutData = useHybridData();
   const { getTargetSets, hasGoals, hasCardioGoal, goals } = useTrainingGoals();
+  const { units } = useUnits();
 
   const offset = computed(() => unref(weekOffset));
 
@@ -191,7 +203,7 @@ export const useWeekStats = (weekOffset: Ref<number> | number = 0) => {
   });
 
   const weekNumber = computed(() => getIsoWeekNumber(weekStart.value));
-  const weekLabel = computed(() => formatWeekRange(weekStart.value));
+  const weekLabel = computed(() => formatWeekRange(weekStart.value, units.value));
   const isCurrentWeek = computed(() => offset.value === 0);
 
   const completedSessions = computed(() => workoutData.sessions.value.filter((s) => s.isCompleted));

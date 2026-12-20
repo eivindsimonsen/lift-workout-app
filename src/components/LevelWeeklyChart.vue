@@ -3,6 +3,7 @@
   import VueApexCharts from "vue3-apexcharts";
   import type { ApexOptions } from "apexcharts";
   import type { LevelWeekXp } from "@/composables/useLevel";
+  import { useUnits } from "@/composables/useUnits";
 
   /**
    * XP per week as green columns from zero, the week in progress lighter.
@@ -15,8 +16,10 @@
   const BAR_COLOR = "#22c55e";
   const CURRENT_BAR_COLOR = "#22c55e80";
 
+  const { formatNumber } = useUnits();
+
   const formatXp = (xp: number): string => {
-    return `${xp.toLocaleString("no-NO")} XP`;
+    return `${formatNumber(xp)} XP`;
   };
 
   const values = computed(() => props.weeks.map((week) => week.xp));
@@ -136,7 +139,7 @@
       forceNiceScale: true,
       labels: {
         style: axisLabel,
-        formatter: (value: number) => Math.round(value).toLocaleString("no-NO"),
+        formatter: (value: number) => formatNumber(value),
       },
     },
     tooltip: {
