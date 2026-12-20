@@ -17,7 +17,7 @@ import {
 import { formatDistance as formatDistanceIn, formatPace as formatPaceIn, setWeightParts as setWeightPartsIn, setWeightText as setWeightTextIn } from "./useSetMetrics";
 
 /**
- * The units and date format the user prefers (Profil), and formatters bound to them.
+ * The units and date format the user prefers (Profile), and formatters bound to them.
  *
  * Stored in user_metadata.units and mirrored in localStorage, so they're known when
  * the app starts offline. The copy in user_metadata wins at start, like the goals.
@@ -64,7 +64,7 @@ const writeToStorage = (stored: StoredUnits) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   } catch (e) {
-    console.warn("⚠️ Kunne ikke lagre enhetene lokalt:", e);
+    console.warn("⚠️ Couldn't save the units locally:", e);
   }
 };
 
@@ -129,7 +129,7 @@ const saveDefault = async (supabase: SupabaseClient, userData: UserData) => {
 
   const { data: fresh, error: readError } = await supabase.auth.getUser();
   if (readError || !fresh.user || fresh.user.id !== userId) {
-    console.warn("⚠️ Kunne ikke lese enhetene fra Supabase:", readError);
+    console.warn("⚠️ Couldn't read the units from Supabase:", readError);
     return;
   }
 
@@ -142,7 +142,7 @@ const saveDefault = async (supabase: SupabaseClient, userData: UserData) => {
 
   const { data, error } = await supabase.auth.updateUser({ data: { units } });
   if (error || !data.user) {
-    console.warn("⚠️ Kunne ikke lagre enhetene i Supabase:", error);
+    console.warn("⚠️ Couldn't save the units to Supabase:", error);
     return;
   }
 

@@ -115,6 +115,20 @@ export const setDistance = (exercise: ExerciseLike, set: SetLike): number =>
 // Formatting
 // ---------------------------------------------------------------------------
 
+/** "set" for one, "sets" for any other count. */
+export const setsWord = (count: number): string => {
+  if (count === 1) {
+    return "set";
+  }
+
+  return "sets";
+};
+
+/** The count with its word: "1 set", "12 sets". */
+export const setsText = (count: number): string => {
+  return `${count} ${setsWord(count)}`;
+};
+
 /** Seconds → "4:05" (or "1:04:05" once past an hour). */
 export const formatDuration = (seconds: number): string => {
   const total = Math.max(0, Math.round(num(seconds)));
@@ -158,13 +172,13 @@ export const setWeightParts = (set: SetLike, units: UnitPreferences): { value: s
   }
 
   if (num(set?.weight) > 0) {
-    return { value: `KV + ${text}`, unit };
+    return { value: `BW + ${text}`, unit };
   }
 
-  return { value: "KV", unit: "" };
+  return { value: "BW", unit: "" };
 };
 
-/** A strength set's weight for lists: "77.5 kg", "132.3 lbs" (from kg), "KV + 10 kg", "KV". */
+/** A strength set's weight for lists: "77.5 kg", "132.3 lbs" (from kg), "BW + 10 kg", "BW". */
 export const setWeightText = (set: SetLike, units: UnitPreferences): string => {
   const { value, unit } = setWeightParts(set, units);
   return unit ? `${value} ${unit}` : value;
@@ -183,7 +197,7 @@ export const formatPace = (seconds: number, metres: number, units: UnitPreferenc
 };
 
 // ---------------------------------------------------------------------------
-// Last time — what "forrige gang" means for an exercise
+// Last time — what "last time" means for an exercise
 // ---------------------------------------------------------------------------
 
 /** Empty sets a strength exercise starts with when it has never been logged. */
@@ -199,7 +213,7 @@ const hasCountedSet = (exercise: WorkoutExercise): boolean => exercise.sets.some
 
 /**
  * Most recent completed session in which the exercise has at least one counted
- * set. The "Sist …" hint and the starting set count both read this, so they
+ * set. The "Last …" hint and the starting set count both read this, so they
  * always point at the same session.
  */
 export const findLastLogged = (sessions: WorkoutSession[], exerciseId: number): LastLogged | null => {

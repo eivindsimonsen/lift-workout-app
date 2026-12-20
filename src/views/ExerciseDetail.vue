@@ -18,6 +18,7 @@ import {
   setLoadKg,
   setProgressKg,
   setVolume,
+  setsText,
 } from '@/composables/useSetMetrics'
 import { useUnits } from '@/composables/useUnits'
 import { formatAverageWeightNumber, toWeightUnit } from '@/composables/unitFormat'
@@ -147,9 +148,9 @@ const formatPerRep = (kg: number): string => {
 }
 
 /**
- * Back to where the page was opened from: the session, Øvelser or a
+ * Back to where the page was opened from: the session, Exercises or a
  * session's details. Opened directly, there's nowhere in the app to go back
- * to, so Øvelser. vue-router keeps the previous in-app path in history.state.
+ * to, so Exercises. vue-router keeps the previous in-app path in history.state.
  * The router still scrolls the page it lands on to the top.
  */
 const goBack = () => {
@@ -205,23 +206,23 @@ const performances = computed<Performance[]>(() => {
 
 const lastTrainedLabel = computed(() => {
   const latest = isCardio.value ? cardioActivities.value[0]?.date : performances.value[0]?.date
-  if (!latest) return 'Ikke trent ennå'
-  // Calendar days, so "i går" means yesterday rather than 24–48 hours ago;
+  if (!latest) return 'Not trained yet'
+  // Calendar days, so "yesterday" means yesterday rather than 24–48 hours ago;
   // never negative, in case a session's clock was slightly ahead.
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const diffDays = Math.max(
     0,
     Math.round((startOfDay(new Date()) - startOfDay(new Date(latest))) / 86_400_000)
   )
-  if (diffDays === 0) return 'Sist trent i dag'
-  if (diffDays === 1) return 'Sist trent i går'
-  if (diffDays < 7) return `Sist trent for ${diffDays} dager siden`
+  if (diffDays === 0) return 'Last trained today'
+  if (diffDays === 1) return 'Last trained yesterday'
+  if (diffDays < 7) return `Last trained ${diffDays} days ago`
   if (diffDays < 30) {
     const weeks = Math.floor(diffDays / 7)
-    return `Sist trent for ${weeks} ${weeks === 1 ? 'uke' : 'uker'} siden`
+    return `Last trained ${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`
   }
   const months = Math.floor(diffDays / 30)
-  return `Sist trent for ${months} ${months === 1 ? 'måned' : 'måneder'} siden`
+  return `Last trained ${months} ${months === 1 ? 'month' : 'months'} ago`
 })
 
 const sessionCountLabel = computed(() => {
@@ -229,8 +230,8 @@ const sessionCountLabel = computed(() => {
     ? cardioActivities.value.length
     : new Set(performances.value.map((p) => p.sessionId)).size
   return isCardio.value
-    ? `${n} ${n === 1 ? 'aktivitet' : 'aktiviteter'}`
-    : `${n} ${n === 1 ? 'økt' : 'økter'}`
+    ? `${n} ${n === 1 ? 'activity' : 'activities'}`
+    : `${n} ${n === 1 ? 'session' : 'sessions'}`
 })
 
 // ---------------------------------------------------------------------------
@@ -243,13 +244,13 @@ const strengthStats = computed(() => {
   const avgWeight = sets > 0 ? performances.value.reduce((sum, p) => sum + p.weight, 0) / sets : 0
   return [
     {
-      label: 'Økter',
+      label: 'Sessions',
       value: String(new Set(performances.value.map((p) => p.sessionId)).size),
       unit: '',
     },
-    { label: 'Sett', value: formatNumber(sets), unit: '' },
+    { label: 'Sets', value: formatNumber(sets), unit: '' },
     { label: 'Reps', value: formatNumber(reps), unit: '' },
-    { label: 'Snittvekt', value: formatAverageWeightNumber(avgWeight, units.value), unit: units.value.weight },
+    { label: 'Avg weight', value: formatAverageWeightNumber(avgWeight, units.value), unit: units.value.weight },
   ]
 })
 
@@ -289,14 +290,14 @@ const progressCaption = computed(() => {
   if (points.length === 0) return null
   const first = points[0]
   const last = points[points.length - 1]
-  if (points.length === 1) return `${formatWeight(last.weight!)} i uke ${last.weekNumber}`
-  return `Fra ${formatWeight(first.weight!)} i uke ${first.weekNumber} til ${formatWeight(last.weight!)} i uke ${last.weekNumber}`
+  if (points.length === 1) return `${formatWeight(last.weight!)} in week ${last.weekNumber}`
+  return `From ${formatWeight(first.weight!)} in week ${first.weekNumber} to ${formatWeight(last.weight!)} in week ${last.weekNumber}`
 })
 
 // In the preferred unit, so the axis gets round numbers in it
 const progressSeries = computed(() => [
   {
-    name: 'Tyngste sett',
+    name: 'Heaviest set',
     data: progressWeeks.value.map((w) => (w.weight === null ? null : toWeightUnit(w.weight, units.value.weight))),
   },
 ])
@@ -346,7 +347,7 @@ const progressOptions = computed<ApexOptions>(() => ({
     theme: 'dark',
     x: {
       formatter: (_: unknown, opts?: { dataPointIndex: number }) =>
-        `Uke ${progressWeeks.value[opts?.dataPointIndex ?? 0]?.weekNumber ?? ''}`,
+        `Week ${progressWeeks.value[opts?.dataPointIndex ?? 0]?.weekNumber ?? ''}`,
     },
     y: {
       formatter: (v: number, opts?: { dataPointIndex: number }) => {
@@ -476,7 +477,7 @@ const recentSessions = computed(() =>
         id: session.id,
         name: session.templateName,
         date: new Date(session.date),
-        // "KV + 10" / "45.4" — as the set list in the session shows it
+        // "BW + 10" / "45.4" — as the set list in the session shows it
         topWeight: top.set ? setWeightParts(top.set) : { value: '0', unit: units.value.weight },
         topReps: top.reps,
         volume: sets.reduce((sum: number, set: any) => sum + setVolume(entry, set), 0),
@@ -510,15 +511,15 @@ const cardioStats = computed(() => {
   const effort = averageEffort(activities)
 
   const stats = [
-    { label: 'Total tid', value: formatTotalTime(seconds) },
+    { label: 'Total time', value: formatTotalTime(seconds) },
     {
-      label: 'Snitt per aktivitet',
+      label: 'Avg per activity',
       value: activities.length > 0 ? formatDuration(seconds / activities.length) : '–',
     },
   ]
-  if (metres > 0) stats.push({ label: 'Distanse', value: formatDistance(metres) })
+  if (metres > 0) stats.push({ label: 'Distance', value: formatDistance(metres) })
   if (effort !== null)
-    stats.push({ label: 'Snitt anstrengelse', value: `${formatNumber(effort, 1)}/10` })
+    stats.push({ label: 'Avg effort', value: `${formatNumber(effort, 1)}/10` })
   return stats
 })
 
@@ -528,14 +529,14 @@ const cardioRecordTiles = computed(() => {
 
   if (records.longest) {
     tiles.push({
-      label: 'Lengste aktivitet',
+      label: 'Longest activity',
       value: formatDuration(records.longest.seconds),
       detail: formatDate(records.longest.date),
     })
   }
   if (records.farthest) {
     tiles.push({
-      label: 'Lengste distanse',
+      label: 'Longest distance',
       value: formatDistance(records.farthest.metres),
       detail: formatDate(records.farthest.date),
     })
@@ -543,16 +544,16 @@ const cardioRecordTiles = computed(() => {
   if (records.fastestPace) {
     // formatPace over one kilometre is the pace itself.
     tiles.push({
-      label: 'Raskeste tempo',
+      label: 'Fastest pace',
       value: formatPace(records.fastestPace.secPerKm, 1000) ?? '–',
-      detail: `Runde på minst ${MIN_PACE_DISTANCE_M} m`,
+      detail: `Round of at least ${MIN_PACE_DISTANCE_M} m`,
     })
   }
   if (records.bestWeek) {
     tiles.push({
-      label: 'Beste uke',
+      label: 'Best week',
       value: formatTotalTime(records.bestWeek.seconds),
-      detail: `Uke ${records.bestWeek.weekNumber}`,
+      detail: `Week ${records.bestWeek.weekNumber}`,
     })
   }
   return tiles
@@ -573,7 +574,7 @@ onMounted(() => {
 <template>
   <div class="space-y-5 pb-24 md:pb-8">
     <Breadcrumbs
-      :breadcrumbs="[{ name: 'Øvelser', path: '/exercises' }, { name: exercise?.name || 'Øvelse' }]"
+      :breadcrumbs="[{ name: 'Exercises', path: '/exercises' }, { name: exercise?.name || 'Exercise' }]"
     />
 
     <!-- Header -->
@@ -582,7 +583,7 @@ onMounted(() => {
       <button
         type="button"
         class="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[#3F302A] transition-colors hover:bg-[#4A3A32]"
-        aria-label="Tilbake"
+        aria-label="Back"
         @click="goBack"
       >
         <svg class="h-5 w-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -611,8 +612,8 @@ onMounted(() => {
       <button
         type="button"
         class="ed-icon-btn"
-        title="Rediger"
-        aria-label="Rediger øvelse"
+        title="Edit"
+        aria-label="Edit exercise"
         @click="showEditForm = true"
       >
         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -633,7 +634,7 @@ onMounted(() => {
       class="btn-secondary w-full"
       @click="searchExerciseOnGoogle"
     >
-      Åpne i Google ↗
+      Search on Google ↗
     </button>
 
     <!-- Unified edit drawer for both variants and groups -->
@@ -654,7 +655,7 @@ onMounted(() => {
 
     <!-- Not found -->
     <div v-else-if="!exercise" class="ed-panel ed-empty">
-      <p class="text-sm text-dark-300">Øvelse ikke funnet.</p>
+      <p class="text-sm text-dark-300">Exercise not found.</p>
     </div>
 
     <!-- ── Cardio ─────────────────────────────────────────────────────────── -->
@@ -662,7 +663,7 @@ onMounted(() => {
       <section class="ed-panel">
         <h2 class="ed-section-title">
           <span class="ed-section-title__dot ed-section-title__dot--cardio"></span>
-          Oversikt
+          Overview
         </h2>
         <dl class="ed-stats">
           <div v-for="stat in cardioStats" :key="stat.label" class="ed-stat">
@@ -676,7 +677,7 @@ onMounted(() => {
       </section>
 
       <section v-if="cardioRecordTiles.length > 0" class="ed-panel">
-        <h2 class="ed-section-title">Rekorder</h2>
+        <h2 class="ed-section-title">Records</h2>
         <dl class="ed-stats ed-stats--records">
           <div v-for="record in cardioRecordTiles" :key="record.label" class="ed-stat">
             <dt>{{ record.label }}</dt>
@@ -687,9 +688,9 @@ onMounted(() => {
       </section>
 
       <section class="space-y-2">
-        <h2 class="ed-list-title">Siste aktiviteter</h2>
+        <h2 class="ed-list-title">Recent activities</h2>
         <div v-if="recentCardio.length === 0" class="ed-panel ed-empty">
-          <p class="text-sm text-dark-300">Ingen aktiviteter ennå.</p>
+          <p class="text-sm text-dark-300">No activities yet.</p>
         </div>
         <div v-else class="ed-panel ed-panel--list">
           <router-link
@@ -708,7 +709,7 @@ onMounted(() => {
               <p class="ed-row__meta">
                 {{ formatSessionDate(activity.date) }} · {{ activity.sessionName }}
                 <template v-if="activity.rounds.length > 1">
-                  · {{ activity.rounds.length }} runder
+                  · {{ activity.rounds.length }} rounds
                 </template>
               </p>
               <p v-if="activity.note" class="ed-row__note">{{ activity.note }}</p>
@@ -738,7 +739,7 @@ onMounted(() => {
       <section class="ed-panel">
         <h2 class="ed-section-title">
           <span class="ed-section-title__dot ed-section-title__dot--strength"></span>
-          Fremgang
+          Progress
         </h2>
         <dl class="ed-stats">
           <div v-for="stat in strengthStats" :key="stat.label" class="ed-stat">
@@ -751,9 +752,9 @@ onMounted(() => {
         </dl>
 
         <div class="ed-divider">
-          <h3 class="ed-sub-title">Tyngste sett per uke</h3>
-          <p class="ed-chart-unit">{{ units.weight === 'lbs' ? 'Pund' : 'Kilo' }} · siste {{ WEEKS_TO_SHOW }} uker</p>
-          <div v-if="!hasProgress" class="ed-chart-empty">Ingen sett i perioden ennå.</div>
+          <h3 class="ed-sub-title">Heaviest set per week</h3>
+          <p class="ed-chart-unit">{{ units.weight === 'lbs' ? 'Pounds' : 'Kilograms' }} · last {{ WEEKS_TO_SHOW }} weeks</p>
+          <div v-if="!hasProgress" class="ed-chart-empty">No sets in this period yet.</div>
           <template v-else>
             <VueApexCharts
               type="line"
@@ -768,8 +769,8 @@ onMounted(() => {
 
       <!-- Records -->
       <section class="ed-panel">
-        <h2 class="ed-section-title">Rekorder</h2>
-        <p class="ed-section-hint">Tyngste vekt for nøyaktig så mange reps.</p>
+        <h2 class="ed-section-title">Records</h2>
+        <p class="ed-section-hint">Heaviest weight for exactly this many reps.</p>
         <div class="ed-pr">
           <div v-for="pr in prBoard" :key="pr.reps" class="ed-pr__cell">
             <span class="ed-pr__reps">{{ pr.reps }} ×</span>
@@ -787,33 +788,33 @@ onMounted(() => {
 
       <!-- Volume and intensity -->
       <!-- <section v-if="volumeStats.bestWeek" class="ed-panel">
-        <h2 class="ed-section-title">Volum</h2>
+        <h2 class="ed-section-title">Volume</h2>
         <div class="ed-lines">
           <div class="ed-line">
-            <span class="ed-line__label">Beste uke</span>
+            <span class="ed-line__label">Best week</span>
             <span class="ed-line__value">
-              {{ formatVolume(volumeStats.bestWeek.volume) }} <span class="ed-line__soft">uke {{ volumeStats.bestWeek.weekNumber }}</span>
+              {{ formatVolume(volumeStats.bestWeek.volume) }} <span class="ed-line__soft">week {{ volumeStats.bestWeek.weekNumber }}</span>
             </span>
           </div>
           <div v-if="volumeStats.bestMonth" class="ed-line">
-            <span class="ed-line__label">Beste måned</span>
+            <span class="ed-line__label">Best month</span>
             <span class="ed-line__value">
               {{ formatVolume(volumeStats.bestMonth.volume) }} <span class="ed-line__soft">{{ volumeStats.bestMonth.label }}</span>
             </span>
           </div>
           <div class="ed-line">
-            <span class="ed-line__label">Siste 4 uker mot 4 før</span>
+            <span class="ed-line__label">Last 4 weeks vs. 4 before</span>
             <span v-if="volumeStats.trend !== null" class="ed-line__value" :class="volumeStats.trend >= 0 ? 'ed-line__value--up' : 'ed-line__value--down'">
               {{ volumeStats.trend > 0 ? "+" : "" }}{{ volumeStats.trend }} %
             </span>
-            <span v-else class="ed-line__value ed-line__soft">For lite data</span>
+            <span v-else class="ed-line__value ed-line__soft">Not enough data</span>
           </div>
         </div>
         <div v-if="intensityWeeks.length > 0" class="ed-divider">
-          <h3 class="ed-sub-title">Snitt {{ units.weight }} per rep</h3>
+          <h3 class="ed-sub-title">Avg {{ units.weight }} per rep</h3>
           <div class="ed-strip">
             <div v-for="week in intensityWeeks" :key="week.key" class="ed-strip__cell">
-              <span class="ed-strip__label">Uke {{ week.weekNumber }}</span>
+              <span class="ed-strip__label">Week {{ week.weekNumber }}</span>
               <span class="ed-strip__value">{{ formatPerRep(week.kgPerRep) }}</span>
             </div>
           </div>
@@ -823,13 +824,13 @@ onMounted(() => {
       <!-- Recent sessions -->
       <section class="space-y-2">
         <h2 class="ed-list-title">
-          <span>Siste økter</span>
+          <span>Recent sessions</span>
           <span v-if="recentSessions.length > 0" class="ed-list-title__hint">
-            Tyngste sett og volum
+            Heaviest set and volume
           </span>
         </h2>
         <div v-if="recentSessions.length === 0" class="ed-panel ed-empty">
-          <p class="text-sm text-dark-300">Ingen økter med denne øvelsen ennå.</p>
+          <p class="text-sm text-dark-300">No sessions with this exercise yet.</p>
         </div>
         <div v-else class="ed-panel ed-panel--list">
           <router-link
@@ -847,7 +848,7 @@ onMounted(() => {
                 {{ s.topReps }}
               </p>
               <p class="ed-row__meta">
-                {{ formatSessionDate(s.date) }} · {{ s.name }} · {{ s.count }} sett
+                {{ formatSessionDate(s.date) }} · {{ s.name }} · {{ setsText(s.count) }}
               </p>
             </div>
             <div class="ed-row__side">
@@ -855,7 +856,7 @@ onMounted(() => {
                 {{ formatVolumeNumber(s.volume) }}
                 <span class="ed-stat__unit">{{ units.weight }}</span>
               </span>
-              <span class="ed-row__label">volum</span>
+              <span class="ed-row__label">volume</span>
             </div>
             <svg class="ed-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -875,7 +876,7 @@ onMounted(() => {
 <style scoped>
 /* ── Header ──────────────────────────────────────────────────────────────── */
 
-/* A notch below the other page titles: exercise names are long, and the longest are still cut with «…» */
+/* A notch below the other page titles: exercise names are long, and the longest are still cut with “…” */
 .ed-title {
   font-size: 1.25rem;
   font-weight: 700;
@@ -995,7 +996,7 @@ onMounted(() => {
   color: #64748b;
 }
 
-/* Group heading above a list panel, like the months in Historikk. */
+/* Group heading above a list panel, like the months in History. */
 .ed-list-title {
   display: flex;
   align-items: baseline;

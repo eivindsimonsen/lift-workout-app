@@ -28,7 +28,7 @@ const emit = defineEmits<{
 
 const workoutData = useHybridData()
 
-const panelTitle = computed(() => props.title || 'Velg variant')
+const panelTitle = computed(() => props.title || 'Choose variant')
 const onClose = () => emit('close')
 
 const query = ref('')
@@ -147,14 +147,14 @@ watch(
           v-model="query"
           type="text"
           class="input-field w-full pl-10 text-base"
-          placeholder="Søk etter øvelse eller variant..."
+          placeholder="Search exercises or variants..."
           @keydown.escape.prevent="onClose"
         />
       </div>
 
       <!-- Category filters -->
       <div class="ep-panel__filters">
-        <p class="ep-panel__filters-label">Muskelgruppe</p>
+        <p class="ep-panel__filters-label">Muscle group</p>
         <div class="ep-panel__filter-chips">
           <label
             v-for="cat in MUSCLE_GROUP_IDS"
@@ -173,7 +173,7 @@ watch(
 
       <!-- Empty state -->
       <div v-if="groupedResults.length === 0" class="ep-panel__empty">
-        Ingen øvelser funnet
+        No exercises found
       </div>
 
       <!-- Exercises grouped by muscle category -->
@@ -214,7 +214,7 @@ watch(
               ></span>
               <span class="ep-panel__group-name">{{ exercise.name }}</span>
               <span class="ep-panel__group-meta">
-                {{ exercise.variants.length }} variant{{ exercise.variants.length !== 1 ? 'er' : '' }}
+                {{ exercise.variants.length }} variant{{ exercise.variants.length !== 1 ? 's' : '' }}
               </span>
               <!-- Expand / collapse chevron -->
               <svg
@@ -254,7 +254,7 @@ watch(
               :style="{ background: getMuscleGroupColor(exercise.category) }"
             ></span>
             <span class="ep-panel__group-name">{{ exercise.name }}</span>
-            <span class="ep-panel__group-meta ep-panel__group-meta--solo">Velg</span>
+            <span class="ep-panel__group-meta ep-panel__group-meta--solo">Choose</span>
           </button>
 
         </div>

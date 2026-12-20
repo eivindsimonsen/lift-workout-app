@@ -21,7 +21,7 @@
       <span class="toast__message">{{ error.message }}</span>
 
       <!-- Close -->
-      <button class="toast__close" aria-label="Lukk" @click="closeToast">
+      <button class="toast__close" aria-label="Close" @click="closeToast">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
         </svg>

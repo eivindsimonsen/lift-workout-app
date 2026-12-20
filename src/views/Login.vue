@@ -4,7 +4,7 @@
     <div v-if="isLoading" class="flex items-center justify-center min-h-screen">
       <div class="text-center">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-4"></div>
-        <p class="text-dark-300">Logger inn...</p>
+        <p class="text-dark-300">Signing in...</p>
       </div>
     </div>
 
@@ -13,7 +13,7 @@
       <div class="w-full max-w-md">
         <div class="text-center mb-8">
           <h1 class="text-2xl font-bold text-white mb-2">
-            {{ isRegistering ? 'Registrer deg' : 'Logg inn' }}
+            {{ isRegistering ? 'Sign up' : 'Sign in' }}
           </h1>
           <p class="text-dark-300">
             {{ isRegistering ? 'Create your LIFT account' : 'Sign in to your LIFT account' }}
@@ -24,7 +24,7 @@
           <form @submit.prevent="handleSubmit" class="space-y-6">
             <div v-if="isRegistering">
               <label for="name" class="block text-sm font-medium text-white mb-2">
-                Navn
+                Name
               </label>
               <input
                 id="name"
@@ -32,14 +32,14 @@
                 type="text"
                 required
                 class="input-field w-full"
-                placeholder="Skriv inn ditt navn"
+                placeholder="Enter your name"
                 autocomplete="name"
               />
             </div>
 
             <div>
               <label for="email" class="block text-sm font-medium text-white mb-2">
-                E-post
+                Email
               </label>
               <input
                 id="email"
@@ -47,7 +47,7 @@
                 type="email"
                 required
                 class="input-field w-full"
-                placeholder="Skriv inn din e-post"
+                placeholder="Enter your email"
                 autocomplete="email"
                 inputmode="email"
               />
@@ -55,7 +55,7 @@
 
             <div>
               <label for="password" class="block text-sm font-medium text-white mb-2">
-                Passord
+                Password
               </label>
               <div class="relative">
                 <input
@@ -64,7 +64,7 @@
                   :type="showPassword ? 'text' : 'password'"
                   required
                   class="input-field w-full pr-10"
-                  :placeholder="isRegistering ? `Minst ${MIN_PASSWORD_LENGTH} tegn` : 'Skriv inn passord'"
+                  :placeholder="isRegistering ? `At least ${MIN_PASSWORD_LENGTH} characters` : 'Enter your password'"
                   :minlength="isRegistering ? MIN_PASSWORD_LENGTH : 6"
                   autocomplete="current-password"
                 />
@@ -72,7 +72,7 @@
                   type="button"
                   @click="showPassword = !showPassword"
                   class="absolute inset-y-0 right-0 pr-3 flex items-center text-dark-400 hover:text-dark-300 transition-colors"
-                  aria-label="Vis/skjul passord"
+                  aria-label="Show or hide password"
                 >
                   <svg v-if="showPassword" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21" />
@@ -87,7 +87,7 @@
 
             <div v-if="isRegistering">
               <label for="confirmPassword" class="block text-sm font-medium text-white mb-2">
-                Bekreft passord
+                Confirm password
               </label>
               <div class="relative">
                 <input
@@ -96,7 +96,7 @@
                   :type="showConfirmPassword ? 'text' : 'password'"
                   required
                   class="input-field w-full pr-10"
-                  placeholder="Skriv inn passord igjen"
+                  placeholder="Re-enter your password"
                   :minlength="MIN_PASSWORD_LENGTH"
                   autocomplete="new-password"
                 />
@@ -104,7 +104,7 @@
                   type="button"
                   @click="showConfirmPassword = !showConfirmPassword"
                   class="absolute inset-y-0 right-0 pr-3 flex items-center text-dark-400 hover:text-dark-300 transition-colors"
-                  aria-label="Vis/skjul bekreftelsespassord"
+                  aria-label="Show or hide password confirmation"
                 >
                   <svg v-if="showConfirmPassword" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21" />
@@ -124,7 +124,7 @@
                   type="checkbox"
                   class="cursor-pointer"
                 />
-                <span class="ml-2 text-sm text-dark-300 cursor-pointer">Husk meg</span>
+                <span class="ml-2 text-sm text-dark-300 cursor-pointer">Remember me</span>
               </label>
 
               <button
@@ -132,7 +132,7 @@
                 @click="forgotPassword"
                 class="text-sm text-primary-500 hover:text-primary-400 transition-colors"
               >
-                Glemt passord?
+                Forgot password?
               </button>
             </div>
 
@@ -154,20 +154,20 @@
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
-                {{ isRegistering ? 'Registrerer...' : 'Logger inn...' }}
+                {{ isRegistering ? 'Signing up...' : 'Signing in...' }}
               </span>
-              <span v-else>{{ isRegistering ? 'Registrer deg' : 'Logg inn' }}</span>
+              <span v-else>{{ isRegistering ? 'Sign up' : 'Sign in' }}</span>
             </button>
           </form>
 
           <div class="mt-6 text-center">
             <p class="text-dark-300 text-sm">
-              {{ isRegistering ? 'Har du allerede en konto?' : 'Har du ikke en konto?' }}
+              {{ isRegistering ? 'Already have an account?' : "Don't have an account?" }}
               <button
                 @click="toggleMode"
                 class="text-primary-500 hover:text-primary-400 transition-colors font-medium"
               >
-                {{ isRegistering ? 'Logg inn' : 'Registrer deg' }}
+                {{ isRegistering ? 'Sign in' : 'Sign up' }}
               </button>
             </p>
           </div>
@@ -175,10 +175,10 @@
 
         <div class="mt-8 text-center">
           <p class="text-xs text-dark-400">
-            Ved å {{ isRegistering ? 'registrere deg' : 'logge inn' }} godtar du våre
-            <a href="#" class="text-primary-500 hover:text-primary-400">vilkår</a>
-            og
-            <a href="#" class="text-primary-500 hover:text-primary-400">personvernregler</a>
+            By {{ isRegistering ? 'signing up' : 'signing in' }}, you agree to our
+            <a href="#" class="text-primary-500 hover:text-primary-400">terms</a>
+            and
+            <a href="#" class="text-primary-500 hover:text-primary-400">privacy policy</a>
           </p>
         </div>
       </div>
@@ -263,8 +263,8 @@ const toggleMode = () => {
 const handleSubmit = async () => {
   if (!isFormValid.value) {
     errorMessage.value = isRegistering.value
-      ? 'Vennligst fyll ut alle felter og sørg for at passordene matcher'
-      : 'Vennligst fyll ut alle felter'
+      ? 'Fill in all fields and make sure the passwords match'
+      : 'Fill in all fields'
     return
   }
 
@@ -289,7 +289,7 @@ const handleSubmit = async () => {
 
 const handleRegister = async () => {
   if (isRecentlySignedUp(email.value)) {
-    errorMessage.value = 'Du har nylig forsøkt å registrere deg. Vennligst vent litt før du prøver igjen.'
+    errorMessage.value = 'You tried to sign up a moment ago. Wait a little before you try again.'
     return
   }
 
@@ -309,7 +309,7 @@ const handleRegister = async () => {
   }
 
   if (data.user) {
-    successMessage.value = 'Registrering vellykket! Sjekk din e-post for bekreftelse.'
+    successMessage.value = 'You are signed up! Check your email to confirm your account.'
     clearForm()
     isRegistering.value = false
   } else {
@@ -340,18 +340,18 @@ const handleLogin = async () => {
         localStorage.removeItem('rememberedEmail')
       }
 
-      // Redirect to økter
+      // Go to the sessions page
       router.push('/')
     }
   } catch (error: any) {
     console.error('Login error:', error)
-    errorMessage.value = 'En feil oppstod under innlogging. Prøv igjen.'
+    errorMessage.value = "Couldn't sign in. Try again."
   }
 }
 
 const forgotPassword = async () => {
   if (!email.value) {
-    errorMessage.value = 'Vennligst skriv inn din e-post først'
+    errorMessage.value = 'Enter your email first'
     return
   }
   try {
@@ -362,11 +362,11 @@ const forgotPassword = async () => {
       errorMessage.value = error.message
     } else {
       errorMessage.value = ''
-      successMessage.value = 'Tilbakestillingslenke sendt til din e-post! Sjekk innboksen din og følg lenken for å tilbakestille passordet.'
+      successMessage.value = 'Reset link sent! Check your inbox and follow the link to reset your password.'
     }
   } catch (error: any) {
     console.error('Password reset error:', error)
-    showError('En feil oppstod ved sending av tilbakestillingslenke. Prøv igjen.')
+    showError("Couldn't send the reset link. Try again.")
   }
 }
 

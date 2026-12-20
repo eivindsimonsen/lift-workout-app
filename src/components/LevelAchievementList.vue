@@ -11,7 +11,7 @@
     achievements: LevelAchievement[];
   }>();
 
-  /** How many rows show before «Vis alle». */
+  /** How many rows show before “Show all”. */
   const PREVIEW_COUNT = 8;
 
   const isShowingAll = ref(false);
@@ -45,15 +45,15 @@
 
   const toggleText = computed(() => {
     if (isShowingAll.value) {
-      return "Vis færre";
+      return "Show fewer";
     }
 
-    return `Vis alle (${sortedAchievements.value.length})`;
+    return `Show all (${sortedAchievements.value.length})`;
   });
 
   const { formatDate, formatNumber } = useUnits();
 
-  /** «3 Nov» or «Nov 3», with the year only when it isn't this year. */
+  /** “3 Nov” or “Nov 3”, with the year only when it isn't this year. */
   const formatEarnedDate = (date: Date): string => {
     const isThisYear = date.getFullYear() === new Date().getFullYear();
 
@@ -86,7 +86,7 @@
         <span class="lach__text">
           <span class="lach__title">{{ achievement.title }}</span>
           <span class="lach__desc">{{ achievement.description }}</span>
-          <span v-if="achievement.earnedAt" class="lach__date">Oppnådd {{ formatEarnedDate(achievement.earnedAt) }}</span>
+          <span v-if="achievement.earnedAt" class="lach__date">Earned {{ formatEarnedDate(achievement.earnedAt) }}</span>
         </span>
 
         <span class="lach__xp">{{ formatXp(achievement.xp) }}</span>

@@ -50,7 +50,7 @@
                       d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"
                     />
                   </svg>
-                  Økter
+                  Sessions
                 </router-link>
 
                 <router-link
@@ -69,7 +69,7 @@
                       d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
                     />
                   </svg>
-                  Øvelser
+                  Exercises
                 </router-link>
 
                 <router-link
@@ -88,7 +88,7 @@
                       d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
                     />
                   </svg>
-                  Historikk
+                  History
                 </router-link>
 
                 <router-link
@@ -104,7 +104,7 @@
                       d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
                     />
                   </svg>
-                  Statistikk
+                  Stats
                 </router-link>
               </nav>
 
@@ -112,7 +112,7 @@
                 <div class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-500">
                   <span class="text-sm font-medium text-white">{{ userInitials }}</span>
                 </div>
-                <span class="text-dark-200 transition-colors hover:text-white">Profil</span>
+                <span class="text-dark-200 transition-colors hover:text-white">Profile</span>
               </router-link>
             </div>
           </header>
@@ -173,7 +173,7 @@
                     d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z"
                   />
                 </svg>
-                <span class="text-xs">Økter</span>
+                <span class="text-xs">Sessions</span>
               </router-link>
 
               <router-link
@@ -192,7 +192,7 @@
                     d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
                   />
                 </svg>
-                <span class="text-xs">Øvelser</span>
+                <span class="text-xs">Exercises</span>
               </router-link>
 
               <router-link
@@ -211,7 +211,7 @@
                     d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
                   />
                 </svg>
-                <span class="text-xs">Historikk</span>
+                <span class="text-xs">History</span>
               </router-link>
 
               <router-link
@@ -227,7 +227,7 @@
                     d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
                   />
                 </svg>
-                <span class="text-xs">Statistikk</span>
+                <span class="text-xs">Stats</span>
               </router-link>
 
               <router-link
@@ -239,7 +239,7 @@
                 >
                   <span class="text-xs font-medium text-white">{{ userInitials }}</span>
                 </div>
-                <span class="text-xs">Profil</span>
+                <span class="text-xs">Profile</span>
               </router-link>
             </div>
           </nav>
@@ -375,8 +375,8 @@ onMounted(async () => {
   const handleBeforeUnload = (event: BeforeUnloadEvent) => {
     if (hasUnsavedChanges.value) {
       event.preventDefault()
-      event.returnValue = 'Er du sikker på at du vil forlate siden?'
-      return 'Er du sikker på at du vil forlate siden?'
+      event.returnValue = 'Are you sure you want to leave this page?'
+      return 'Are you sure you want to leave this page?'
     }
   }
 

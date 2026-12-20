@@ -102,13 +102,13 @@ export const useExercises = () => {
             name: v.name as string,
             equipment: v.equipment as string | undefined,
           }))
-          .sort((a, b) => a.name.localeCompare(b.name, "no")),
+          .sort((a, b) => a.name.localeCompare(b.name, "en")),
       }));
 
       _loaded = true;
       return true;
     } catch (err: any) {
-      if (!quiet) showError("Kunne ikke laste øvelser.");
+      if (!quiet) showError("Couldn't load your exercises.");
       console.error(err);
       return false;
     } finally {
@@ -190,12 +190,12 @@ export const useExercises = () => {
       };
 
       _exercises.value = [..._exercises.value, newExercise].sort((a, b) =>
-        a.name.localeCompare(b.name, "no")
+        a.name.localeCompare(b.name, "en")
       );
 
       return newExercise;
     } catch (err: any) {
-      showError("Kunne ikke opprette øvelse.");
+      showError("Couldn't create the exercise.");
       console.error(err);
       return null;
     }
@@ -230,7 +230,7 @@ export const useExercises = () => {
 
       return true;
     } catch (err: any) {
-      showError("Kunne ikke oppdatere øvelse.");
+      showError("Couldn't update the exercise.");
       console.error(err);
       return false;
     }
@@ -249,14 +249,14 @@ export const useExercises = () => {
 
       if (!data || data.length === 0) {
         throw new Error(
-          "Ingen rader ble slettet: øvelsen finnes ikke, eller den tilhører en annen bruker."
+          "Nothing was deleted: the exercise doesn't exist or belongs to another user."
         );
       }
 
       _exercises.value = _exercises.value.filter((e) => e.id !== id);
       return true;
     } catch (err: any) {
-      showError("Kunne ikke slette øvelse. Sjekk rettighetene i Supabase.");
+      showError("Couldn't delete the exercise. Check the permissions in Supabase.");
       console.error(err);
       return false;
     }
@@ -299,14 +299,14 @@ export const useExercises = () => {
         const variants = [
           ...(_exercises.value[idx].variants ?? []),
           newVariant,
-        ].sort((a, b) => a.name.localeCompare(b.name, "no"));
+        ].sort((a, b) => a.name.localeCompare(b.name, "en"));
         _exercises.value[idx] = { ..._exercises.value[idx], variants };
         _exercises.value = [..._exercises.value];
       }
 
       return newVariant;
     } catch (err: any) {
-      showError("Kunne ikke legge til variant.");
+      showError("Couldn't add the variant.");
       console.error(err);
       return null;
     }
@@ -368,7 +368,7 @@ export const useExercises = () => {
       _exercises.value = [..._exercises.value];
       return true;
     } catch (err: any) {
-      showError("Kunne ikke oppdatere variant.");
+      showError("Couldn't update the variant.");
       console.error(err);
       return false;
     }
@@ -390,7 +390,7 @@ export const useExercises = () => {
 
       if (!data || data.length === 0) {
         throw new Error(
-          "Ingen rader ble slettet: varianten finnes ikke, eller den tilhører en annen bruker."
+          "Nothing was deleted: the variant doesn't exist or belongs to another user."
         );
       }
 
@@ -405,7 +405,7 @@ export const useExercises = () => {
 
       return true;
     } catch (err: any) {
-      showError("Kunne ikke slette variant. Sjekk rettighetene i Supabase.");
+      showError("Couldn't delete the variant. Check the permissions in Supabase.");
       console.error(err);
       return false;
     }

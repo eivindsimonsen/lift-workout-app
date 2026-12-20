@@ -82,7 +82,7 @@
   const currentRoundLabel = computed(() => {
     if (runningIndex.value < 0 || props.exercise.sets.length < 2) return null;
     const seconds = liveSetSeconds(props.exercise.sets[runningIndex.value], props.now);
-    return `Runde ${runningIndex.value + 1} · ${formatClock(seconds)}`;
+    return `Round ${runningIndex.value + 1} · ${formatClock(seconds)}`;
   });
 
   const totalMetres = computed(() => props.exercise.sets.reduce((sum, s) => sum + (Number(s.distance) || 0), 0));
@@ -96,7 +96,7 @@
 
   const summaryParts = computed(() => {
     const parts: string[] = [];
-    if (roundCount.value > 1) parts.push(`${roundCount.value} runder`);
+    if (roundCount.value > 1) parts.push(`${roundCount.value} rounds`);
     if (totalMetres.value > 0) {
       parts.push(formatDistance(totalMetres.value, typedUnits.value));
     }
@@ -104,7 +104,7 @@
     return parts;
   });
 
-  const stateLabel = computed(() => ({ idle: "Klar", running: "Pågår", paused: "Pause" })[state.value]);
+  const stateLabel = computed(() => ({ idle: "Ready", running: "Running", paused: "Paused" })[state.value]);
 
   // ---------------------------------------------------------------------------
   // Clock controls
@@ -132,7 +132,7 @@
     commit();
   };
 
-  const primaryLabel = computed(() => ({ idle: "Start", running: "Pause", paused: "Fortsett" })[state.value]);
+  const primaryLabel = computed(() => ({ idle: "Start", running: "Pause", paused: "Resume" })[state.value]);
 
   // ---------------------------------------------------------------------------
   // Rounds — hand-entered time and distance
@@ -190,7 +190,7 @@
       distanceOpen.value = true;
       return;
     }
-    if (hasDistance.value && !confirm("Fjerne distanse fra alle rundene?")) return;
+    if (hasDistance.value && !confirm("Remove distance from all rounds?")) return;
     props.exercise.sets.forEach((_, index) => setRoundDistance(props.exercise, index, 0, distanceUnit.value));
     distanceOpen.value = false;
     commit();
@@ -201,9 +201,9 @@
     commit();
   };
 
-  /** "04:05 totalt · 1.00 km" under the rounds, like "1,650 kg totalt" under strength sets. */
+  /** "04:05 total · 1.00 km" under the rounds, like "1,650 kg total" under strength sets. */
   const roundsSummary = computed(() => {
-    const parts = [`${formatClock(totalSeconds.value)} totalt`];
+    const parts = [`${formatClock(totalSeconds.value)} total`];
     if (totalMetres.value > 0) {
       parts.push(formatDistance(totalMetres.value, typedUnits.value));
     }
@@ -273,13 +273,13 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
         </svg>
-        Runde
+        Lap
       </button>
       <button v-else-if="state === 'paused'" type="button" class="cardio__btn cardio__btn--secondary" @click="onNewRound">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.25" d="M12 5v14m7-7H5" />
         </svg>
-        Ny runde
+        New round
       </button>
 
       <button type="button" class="cardio__btn cardio__btn--primary" @click="onPrimary">
@@ -297,26 +297,26 @@
     <!-- Rounds -->
     <section class="cardio__section">
       <div class="cardio__section-head">
-        <h3 class="cardio__section-title">{{ rounds.length > 1 ? "Runder" : "Tid" }}</h3>
+        <h3 class="cardio__section-title">{{ rounds.length > 1 ? "Rounds" : "Time" }}</h3>
         <div class="cardio__head-actions">
           <button
             type="button"
             class="cardio__chip"
             :class="{ 'cardio__chip--on': distanceOpen }"
             :aria-pressed="distanceOpen"
-            :aria-label="distanceOpen ? 'Fjern distanse' : 'Legg til distanse'"
+            :aria-label="distanceOpen ? 'Remove distance' : 'Add distance'"
             @click="toggleDistance">
             <svg v-if="distanceOpen" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
             </svg>
             <span v-else aria-hidden="true">+</span>
-            Distanse
+            Distance
           </button>
         </div>
       </div>
 
       <!-- km · mi for all the rounds, the same underlined switch as kg · lbs on strength -->
-      <div v-if="distanceOpen" class="cardio__unit" role="group" aria-label="Distanseenhet">
+      <div v-if="distanceOpen" class="cardio__unit" role="group" aria-label="Distance unit">
         <button
           v-for="unit in DISTANCE_UNIT_OPTIONS"
           :key="unit"
@@ -363,7 +363,7 @@
                 pattern="[0-9]*"
                 class="cardio__input"
                 placeholder="min"
-                aria-label="Minutter"
+                aria-label="Minutes"
                 @input="(event) => onTimeInput(event, index, 'min')" />
               <span class="cardio__time-sep">:</span>
               <input
@@ -372,8 +372,8 @@
                 inputmode="numeric"
                 pattern="[0-9]*"
                 class="cardio__input"
-                placeholder="sek"
-                aria-label="Sekunder"
+                placeholder="sec"
+                aria-label="Seconds"
                 @focus="focusedInput = `${set.id}-sec`"
                 @blur="focusedInput = null"
                 @input="(event) => onTimeInput(event, index, 'sec')" />
@@ -386,26 +386,26 @@
                 inputmode="decimal"
                 class="cardio__input"
                 :placeholder="distanceUnit"
-                aria-label="Distanse"
+                aria-label="Distance"
                 @input="(event) => onDistanceInput(event, index)" />
             </span>
           </div>
         </div>
       </div>
 
-      <!-- Same as "+ Sett" under strength sets: what's logged, and add another -->
+      <!-- Same as "+ Set" under strength sets: what's logged, and add another -->
       <!-- <div class="cardio__rounds-foot">
         <span class="cardio__rounds-sum">{{ roundsSummary }}</span>
         <button
           type="button"
           class="cardio__add-round"
           :disabled="state === 'running'"
-          :title="state === 'running' ? 'Bruk «Runde» mens klokka går' : 'Legg til runde'"
+          :title="state === 'running' ? 'Use “Lap” while the clock runs' : 'Add round'"
           @click="onAddRound">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
           </svg>
-          Runde
+          Round
         </button>
       </div> -->
     </section>
@@ -413,11 +413,11 @@
     <!-- Effort and note — always shown; the session is finished from the page, not here -->
     <section class="cardio__section">
       <div class="cardio__section-head">
-        <h3 class="cardio__section-title">Anstrengelse</h3>
+        <h3 class="cardio__section-title">Effort</h3>
         <span v-if="exercise.effort" class="cardio__effort-label">{{ exercise.effort }} · {{ effortLabel(exercise.effort) }}</span>
-        <span v-else class="cardio__effort-label cardio__effort-label--muted">1 lett · 10 maks</span>
+        <span v-else class="cardio__effort-label cardio__effort-label--muted">1 easy · 10 max</span>
       </div>
-      <div class="cardio__effort" role="radiogroup" aria-label="Anstrengelse fra 1 til 10">
+      <div class="cardio__effort" role="radiogroup" aria-label="Effort from 1 to 10">
         <button
           v-for="level in EFFORT_LEVELS"
           :key="level"
@@ -435,8 +435,8 @@
         :value="exercise.note ?? ''"
         rows="1"
         class="cardio__note"
-        aria-label="Notat"
-        placeholder="Notat, f.eks. «kamp mot Lyn» eller «4×4 på mølla»"
+        aria-label="Note"
+        placeholder="Note, e.g. “4×4 on the treadmill”"
         @input="onNote"></textarea>
     </section>
   </div>

@@ -123,7 +123,7 @@ export interface WorkoutExercise {
   sets: WorkoutSet[];
   /** Cardio only: perceived effort, 1 (easy) – 10 (max). Absent when not rated. */
   effort?: number;
-  /** Cardio only: free-text note, e.g. "kamp mot Lyn" or "4×4 på mølle". */
+  /** Cardio only: free-text note, e.g. "pickup soccer" or "4×4 on the treadmill". */
   note?: string;
 }
 

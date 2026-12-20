@@ -7,10 +7,10 @@
   import { useUnits } from "@/composables/useUnits";
 
   /**
-   * Shown instead of the «are you sure» box when a session is completed more
+   * Shown instead of the “are you sure” box when a session is completed more
    * than three hours after it started — usually one left running. The fields
-   * start at the template's usual duration: «Lagre» saves what they say, with
-   * the stopwatch cut to fit, and «Ja, … stemmer» keeps the time since the start.
+   * start at the template's usual duration: “Save” saves what they say, with
+   * the stopwatch cut to fit, and “Yes, … is right” keeps the time since the start.
    * Closing it does nothing.
    */
   const props = defineProps<{
@@ -37,7 +37,7 @@
 
   const hoursText = ref("");
   const minutesText = ref("");
-  // The sheet stays mounted with the session, so «i dag / i går» is worked out from when it opens
+  // The sheet stays mounted with the session, so “today / yesterday” is worked out from when it opens
   const openedAt = ref(Date.now());
 
   // Filled from the suggestion every time it opens, not left at what was typed last time
@@ -55,16 +55,16 @@
 
   const enteredMinutes = computed(() => minutesFromFields(hoursText.value, minutesText.value));
   const elapsedText = computed(() => formatTotalTime(props.elapsedMinutes * 60));
-  const meta = computed(() => `${props.templateName} · startet ${startedLabel(new Date(props.startedAt), new Date(openedAt.value), units.value)}`);
+  const meta = computed(() => `${props.templateName} · started ${startedLabel(new Date(props.startedAt), new Date(openedAt.value), units.value)}`);
   const hint = computed(() =>
-    props.averageMinutes === null ? "" : `Snittet ditt for ${props.templateName} er ${formatTotalTime(props.averageMinutes * 60)}.`,
+    props.averageMinutes === null ? "" : `Your average for ${props.templateName} is ${formatTotalTime(props.averageMinutes * 60)}.`,
   );
   const saveLabel = computed(() => {
     if (enteredMinutes.value === 0) {
-      return "Lagre";
+      return "Save";
     }
 
-    return `Lagre ${formatTotalTime(enteredMinutes.value * 60)}`;
+    return `Save ${formatTotalTime(enteredMinutes.value * 60)}`;
   });
 
   /** Digits only, minutes at most 59 — written back to the field, so what you see is what's saved. */
@@ -105,15 +105,15 @@
         <div ref="panelEl" class="long-sheet__panel" :style="panelStyle">
           <!-- The top (handle and header) pulls the sheet down; the click that ends a pull is stopped here -->
           <div class="long-sheet__grab" @pointerdown="onGrabPointerDown" @click.capture="onGrabClickCapture">
-            <div class="long-sheet__handle" role="button" tabindex="0" aria-label="Lukk" @click="emit('close')" @keydown.enter="emit('close')"></div>
-            <h2 id="long-sheet-title" class="long-sheet__title">Økta har vart i {{ elapsedText }}</h2>
+            <div class="long-sheet__handle" role="button" tabindex="0" aria-label="Close" @click="emit('close')" @keydown.enter="emit('close')"></div>
+            <h2 id="long-sheet-title" class="long-sheet__title">This session has run for {{ elapsedText }}</h2>
             <p class="long-sheet__meta">{{ meta }}</p>
           </div>
 
-          <p class="long-sheet__lead">Oi, det var en usedvanlig lang økt! Stemmer det, eller glemte du å avslutte den?</p>
+          <p class="long-sheet__lead">Whoa, that's an unusually long session! Is that right, or did you forget to finish it?</p>
 
           <fieldset class="long-sheet__duration">
-            <legend class="long-sheet__label">Hvor lenge trente du?</legend>
+            <legend class="long-sheet__label">How long did you train?</legend>
             <div class="long-sheet__fields">
               <label class="long-sheet__field">
                 <input
@@ -123,9 +123,9 @@
                   pattern="[0-9]*"
                   maxlength="2"
                   class="long-sheet__input"
-                  aria-label="Timer"
+                  aria-label="Hours"
                   @input="(event) => onFieldInput(event, 'hours')" />
-                <span class="long-sheet__unit">t</span>
+                <span class="long-sheet__unit">hr</span>
               </label>
               <label class="long-sheet__field">
                 <input
@@ -135,7 +135,7 @@
                   pattern="[0-9]*"
                   maxlength="2"
                   class="long-sheet__input"
-                  aria-label="Minutter"
+                  aria-label="Minutes"
                   @input="(event) => onFieldInput(event, 'minutes')" />
                 <span class="long-sheet__unit">min</span>
               </label>
@@ -147,7 +147,7 @@
           <button type="button" class="btn-primary long-sheet__save" :disabled="enteredMinutes === 0" @click="emit('save', enteredMinutes)">
             {{ saveLabel }}
           </button>
-          <button type="button" class="long-sheet__keep" @click="emit('keep')">Ja, {{ elapsedText }} stemmer</button>
+          <button type="button" class="long-sheet__keep" @click="emit('keep')">Yes, {{ elapsedText }} is right</button>
         </div>
       </div>
     </Transition>

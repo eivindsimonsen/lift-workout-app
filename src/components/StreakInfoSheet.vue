@@ -20,7 +20,7 @@
     (e: "edit-goals"): void;
   }>();
 
-  const weeksUnit = (n: number): string => (n === 1 ? "uke" : "uker");
+  const weeksUnit = (n: number): string => (n === 1 ? "week" : "weeks");
 
   // Pull down by the handle or the header to close
   const panelEl = ref<HTMLElement | null>(null);
@@ -44,27 +44,27 @@
 <template>
   <Teleport to="body">
     <Transition name="streak-sheet">
-      <div v-if="open" class="streak-sheet" role="dialog" aria-modal="true" aria-label="Ukestreak">
+      <div v-if="open" class="streak-sheet" role="dialog" aria-modal="true" aria-label="Week streak">
         <div class="streak-sheet__backdrop" :style="backdropStyle" @click="emit('close')"></div>
 
         <div ref="panelEl" class="streak-sheet__panel" :style="panelStyle">
           <!-- The top (handle and title) pulls the sheet down; the click that ends a pull is stopped here -->
           <div class="streak-sheet__grab" @pointerdown="onGrabPointerDown" @click.capture="onGrabClickCapture">
             <!-- The visible bar is 4px; the whole width of the top closes the sheet -->
-            <div class="streak-sheet__handle" role="button" tabindex="0" aria-label="Lukk" @click="emit('close')" @keydown.enter="emit('close')"></div>
-            <h2 class="streak-sheet__title">Ukestreak</h2>
+            <div class="streak-sheet__handle" role="button" tabindex="0" aria-label="Close" @click="emit('close')" @keydown.enter="emit('close')"></div>
+            <h2 class="streak-sheet__title">Week streak</h2>
           </div>
 
           <dl class="streak-sheet__facts">
             <div>
-              <dt class="streak-sheet__fact-label">På rad nå</dt>
+              <dt class="streak-sheet__fact-label">Current</dt>
               <dd class="streak-sheet__fact-value">
                 {{ current }}<span class="streak-sheet__unit">{{ weeksUnit(current) }}</span>
               </dd>
             </div>
             <div>
-              <dt class="streak-sheet__fact-label">Rekord</dt>
-              <!-- No record yet reads as a dash, never "0 uker" -->
+              <dt class="streak-sheet__fact-label">Record</dt>
+              <!-- No record yet reads as a dash, never "0 weeks" -->
               <dd class="streak-sheet__fact-value">
                 <template v-if="best > 0">{{ best }}<span class="streak-sheet__unit">{{ weeksUnit(best) }}</span></template>
                 <template v-else>–</template>
@@ -73,12 +73,12 @@
           </dl>
 
           <ul class="streak-sheet__rules">
-            <li><span>Fullfør <strong>antall økter du har satt for uka</strong> innen søndag, så øker streaken med én.</span></li>
-            <li><span>Alle økter med noe logget teller, både styrke og kondisjon.</span></li>
-            <li><span>Har du færre økter enn målet når uka er over, starter streaken på nytt.</span></li>
+            <li><span>Finish <strong>the number of sessions you set for the week</strong> by Sunday, and the streak grows by one.</span></li>
+            <li><span>Every session with something logged counts, strength and cardio alike.</span></li>
+            <li><span>If you have fewer sessions than your goal when the week ends, the streak starts over.</span></li>
           </ul>
 
-          <button type="button" class="streak-sheet__edit" @click="emit('edit-goals')">Endre ukesmål</button>
+          <button type="button" class="streak-sheet__edit" @click="emit('edit-goals')">Change weekly goals</button>
         </div>
       </div>
     </Transition>

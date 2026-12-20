@@ -11,7 +11,7 @@
         </svg>
       </div>
       <div class="flex-1 min-w-0">
-        <h3 class="text-sm font-semibold text-white">Oppdatering tilgjengelig</h3>
+        <h3 class="text-sm font-semibold text-white">Update available</h3>
       </div>
       
       <div class="flex items-center gap-3 flex-shrink-0">
@@ -19,7 +19,7 @@
           @click="refreshApp"
           class="bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
         >
-          Oppdater
+          Update
         </button>
       </div>
     </div>

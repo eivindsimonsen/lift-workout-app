@@ -4,7 +4,7 @@
  * No imports, so the self-check can run this file directly in Node.
  */
 
-/** Group for exercise ids the library can't resolve. Always last; shown as «Annet». */
+/** Group for exercise ids the library can't resolve. Always last; shown as “Other”. */
 export const OTHER_GROUP = "other";
 
 /**

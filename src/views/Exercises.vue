@@ -124,7 +124,7 @@ const isInTemplate = (variantId: number): boolean => templateVariantIds.value.ha
 
 /**
  * Filter by muscle category, then to starred variants, then by search query.
- * «Only starred» keeps the starred variants of each group, and drops groups
+ * “Only starred” keeps the starred variants of each group, and drops groups
  * with none — the star sits on variants, so a group without any has nothing to show.
  * A query that matches one or more variant names keeps only those variants.
  * Only when no variant matches, but the group name itself does, do all
@@ -164,16 +164,16 @@ const filteredExercises = computed(() => {
 /** Shown when the search and/or the ticked filter leave nothing. */
 const emptyMessage = computed(() => {
   const where = [
-    onlyStarred.value ? 'blant stjernemerkede øvelser' : '',
-    hasCategoryFilter.value ? 'i valgte muskelgrupper' : '',
+    onlyStarred.value ? 'among starred exercises' : '',
+    hasCategoryFilter.value ? 'in the chosen muscle groups' : '',
   ]
     .filter(Boolean)
     .join(' ')
-  if (hasSearch.value) return `Ingen treff på «${searchQuery.value}»${where ? ` ${where}` : ''}`
+  if (hasSearch.value) return `No matches for “${searchQuery.value}”${where ? ` ${where}` : ''}`
   if (onlyStarred.value) {
-    return hasCategoryFilter.value ? 'Ingen stjernemerkede øvelser i valgte muskelgrupper' : 'Ingen stjernemerkede øvelser'
+    return hasCategoryFilter.value ? 'No starred exercises in the chosen muscle groups' : 'No starred exercises'
   }
-  return 'Ingen øvelser i valgte muskelgrupper'
+  return 'No exercises in the chosen muscle groups'
 })
 
 const categories = computed(() => {
@@ -184,7 +184,7 @@ const categories = computed(() => {
 const getExercisesByCategory = (category: MuscleGroupId) =>
   filteredExercises.value
     .filter((e) => e.category === category)
-    .sort((a, b) => a.name.localeCompare(b.name, 'no'))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en'))
 
 // ---------------------------------------------------------------------------
 // Methods – navigation
@@ -258,19 +258,19 @@ const saveNewVariant = async (exercise: ExerciseData) => {
             />
           </svg>
         </div>
-        <h1 class="text-2xl font-bold text-white">Øvelser</h1>
+        <h1 class="text-2xl font-bold text-white">Exercises</h1>
       </div>
-      <!-- The same small button as «Ny økt» on the home page -->
+      <!-- The same small button as “New template” on the home page -->
       <button
         type="button"
         class="btn-primary btn-sm inline-flex flex-shrink-0 items-center gap-1.5"
-        title="Opprett ny øvelsesgruppe"
+        title="Create a new exercise group"
         @click="openCreateForm"
       >
         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
         </svg>
-        <span>Ny gruppe</span>
+        <span>New group</span>
       </button>
     </header>
 
@@ -293,14 +293,14 @@ const saveNewVariant = async (exercise: ExerciseData) => {
         v-model="searchQuery"
         type="text"
         class="input-field w-full pl-10 pr-11 text-base"
-        placeholder="Søk etter øvelse..."
+        placeholder="Search exercises..."
       />
       <!-- mousedown.prevent: tapping × doesn't take the focus, so an open keyboard stays open -->
       <button
         v-if="searchQuery.length > 0"
         type="button"
         class="exercises-view__search-clear"
-        aria-label="Tøm søket"
+        aria-label="Clear search"
         @mousedown.prevent
         @click="clearSearch"
       >
@@ -312,7 +312,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
 
     <!-- Category filters -->
     <div v-if="!isLoading" class="exercises-view__filters">
-      <p class="exercises-view__filters-label">Muskelgruppe</p>
+      <p class="exercises-view__filters-label">Muscle group</p>
       <div class="exercises-view__filter-chips">
         <label
           v-for="cat in MUSCLE_GROUP_IDS"
@@ -335,7 +335,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
               d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z"
             />
           </svg>
-          Stjerne
+          Starred
         </label>
       </div>
       <p class="exercises-view__legend">
@@ -349,7 +349,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
             d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z"
           />
         </svg>
-        Stjerne = brukt i treningsprogram
+        Star = used in a template
       </p>
     </div>
 
@@ -393,7 +393,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                 <span class="ex-group__name">{{ exercise.name }}</span>
                 <button
                   class="ex-group__settings-btn"
-                  title="Rediger gruppenavn og muskelgruppe"
+                  title="Edit group name and muscle group"
                   @click.stop="openEditForm(exercise)"
                 >
                   <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -404,7 +404,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                       d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
                     />
                   </svg>
-                  <span>Rediger</span>
+                  <span>Edit</span>
                 </button>
               </div>
 
@@ -417,7 +417,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                 >
                   <button
                     class="ex-group__variant-name"
-                    :title="isInTemplate(variant.id) ? 'I treningsprogram' : undefined"
+                    :title="isInTemplate(variant.id) ? 'In a template' : undefined"
                     @click="viewExercise(variant.id)"
                   >
                     <span class="ex-group__variant-dot"></span>
@@ -444,9 +444,9 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                   "
                   class="ex-group__empty"
                 >
-                  Ingen varianter ennå —
+                  No variants yet —
                   <button class="ex-group__empty-link" @click.stop="openAddVariant(exercise.id)">
-                    legg til den første
+                    add the first one
                   </button>
                 </div>
 
@@ -454,7 +454,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                 <button
                   v-if="exercise.variants && exercise.variants.length > 0 && addingToGroupId !== exercise.id"
                   class="ex-group__add-btn"
-                  title="Legg til variant"
+                  title="Add variant"
                   @click.stop="openAddVariant(exercise.id)"
                 >
                   <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -465,7 +465,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                       d="M12 4v16m8-8H4"
                     />
                   </svg>
-                  <span>Legg til variant</span>
+                  <span>Add variant</span>
                 </button>
 
                 <!-- Inline add row -->
@@ -479,13 +479,13 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                     v-model="newInlineVariantName"
                     type="text"
                     class="input-field ex-group__variant-input"
-                    placeholder="Variantnavn, f.eks. Stang"
+                    placeholder="Variant name, e.g. Barbell"
                     @keydown.enter="saveNewVariant(exercise)"
                     @keydown.escape="cancelAddVariant"
                   />
                   <button
                     class="ex-group__action-btn ex-group__action-btn--save"
-                    title="Legg til"
+                    title="Add"
                     :disabled="!newInlineVariantName.trim() || isSavingVariant"
                     @click="saveNewVariant(exercise)"
                   >
@@ -505,7 +505,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
                     </svg>
                     <span v-else class="text-xs">...</span>
                   </button>
-                  <button class="ex-group__action-btn" title="Avbryt" @click="cancelAddVariant">
+                  <button class="ex-group__action-btn" title="Cancel" @click="cancelAddVariant">
                     <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         stroke-linecap="round"
@@ -537,9 +537,9 @@ const saveNewVariant = async (exercise: ExerciseData) => {
             />
           </svg>
         </div>
-        <p class="mb-2 text-dark-300">Ingen øvelser funnet</p>
+        <p class="mb-2 text-dark-300">No exercises found</p>
         <button class="exercises-view__create-btn" @click="openCreateForm">
-          Opprett din første øvelsegruppe
+          Create your first exercise group
         </button>
       </div>
     </template>
@@ -847,7 +847,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
   white-space: nowrap;
 }
 
-/* "+ Legg til variant" text button — sits below the last variant row */
+/* "+ Add variant" text button — sits below the last variant row */
 .ex-group__add-btn {
   display: flex;
   align-items: center;

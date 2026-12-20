@@ -57,7 +57,7 @@ type ExerciseFormFields = {
 
 const exerciseForm = ref<ExerciseFormFields>({ name: '', category: '', trackingType: 'strength' })
 
-// ---- Pending variants (create mode: local list until user hits "Opprett") ----
+// ---- Pending variants (create mode: local list until user hits "Create group") ----
 interface PendingVariant {
   tempId: number
   name: string
@@ -77,8 +77,8 @@ const editVariantName = ref('')
 // ---------------------------------------------------------------------------
 
 /**
- * Cardio always belongs to the Kondisjon group, and strength never does: a
- * strength exercise filed under Kondisjon is skipped by the muscle-group stats
+ * Cardio always belongs to the Cardio group, and strength never does: a
+ * strength exercise filed under Cardio is skipped by the muscle-group stats
  * and not counted as cardio either, so its sets would vanish from the week.
  */
 const categoryOptionsFor = (type: ExerciseTrackingType): MuscleGroupId[] => {
@@ -109,7 +109,7 @@ const selectTrackingType = (type: ExerciseTrackingType) => {
   exerciseForm.value.category = defaultCategoryFor(type, exerciseForm.value.category)
 }
 
-const drawerTitle = computed(() => isEditMode.value ? 'Rediger øvelsegruppe' : 'Ny øvelsegruppe')
+const drawerTitle = computed(() => isEditMode.value ? 'Edit exercise group' : 'New exercise group')
 const currentVariants = computed<ExerciseVariant[]>(() => props.exercise?.variants ?? [])
 const canSave = computed(() =>
   exerciseForm.value.name.trim().length > 0 && exerciseForm.value.category.length > 0
@@ -281,10 +281,10 @@ const deleteVariant = async (variant: ExerciseVariant) => {
             d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         <p class="text-sm leading-relaxed">
-          En <strong>øvelsegruppe</strong> (f.eks. «Knebøy») samler
-          <strong>varianter</strong> (f.eks. «Stang», «Goblet»).
-          Det er variantene som velges i treningsprogrammer.
-          Du kan legge til varianter allerede nå.
+          An <strong>exercise group</strong> (e.g. “Squat”) holds
+          <strong>variants</strong> (e.g. “Barbell”, “Goblet”).
+          Templates use the variants.
+          You can add variants right away.
         </p>
       </div> -->
 
@@ -292,22 +292,22 @@ const deleteVariant = async (variant: ExerciseVariant) => {
       <!-- Group info                                                           -->
       <!-- ------------------------------------------------------------------ -->
       <section class="exercise-form__section">
-        <h3 class="exercise-form__section-title">Øvelsegruppe</h3>
+        <h3 class="exercise-form__section-title">Exercise group</h3>
 
         <div class="exercise-form__field">
-          <label class="exercise-form__label" for="ex-name">Navn *</label>
+          <label class="exercise-form__label" for="ex-name">Name *</label>
           <input
             id="ex-name"
             v-model="exerciseForm.name"
             type="text"
             class="input-field w-full"
-            placeholder="F.eks. Knebøy"
+            placeholder="e.g. Squat"
             autofocus
           />
         </div>
 
         <div class="exercise-form__field">
-          <label class="exercise-form__label">Hva måles? *</label>
+          <label class="exercise-form__label">What do you track? *</label>
           <div class="tracking-toggle">
             <button
               type="button"
@@ -315,8 +315,8 @@ const deleteVariant = async (variant: ExerciseVariant) => {
               :class="{ 'tracking-toggle__option--active': exerciseForm.trackingType === 'strength' }"
               @click="selectTrackingType('strength')"
             >
-              <span class="tracking-toggle__name">Styrke</span>
-              <span class="tracking-toggle__hint">Reps og vekt</span>
+              <span class="tracking-toggle__name">Strength</span>
+              <span class="tracking-toggle__hint">Reps and weight</span>
             </button>
             <button
               type="button"
@@ -324,37 +324,37 @@ const deleteVariant = async (variant: ExerciseVariant) => {
               :class="{ 'tracking-toggle__option--active': exerciseForm.trackingType === 'cardio' }"
               @click="selectTrackingType('cardio')"
             >
-              <span class="tracking-toggle__name">Kondisjon</span>
-              <span class="tracking-toggle__hint">Tid og distanse</span>
+              <span class="tracking-toggle__name">Cardio</span>
+              <span class="tracking-toggle__hint">Time and distance</span>
             </button>
           </div>
         </div>
 
         <div class="exercise-form__field">
-          <label class="exercise-form__label" for="ex-category">Muskelgruppe *</label>
+          <label class="exercise-form__label" for="ex-category">Muscle group *</label>
           <select
             id="ex-category"
             v-model="exerciseForm.category"
             class="input-field w-full"
             :disabled="exerciseForm.trackingType === 'cardio'"
           >
-            <option value="" disabled>Velg muskelgruppe</option>
+            <option value="" disabled>Choose muscle group</option>
             <option v-for="groupId in categoryOptions" :key="groupId" :value="groupId">{{ getMuscleGroupLabel(groupId) }}</option>
           </select>
           <p v-if="exerciseForm.trackingType === 'cardio'" class="exercise-form__note">
-            Kondisjonsøvelser havner alltid i Kondisjon.
+            Cardio exercises always go under Cardio.
           </p>
         </div>
       </section>
 
       <!-- ------------------------------------------------------------------ -->
       <!-- Variants (create mode only — in edit mode, variants are managed    -->
-      <!-- inline on the Øvelser page)                                        -->
+      <!-- inline on the Exercises page)                                      -->
       <!-- ------------------------------------------------------------------ -->
       <section v-if="!isEditMode" class="exercise-form__section">
         <div class="exercise-form__variants-header">
-          <h3 class="exercise-form__section-title">Varianter</h3>
-          <span class="exercise-form__variants-hint">Det er varianter som velges i treningsprogrammer</span>
+          <h3 class="exercise-form__section-title">Variants</h3>
+          <span class="exercise-form__variants-hint">Templates use the variants</span>
         </div>
 
         <!-- EDIT MODE: persisted variants with inline edit / delete -->
@@ -373,7 +373,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
                 <div class="exercise-form__variant-actions">
                   <button
                     class="exercise-form__icon-btn exercise-form__icon-btn--edit"
-                    title="Rediger variant"
+                    title="Edit variant"
                     @click="startEditVariant(variant)"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -385,7 +385,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
                   <button
                     v-if="confirmDeleteId !== variant.id"
                     class="exercise-form__icon-btn exercise-form__icon-btn--delete"
-                    title="Slett variant"
+                    title="Delete variant"
                     @click="confirmDeleteId = variant.id"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -395,9 +395,9 @@ const deleteVariant = async (variant: ExerciseVariant) => {
                   </button>
                   <template v-else>
                     <button class="exercise-form__icon-btn exercise-form__icon-btn--confirm" @click="deleteVariant(variant)">
-                      Slett?
+                      Delete?
                     </button>
-                    <button class="exercise-form__icon-btn" @click="confirmDeleteId = null">Avbryt</button>
+                    <button class="exercise-form__icon-btn" @click="confirmDeleteId = null">Cancel</button>
                   </template>
                 </div>
               </template>
@@ -409,16 +409,16 @@ const deleteVariant = async (variant: ExerciseVariant) => {
                     v-model="editVariantName"
                     type="text"
                     class="input-field flex-1"
-                    placeholder="Variantnavn"
+                    placeholder="Variant name"
                     @keydown.enter="saveVariantEdit"
                     @keydown.escape="resetVariantForm"
                   />
-                  <button class="exercise-form__icon-btn exercise-form__icon-btn--save" title="Lagre" @click="saveVariantEdit">
+                  <button class="exercise-form__icon-btn exercise-form__icon-btn--save" title="Save" @click="saveVariantEdit">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                   </button>
-                  <button class="exercise-form__icon-btn" title="Avbryt" @click="resetVariantForm">
+                  <button class="exercise-form__icon-btn" title="Cancel" @click="resetVariantForm">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
@@ -427,7 +427,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
               </template>
             </div>
           </div>
-          <p v-else class="exercise-form__empty-variants">Ingen varianter ennå.</p>
+          <p v-else class="exercise-form__empty-variants">No variants yet.</p>
         </template>
 
         <!-- CREATE MODE: local pending list (not yet saved) -->
@@ -443,7 +443,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
               </div>
               <button
                 class="exercise-form__icon-btn exercise-form__icon-btn--delete"
-                title="Fjern"
+                title="Remove"
                 @click="removePendingVariant(pv.tempId)"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -453,18 +453,18 @@ const deleteVariant = async (variant: ExerciseVariant) => {
               </button>
             </div>
           </div>
-          <p v-else class="exercise-form__empty-variants">Ingen varianter lagt til ennå.</p>
+          <p v-else class="exercise-form__empty-variants">No variants added yet.</p>
         </template>
 
         <!-- Add variant input (both modes) -->
         <div class="exercise-form__add-variant">
-          <label class="exercise-form__label">Legg til variant</label>
+          <label class="exercise-form__label">Add variant</label>
           <div class="exercise-form__add-variant-inputs">
             <input
               v-model="newVariantName"
               type="text"
               class="input-field flex-1"
-              placeholder="F.eks. Barbell squat"
+              placeholder="e.g. Barbell squat"
               @keydown.enter="addVariant"
             />
             <button
@@ -473,7 +473,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
               type="button"
               @click="addVariant"
             >
-              + Legg til
+              + Add
             </button>
           </div>
         </div>
@@ -487,9 +487,9 @@ const deleteVariant = async (variant: ExerciseVariant) => {
 
         <!-- Confirm delete state: replaces everything -->
         <template v-if="isEditMode && confirmDeleteId === 'exercise'">
-          <span class="exercise-form__footer-confirm-label">Sikker på at du vil slette gruppen?</span>
+          <span class="exercise-form__footer-confirm-label">Delete the group?</span>
           <button class="btn-secondary" type="button" @click="confirmDeleteId = null">
-            Avbryt
+            Cancel
           </button>
           <button
             class="btn-danger"
@@ -497,7 +497,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
             type="button"
             @click="deleteExercise"
           >
-            {{ isDeletingExercise ? 'Sletter...' : 'Ja, slett' }}
+            {{ isDeletingExercise ? 'Deleting...' : 'Yes, delete' }}
           </button>
         </template>
 
@@ -510,7 +510,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
             type="button"
             @click="confirmDeleteId = 'exercise'"
           >
-            Slett gruppe
+            Delete group
           </button>
           <button
             class="btn-primary"
@@ -519,12 +519,12 @@ const deleteVariant = async (variant: ExerciseVariant) => {
             @click="saveExercise"
           >
             {{ isSaving
-              ? (isEditMode ? 'Lagrer...' : 'Oppretter...')
+              ? (isEditMode ? 'Saving...' : 'Creating...')
               : isEditMode
-                ? 'Lagre endringer'
+                ? 'Save changes'
                 : pendingVariants.length > 0
-                  ? `Opprett gruppe + ${pendingVariants.length} variant${pendingVariants.length !== 1 ? 'er' : ''}`
-                  : 'Opprett gruppe'
+                  ? `Create group + ${pendingVariants.length} variant${pendingVariants.length !== 1 ? 's' : ''}`
+                  : 'Create group'
             }}
           </button>
         </template>

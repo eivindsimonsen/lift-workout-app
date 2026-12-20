@@ -10,7 +10,7 @@
   import Breadcrumbs from "@/components/Breadcrumbs.vue";
   import WeekGoalsSettings from "@/components/WeekGoalsSettings.vue";
   // Aliased: the local formatDuration takes minutes, this one takes seconds.
-  import { formatDuration as formatSeconds, isSetCounted, setDistance } from "@/composables/useSetMetrics";
+  import { formatDuration as formatSeconds, isSetCounted, setDistance, setsWord } from "@/composables/useSetMetrics";
   import { useUnits } from "@/composables/useUnits";
   import { templateColorOf } from "@/composables/templateColors";
   import type { WorkoutSession } from "@/types/workout";
@@ -81,8 +81,8 @@
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
     if (hours === 0) return `${rest} min`;
-    if (rest === 0) return `${hours} t`;
-    return `${hours} t ${rest} min`;
+    if (rest === 0) return `${hours} hr`;
+    return `${hours} hr ${rest} min`;
   };
 
   const formatSessionDate = (date: Date): string => {
@@ -115,7 +115,7 @@
     { lowerIsBetter = false }: { lowerIsBetter?: boolean } = {},
   ): StatComparison => {
     if (previous <= 0) return null;
-    if (week.isCurrentWeek.value) return { text: `forrige uke ${format(previous)}`, tone: "muted" };
+    if (week.isCurrentWeek.value) return { text: `last week ${format(previous)}`, tone: "muted" };
     if (lowerIsBetter && current <= 0) return null;
     const pct = Math.round(((current - previous) / previous) * 100);
     const better = lowerIsBetter ? pct <= 0 : pct >= 0;
@@ -153,22 +153,22 @@
     const t = week.totals.value;
     const prev = week.previousWeekTotals.value;
     const figures: KeyFigure[] = [
-      { key: "workouts", label: "Økter", value: String(t.workouts), comparison: vsLastWeek(t.workouts, prev.workouts, String) },
-      { key: "duration", label: "Varighet", value: formatDuration(t.durationMinutes), comparison: vsLastWeek(t.durationMinutes, prev.durationMinutes, formatDuration) },
+      { key: "workouts", label: "Sessions", value: String(t.workouts), comparison: vsLastWeek(t.workouts, prev.workouts, String) },
+      { key: "duration", label: "Duration", value: formatDuration(t.durationMinutes), comparison: vsLastWeek(t.durationMinutes, prev.durationMinutes, formatDuration) },
     ];
     if (hasStrength.value) {
       figures.push(
-        { key: "sets", label: "Sett", value: String(t.sets), comparison: vsLastWeek(t.sets, prev.sets, String) },
+        { key: "sets", label: "Sets", value: String(t.sets), comparison: vsLastWeek(t.sets, prev.sets, String) },
         { key: "reps", label: "Reps", value: formatNumber(t.reps), comparison: vsLastWeek(t.reps, prev.reps, formatNumber) },
         {
           key: "avgVolume",
-          label: `Snitt volum (${units.value.weight})`,
+          label: `Avg volume (${units.value.weight})`,
           value: formatVolumeNumber(t.avgVolumePerWorkout),
           comparison: vsLastWeek(t.avgVolumePerWorkout, prev.avgVolumePerWorkout, formatVolumeNumber),
         },
         {
           key: "volume",
-          label: `Volum (${units.value.weight})`,
+          label: `Volume (${units.value.weight})`,
           value: formatVolumeNumber(t.volume),
           comparison: vsLastWeek(t.volume, prev.volume, formatVolumeNumber),
         },
@@ -176,12 +176,12 @@
     }
     if (hasCardio.value) {
       figures.push(
-        { key: "cardioTime", label: "Kondisjonstid", value: formatSeconds(t.cardioSeconds), comparison: vsLastWeek(t.cardioSeconds, prev.cardioSeconds, formatSeconds), cardio: true },
+        { key: "cardioTime", label: "Cardio time", value: formatSeconds(t.cardioSeconds), comparison: vsLastWeek(t.cardioSeconds, prev.cardioSeconds, formatSeconds), cardio: true },
         // formatDistance shows "–" for zero.
-        { key: "cardioDistance", label: "Distanse", value: formatDistance(t.cardioMetres), comparison: vsLastWeek(t.cardioMetres, prev.cardioMetres, formatDistance), cardio: true },
+        { key: "cardioDistance", label: "Distance", value: formatDistance(t.cardioMetres), comparison: vsLastWeek(t.cardioMetres, prev.cardioMetres, formatDistance), cardio: true },
         {
           key: "cardioPace",
-          label: "Snitt tempo",
+          label: "Avg pace",
           value: formatPace(t.cardioSeconds, t.cardioMetres) ?? "–",
           comparison: vsLastWeek(paceSecondsPerKm(t.cardioSeconds, t.cardioMetres), paceSecondsPerKm(prev.cardioSeconds, prev.cardioMetres), formatPaceValue, {
             lowerIsBetter: true,
@@ -194,13 +194,16 @@
   });
 
   /** Muscle groups are strength only, so this is always reps and volume. */
-  const muscleGroupMeta = (group: { reps: number; volume: number }): string => `${formatNumber(group.reps)} reps · ${formatVolume(group.volume)}`;
+  const muscleGroupMeta = (group: { reps: number; volume: number }): string => {
+    const repsWord = group.reps === 1 ? "rep" : "reps";
+    return `${formatNumber(group.reps)} ${repsWord} · ${formatVolume(group.volume)}`;
+  };
 
   const trainedGroups = computed(() => week.muscleGroups.value.filter((g) => g.sets > 0));
 
   /**
    * Untrained groups are only worth listing when there's a target to fall short
-   * of — without a goal, "0 sett" is a choice rather than a gap.
+   * of — without a goal, "0 sets" is a choice rather than a gap.
    */
   const untrainedGroups = computed(() => week.muscleGroups.value.filter((g) => g.sets === 0 && g.targetSets > 0));
 
@@ -241,8 +244,8 @@
   <div class="space-y-5 pb-24 md:pb-8">
     <Breadcrumbs
       :breadcrumbs="[
-        { name: 'Økter', path: '/' },
-        { name: 'Ukesmål' },
+        { name: 'Sessions', path: '/' },
+        { name: 'Weekly goals' },
       ]" />
 
     <!-- Header -->
@@ -251,17 +254,17 @@
         <router-link
           to="/"
           class="inline-flex items-center justify-center w-10 h-10 flex-shrink-0 bg-[#3F302A] hover:bg-[#4A3A32] rounded-lg transition-colors"
-          aria-label="Tilbake til økter">
+          aria-label="Back to sessions">
           <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
           </svg>
         </router-link>
 
         <div class="min-w-0">
-          <h1 class="text-2xl font-bold text-white">Uke {{ week.weekNumber.value }}</h1>
+          <h1 class="text-2xl font-bold text-white">Week {{ week.weekNumber.value }}</h1>
           <p class="text-sm text-dark-400 mt-0.5">
             {{ week.weekLabel.value }}
-            <span v-if="week.isCurrentWeek.value" class="text-primary-500 font-medium"> · denne uken</span>
+            <span v-if="week.isCurrentWeek.value" class="text-primary-500 font-medium"> · this week</span>
           </p>
         </div>
       </div>
@@ -269,8 +272,8 @@
       <button
         type="button"
         class="wk-icon-btn"
-        title="Ukesmål og treningsplan"
-        aria-label="Ukesmål og treningsplan"
+        title="Weekly goals and training plan"
+        aria-label="Weekly goals and training plan"
         @click="showSettings = true">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -285,7 +288,7 @@
         type="button"
         class="wk-picker__arrow"
         :disabled="!canGoBack"
-        aria-label="Forrige uke"
+        aria-label="Previous week"
         @click="selectWeek(weekOffset - 1)">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
@@ -308,7 +311,7 @@
         type="button"
         class="wk-picker__arrow"
         :disabled="!canGoForward"
-        aria-label="Neste uke"
+        aria-label="Next week"
         @click="selectWeek(weekOffset + 1)">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
@@ -330,8 +333,8 @@
         class="wk-cta"
         @click="showSettings = true">
         <div class="wk-cta__body">
-          <span class="wk-cta__title">Sett opp ukesmål</span>
-          <span class="wk-cta__desc">Velg treningsplan og mål for sett per muskelgruppe, så ser du hvor du ligger an.</span>
+          <span class="wk-cta__title">Set up weekly goals</span>
+          <span class="wk-cta__desc">Choose a training plan and set goals per muscle group to see how you're doing.</span>
         </div>
         <svg class="w-5 h-5 text-primary-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -345,8 +348,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
         </div>
-        <p class="text-dark-300 text-sm">Ingen fullførte økter denne uken.</p>
-        <router-link v-if="week.isCurrentWeek.value" to="/" class="btn-primary btn-sm mt-3">Start en økt</router-link>
+        <p class="text-dark-300 text-sm">No finished sessions this week.</p>
+        <router-link v-if="week.isCurrentWeek.value" to="/" class="btn-primary btn-sm mt-3">Start a session</router-link>
       </div>
 
       <template v-else>
@@ -367,10 +370,10 @@
         <!-- Strength goal: sets per muscle group, volume per day, then rep ranges -->
         <section v-if="showStrengthPanel" class="wk-card">
           <div class="wk-section-head">
-            <h2 class="wk-section-title">Styrkemål</h2>
-            <span v-if="week.setsGoalProgress.value.hasTarget" class="wk-section-meta">{{ week.setsGoalProgress.value.done }} / {{ week.setsGoalProgress.value.target }} sett</span>
+            <h2 class="wk-section-title">Strength goals</h2>
+            <span v-if="week.setsGoalProgress.value.hasTarget" class="wk-section-meta">{{ week.setsGoalProgress.value.done }} / {{ week.setsGoalProgress.value.target }} {{ setsWord(week.setsGoalProgress.value.target) }}</span>
             <!-- Strength sets only, like the groups below — not the cardio rounds in totals.sets -->
-            <span v-else class="wk-section-meta">{{ week.setsGoalProgress.value.done }} sett</span>
+            <span v-else class="wk-section-meta">{{ week.setsGoalProgress.value.done }} {{ setsWord(week.setsGoalProgress.value.done) }}</span>
           </div>
 
           <div class="mt-3 space-y-2.5">
@@ -380,13 +383,13 @@
                 <span class="wk-mg__name">{{ group.name }}</span>
                 <span class="wk-mg__sets">
                   <template v-if="group.targetSets > 0">
-                    <strong :class="{ 'wk-mg__sets--met': group.isMet }">{{ group.sets }}</strong> / {{ group.targetSets }} sett
+                    <strong :class="{ 'wk-mg__sets--met': group.isMet }">{{ group.sets }}</strong> / {{ group.targetSets }} {{ setsWord(group.targetSets) }}
                     <svg v-if="group.isMet" class="wk-mg__check" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
                     </svg>
                   </template>
                   <template v-else>
-                    <strong>{{ group.sets }}</strong> sett
+                    <strong>{{ group.sets }}</strong> {{ setsWord(group.sets) }}
                   </template>
                 </span>
               </div>
@@ -406,38 +409,38 @@
 
           <!-- Untrained groups: the gaps in the week -->
           <div v-if="untrainedGroups.length > 0" class="wk-untrained">
-            <span class="wk-untrained__label">Ikke trent denne uken</span>
+            <span class="wk-untrained__label">Not trained this week</span>
             <div class="mt-2.5 space-y-2.5">
               <div v-for="group in untrainedGroups" :key="group.name" class="wk-mg wk-mg--muted">
                 <div class="wk-mg__top">
                   <span class="wk-mg__dot" :style="{ backgroundColor: group.color }"></span>
                   <span class="wk-mg__name">{{ group.name }}</span>
-                  <span class="wk-mg__sets"><strong>0</strong> / {{ group.targetSets }} sett</span>
+                  <span class="wk-mg__sets"><strong>0</strong> / {{ group.targetSets }} {{ setsWord(group.targetSets) }}</span>
                 </div>
                 <div class="wk-mg__bar"></div>
               </div>
             </div>
           </div>
 
-          <p v-if="isLoadingExercises" class="wk-note">Laster øvelser…</p>
+          <p v-if="isLoadingExercises" class="wk-note">Loading exercises…</p>
           <p v-else-if="week.unresolvedSets.value > 0" class="wk-note">
-            {{ week.unresolvedSets.value }} sett er ikke fordelt på muskelgruppe — øvelsen finnes ikke lenger i øvelsesbiblioteket.
+            {{ week.unresolvedSets.value }} {{ setsWord(week.unresolvedSets.value) }} without a muscle group — the exercise is no longer in your library.
           </p>
 
           <div v-if="showRepRanges" class="wk-sub">
-            <span class="wk-sub__title">Rep-områder</span>
+            <span class="wk-sub__title">Rep ranges</span>
             <div class="wk-ranges">
               <div class="wk-range">
                 <span class="wk-range__value">{{ week.repRanges.value.strength }} %</span>
-                <span class="wk-range__label">Styrke<br />1–5</span>
+                <span class="wk-range__label">Strength<br />1–5</span>
               </div>
               <div class="wk-range">
                 <span class="wk-range__value">{{ week.repRanges.value.hypertrophy }} %</span>
-                <span class="wk-range__label">Hypertrofi<br />6–12</span>
+                <span class="wk-range__label">Hypertrophy<br />6–12</span>
               </div>
               <div class="wk-range">
                 <span class="wk-range__value">{{ week.repRanges.value.endurance }} %</span>
-                <span class="wk-range__label">Utholdenhet<br />13+</span>
+                <span class="wk-range__label">Endurance<br />13+</span>
               </div>
             </div>
           </div>
@@ -446,7 +449,7 @@
         <!-- Cardio goal: progress toward the goal, then cardio per day -->
         <section v-if="showCardioPanel" class="wk-card">
           <div class="wk-section-head">
-            <h2 class="wk-section-title">Kondisjonsmål</h2>
+            <h2 class="wk-section-title">Cardio goals</h2>
             <span class="wk-section-meta wk-section-meta--cardio">{{ formatDuration(week.cardioGoalProgress.value.minutesDone) }}</span>
           </div>
 
@@ -455,7 +458,7 @@
               <div v-if="week.cardioGoalProgress.value.minutesTarget > 0" class="wk-mg">
                 <div class="wk-mg__top">
                   <span class="wk-mg__dot" style="background-color: #06b6d4"></span>
-                  <span class="wk-mg__name">Tid</span>
+                  <span class="wk-mg__name">Time</span>
                   <span class="wk-mg__sets">
                     <strong :class="{ 'wk-mg__sets--met': week.cardioGoalProgress.value.minutesPct >= 100 }">{{ week.cardioGoalProgress.value.minutesDone }}</strong>
                     / {{ week.cardioGoalProgress.value.minutesTarget }} min
@@ -469,7 +472,7 @@
               <div v-if="week.cardioGoalProgress.value.kmTarget > 0" class="wk-mg">
                 <div class="wk-mg__top">
                   <span class="wk-mg__dot" style="background-color: #06b6d4"></span>
-                  <span class="wk-mg__name">Distanse</span>
+                  <span class="wk-mg__name">Distance</span>
                   <span class="wk-mg__sets">
                     <strong :class="{ 'wk-mg__sets--met': week.cardioGoalProgress.value.kmPct >= 100 }">{{ formatGoalKm(week.cardioGoalProgress.value.kmDone) }}</strong>
                     / {{ formatGoalKm(week.cardioGoalProgress.value.kmTarget) }} {{ units.distance }}
@@ -482,14 +485,14 @@
             </div>
           </template>
           <p v-else class="wk-goal-empty">
-            Ingen kondisjonsmål satt.
-            <button type="button" class="wk-link" @click="showSettings = true">Sett mål</button>
+            No cardio goals set.
+            <button type="button" class="wk-link" @click="showSettings = true">Set goals</button>
           </p>
 
           <div class="wk-daily">
             <div class="wk-daily__head">
-              <span class="wk-daily__name">Kondisjon per dag</span>
-              <span v-if="maxDailyCardio > 0" class="wk-daily__max">maks {{ formatDuration(Math.round(maxDailyCardio / 60)) }}</span>
+              <span class="wk-daily__name">Cardio per day</span>
+              <span v-if="maxDailyCardio > 0" class="wk-daily__max">max {{ formatDuration(Math.round(maxDailyCardio / 60)) }}</span>
             </div>
             <div class="wk-bars">
               <div v-for="day in week.dailyVolume.value" :key="day.dayIdx" class="wk-bar">
@@ -509,7 +512,7 @@
 
         <!-- Sessions this week -->
         <section class="wk-card">
-          <h2 class="wk-section-title">Økter denne uken</h2>
+          <h2 class="wk-section-title">Sessions this week</h2>
           <div class="mt-3 space-y-2">
             <router-link
               v-for="session in week.sessions.value"
@@ -723,7 +726,7 @@
     font-weight: 500;
   }
 
-  /* Cardio borrows the Kondisjon accent so the section reads as its own thing. */
+  /* Cardio borrows the Cardio accent so the section reads as its own thing. */
   .wk-stat--cardio {
     border-color: #06b6d433;
   }

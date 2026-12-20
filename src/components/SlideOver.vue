@@ -15,7 +15,7 @@
           <!-- Header -->
           <div class="flex items-center justify-between px-4 pt-[calc(var(--top-bar)+0.75rem)] pb-3 border-b border-dark-700 sticky top-0 z-40 bg-dark-800">
             <h3 class="text-white font-semibold text-base">{{ title }}</h3>
-            <button type="button" class="text-dark-400 hover:text-white" @click="onClose" aria-label="Lukk">
+            <button type="button" class="text-dark-400 hover:text-white" @click="onClose" aria-label="Close">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
               </svg>

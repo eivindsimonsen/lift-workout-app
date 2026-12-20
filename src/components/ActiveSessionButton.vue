@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { computed, onMounted, onUnmounted, ref } from "vue";
-  import { isCardioExercise } from "@/composables/useSetMetrics";
+  import { isCardioExercise, setsWord } from "@/composables/useSetMetrics";
   import { formatClock, liveExerciseSeconds } from "@/composables/useCardioTimer";
   import type { WorkoutExercise, WorkoutSession } from "@/types/workout";
 
@@ -58,7 +58,13 @@
   const progress = computed(() => (isCardioOnly.value ? 1 : totalSets.value > 0 ? completedSets.value / totalSets.value : 0));
   /** Tints the border, the ring and the live dot. Without a template colour: orange, or cyan for cardio only. */
   const tint = computed(() => props.color ?? (isCardioOnly.value ? "#06b6d4" : "#f97316"));
-  const detail = computed(() => (isCardioOnly.value ? `Aktiv tid ${activeTime.value}` : `${completedSets.value} av ${totalSets.value} sett`));
+  const detail = computed(() => {
+    if (isCardioOnly.value) {
+      return `Active time ${activeTime.value}`;
+    }
+
+    return `${completedSets.value} of ${totalSets.value} ${setsWord(totalSets.value)}`;
+  });
 </script>
 
 <template>
@@ -66,7 +72,7 @@
     :to="`/workout/${session.id}`"
     class="active-tile"
     :style="{ '--tint': tint }"
-    :aria-label="`Fortsett ${session.templateName}, ${detail}`">
+    :aria-label="`Continue ${session.templateName}, ${detail}`">
     <span class="active-tile__ring-wrap" aria-hidden="true">
       <span class="active-tile__ring" :style="{ '--progress': `${Math.round(progress * 100)}%` }"></span>
       <span class="active-tile__live"></span>

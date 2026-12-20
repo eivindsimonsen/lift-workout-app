@@ -73,33 +73,30 @@
   };
 
   const toNextLevelText = (after: LevelProgress): string => {
-    return `${formatNumber(after.xpToNext)} XP til nivå ${after.level + 1}`;
+    return `${formatNumber(after.xpToNext)} XP to level ${after.level + 1}`;
   };
 
   const weeksInRowText = (weeks: number): string => {
-    if (weeks === 1) {
-      return "1 uke på rad";
-    }
-
-    return `${weeks} uker på rad`;
+    return `${weeks}-week streak`;
   };
 
   /** The line under the XP once it's counted: the week goal, the session count, a new level, or what's left. */
   const buildSessionLine = (sessionXp: LevelSessionXp): string => {
     const hasWeekGoal = sessionXp.entries.some((entry) => entry.kind === "weekGoal");
     if (hasWeekGoal) {
-      return `Ukesmålet nådd · ${toNextLevelText(sessionXp.after)}`;
+      return `Weekly goal met · ${toNextLevelText(sessionXp.after)}`;
     }
 
     const streak = thisWeekStreak.value;
     const isSessionCountReached = streak.isReached && streak.sessions === streak.target;
     if (isSessionCountReached) {
-      return `${streak.sessions} av ${streak.target} økter · ${weeksInRowText(streakWeeks.value)}`;
+      const sessionsWord = streak.target === 1 ? "session" : "sessions";
+      return `${streak.sessions} of ${streak.target} ${sessionsWord} · ${weeksInRowText(streakWeeks.value)}`;
     }
 
     const isNewLevel = sessionXp.after.level > sessionXp.before.level;
     if (isNewLevel) {
-      return "Nytt nivå!";
+      return "New level!";
     }
 
     return toNextLevelText(sessionXp.after);
@@ -142,7 +139,7 @@
     }
 
     if (ringLevel.value > levelBefore.value) {
-      return "Nytt nivå!";
+      return "New level!";
     }
 
     return toNextLevelText(progress.value);
@@ -425,7 +422,7 @@
     finish(sessionXp);
   };
 
-  /** «Fortsett» closes, also in the middle of the count. */
+  /** “Continue” closes, also in the middle of the count. */
   const close = () => {
     currentRun += 1;
     clearTimers();
@@ -446,7 +443,7 @@
 
 <template>
   <Transition name="moment">
-    <div v-if="isOpen" ref="overlayEl" class="moment" role="dialog" aria-modal="true" aria-label="XP for økta">
+    <div v-if="isOpen" ref="overlayEl" class="moment" role="dialog" aria-modal="true" aria-label="XP for the session">
       <div class="moment__stage">
         <div class="moment__dial">
           <svg class="moment__ring" viewBox="0 0 200 200" aria-hidden="true">
@@ -469,7 +466,7 @@
               <span :key="ringLevel" class="moment__number">{{ ringLevel }}</span>
             </Transition>
           </div>
-          <span class="moment__level-label">Nivå</span>
+          <span class="moment__level-label">Level</span>
         </div>
 
         <p class="moment__xp">{{ xpText }}</p>
@@ -495,7 +492,7 @@
               <span class="moment__card-icon" aria-hidden="true">{{ achievement.icon }}</span>
 
               <div class="moment__card-text">
-                <span class="moment__card-label">Ny prestasjon</span>
+                <span class="moment__card-label">New achievement</span>
                 <span class="moment__card-title">{{ achievement.title }}</span>
                 <span class="moment__card-desc">{{ achievement.description }}</span>
               </div>
@@ -512,13 +509,13 @@
                 :key="achievement.id"
                 type="button"
                 :class="['moment__dot', { 'moment__dot--active': index === activeCardIndex }]"
-                :aria-label="`Prestasjon ${index + 1} av ${shownCards.length}`"
+                :aria-label="`Achievement ${index + 1} of ${shownCards.length}`"
                 @click="scrollToCard(index)"></button>
             </template>
           </div>
         </div>
 
-        <button type="button" class="moment__continue" @click="close">Fortsett</button>
+        <button type="button" class="moment__continue" @click="close">Continue</button>
       </div>
     </div>
   </Transition>

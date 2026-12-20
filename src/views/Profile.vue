@@ -31,7 +31,7 @@
   const bodyweightInput = ref("");
   /** The body weight in kg, as stored in user_metadata.bodyweight. The field only shows it, so kg ↔ lbs never changes it. */
   const bodyweightKg = ref<number | null>(null);
-  /** The units chosen in the form; saved with «Lagre endringer». */
+  /** The units chosen in the form; saved with “Save changes”. */
   const draftUnits = ref<UnitPreferences>({ ...units.value });
   const currentPassword = ref("");
   const newPassword = ref("");
@@ -44,7 +44,7 @@
   const subscriptionType = ref("free");
   const subscriptionStatus = ref("active");
 
-  const subscriptionOptions = [{ value: "free", label: "Gratis", description: "Grunnleggende funksjoner" }];
+  const subscriptionOptions = [{ value: "free", label: "Free", description: "Basic features" }];
 
   const currentSubscription = computed(() => subscriptionOptions.find((option) => option.value === subscriptionType.value) || subscriptionOptions[0]);
 
@@ -63,7 +63,7 @@
     return (parts.length >= 2 ? parts[0][0] + parts[1][0] : name.substring(0, 2)).toUpperCase();
   });
 
-  const displayName = computed(() => currentUser.value?.user_metadata?.name || "Profil");
+  const displayName = computed(() => currentUser.value?.user_metadata?.name || "Profile");
 
   // ---------------------------------------------------------------------------
   // Units
@@ -128,10 +128,10 @@
     if (unit === "lbs") {
       const min = Math.ceil(toWeightUnit(BODYWEIGHT_MIN_KG, "lbs"));
       const max = Math.floor(toWeightUnit(BODYWEIGHT_MAX_KG, "lbs"));
-      return `Kroppsvekt må være mellom ${min} og ${max} lbs`;
+      return `Bodyweight must be between ${min} and ${max} lbs`;
     }
 
-    return `Kroppsvekt må være mellom ${BODYWEIGHT_MIN_KG} og ${BODYWEIGHT_MAX_KG} kg`;
+    return `Bodyweight must be between ${BODYWEIGHT_MIN_KG} and ${BODYWEIGHT_MAX_KG} kg`;
   };
 
   // ---------------------------------------------------------------------------
@@ -183,7 +183,7 @@
       const hasUnitsChange = !isSameUnits(draftUnits.value, units.value);
 
       if (!hasNameChange && !hasPhoneChange && !hasBodyweightChange && !hasEmailChange && !hasUnitsChange) {
-        showWarning("Ingen endringer å oppdatere");
+        showWarning("No changes to save");
         return;
       }
 
@@ -197,7 +197,7 @@
         const { error: authError } = await supabase.auth.updateUser({ data: metadata });
         if (authError) {
           console.error("Error updating auth user metadata:", authError);
-          handleAuthError({ message: "Kunne ikke oppdatere profilen i Supabase Auth" });
+          handleAuthError({ message: "Couldn't update your profile. Try again." });
           return;
         }
 
@@ -218,15 +218,15 @@
         const { error: emailError } = await supabase.auth.updateUser({ email: currentEmail });
         if (emailError) {
           console.error("Error updating auth email:", emailError);
-          handleAuthError({ message: "Kunne ikke oppdatere e-postadresse. Prøv igjen senere." });
+          handleAuthError({ message: "Couldn't update your email address. Try again later." });
           return;
         }
       }
 
       if (hasEmailChange) {
-        showSuccess("Profil oppdatert! Sjekk din nye e-postadresse for verifiseringslenke. E-postadressen vil bli oppdatert etter verifisering.");
+        showSuccess("Profile updated! Check your new email address for a confirmation link. The address changes once you confirm it.");
       } else {
-        showSuccess("Profil oppdatert!");
+        showSuccess("Profile updated!");
       }
 
       await initializeProfileData();
@@ -248,15 +248,15 @@
     const user = workoutData.currentUser.value;
 
     if (!newPassword.value.trim()) {
-      showError("Skriv inn nytt passord");
+      showError("Enter a new password");
       return;
     }
     if (newPassword.value !== confirmPassword.value) {
-      handleAuthError({ message: "Nye passord matcher ikke" });
+      handleAuthError({ message: "The new passwords don't match" });
       return;
     }
     if (!currentPassword.value.trim()) {
-      handleAuthError({ message: "Du må oppgi nåværende passord for å endre passord" });
+      handleAuthError({ message: "Enter your current password to change it" });
       return;
     }
 
@@ -264,7 +264,7 @@
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email: user.email!, password: currentPassword.value });
       if (signInError) {
-        handleAuthError({ message: "Nåværende passord er feil" });
+        handleAuthError({ message: "The current password is incorrect" });
         return;
       }
 
@@ -274,7 +274,7 @@
         return;
       }
 
-      showSuccess("Passord oppdatert!");
+      showSuccess("Password updated!");
       currentPassword.value = "";
       newPassword.value = "";
       confirmPassword.value = "";
@@ -325,25 +325,25 @@
     <template v-else>
       <!-- Personal information -->
       <section class="pf-panel">
-        <h2 class="pf-section-title">Personlig informasjon</h2>
+        <h2 class="pf-section-title">Personal information</h2>
 
         <div class="pf-fields">
           <label class="pf-field">
-            <span class="pf-label">Navn</span>
-            <input v-model="profileName" type="text" required autocomplete="name" class="input-field w-full" placeholder="Ditt navn" />
+            <span class="pf-label">Name</span>
+            <input v-model="profileName" type="text" required autocomplete="name" class="input-field w-full" placeholder="Your name" />
           </label>
           <label class="pf-field">
-            <span class="pf-label">E-post</span>
-            <input v-model="profileEmail" type="email" autocomplete="email" class="input-field w-full" placeholder="din@email.com" />
-            <span class="pf-hint">Endringen trer i kraft når du har bekreftet den nye adressen.</span>
+            <span class="pf-label">Email</span>
+            <input v-model="profileEmail" type="email" autocomplete="email" class="input-field w-full" placeholder="you@example.com" />
+            <span class="pf-hint">The change takes effect once you confirm the new address.</span>
           </label>
           <label class="pf-field">
-            <span class="pf-label">Mobilnummer <span class="pf-label__soft">valgfritt</span></span>
-            <input v-model="phoneNumber" type="tel" autocomplete="tel" class="input-field w-full" placeholder="+47 123 45 678" />
-            <span class="pf-hint">Brukes for gjenoppretting av konto.</span>
+            <span class="pf-label">Phone number <span class="pf-label__soft">optional</span></span>
+            <input v-model="phoneNumber" type="tel" autocomplete="tel" class="input-field w-full" placeholder="+1 555 123 4567" />
+            <span class="pf-hint">Used for account recovery.</span>
           </label>
           <div class="pf-field">
-            <label class="pf-label" for="pf-bodyweight">Kroppsvekt <span class="pf-label__soft">valgfritt</span></label>
+            <label class="pf-label" for="pf-bodyweight">Bodyweight <span class="pf-label__soft">optional</span></label>
             <!-- kg/lbs here is the weight unit for the whole app, not just the body weight -->
             <div class="pf-unit-field">
               <input
@@ -352,9 +352,9 @@
                 type="text"
                 inputmode="decimal"
                 class="input-field w-full"
-                :placeholder="draftUnits.weight === 'lbs' ? 'f.eks. 182' : 'f.eks. 82.5'"
+                :placeholder="draftUnits.weight === 'lbs' ? 'e.g. 182' : 'e.g. 82.5'"
                 @input="onBodyweightInput" />
-              <div class="pf-seg" role="group" aria-label="Vektenhet">
+              <div class="pf-seg" role="group" aria-label="Weight unit">
                 <button
                   v-for="unit in WEIGHT_UNITS"
                   :key="unit"
@@ -367,12 +367,12 @@
                 </button>
               </div>
             </div>
-            <span class="pf-hint">Legges til i volumet på øvelser du logger med «+ kroppsvekt», som dips og pull-ups.</span>
+            <span class="pf-hint">Added to the volume of exercises you log with “+&nbsp;bodyweight”, like dips and pull-ups.</span>
           </div>
           <div class="pf-field">
             <div class="pf-unit-row">
-              <span class="pf-label">Distanse</span>
-              <div class="pf-seg" role="group" aria-label="Distanse">
+              <span class="pf-label">Distance</span>
+              <div class="pf-seg" role="group" aria-label="Distance">
                 <button
                   v-for="unit in DISTANCE_UNITS"
                   :key="unit"
@@ -386,8 +386,8 @@
               </div>
             </div>
             <div class="pf-unit-row">
-              <span class="pf-label">Datoformat</span>
-              <div class="pf-seg" role="group" aria-label="Datoformat">
+              <span class="pf-label">Date format</span>
+              <div class="pf-seg" role="group" aria-label="Date format">
                 <button
                   v-for="dateFormat in DATE_FORMATS"
                   :key="dateFormat"
@@ -410,29 +410,29 @@
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
-              Lagrer…
+              Saving…
             </span>
-            <span v-else>Lagre endringer</span>
+            <span v-else>Save changes</span>
           </button>
         </div>
       </section>
 
       <!-- Password -->
       <section class="pf-panel">
-        <h2 class="pf-section-title">Passord</h2>
+        <h2 class="pf-section-title">Password</h2>
 
         <div class="pf-fields">
           <label class="pf-field pf-field--wide">
-            <span class="pf-label">Nåværende passord</span>
-            <input v-model="currentPassword" type="password" autocomplete="current-password" class="input-field w-full" placeholder="Ditt nåværende passord" />
+            <span class="pf-label">Current password</span>
+            <input v-model="currentPassword" type="password" autocomplete="current-password" class="input-field w-full" placeholder="Your current password" />
           </label>
           <label class="pf-field">
-            <span class="pf-label">Nytt passord</span>
-            <input v-model="newPassword" type="password" autocomplete="new-password" class="input-field w-full" placeholder="Ditt nye passord" />
+            <span class="pf-label">New password</span>
+            <input v-model="newPassword" type="password" autocomplete="new-password" class="input-field w-full" placeholder="Your new password" />
           </label>
           <label class="pf-field">
-            <span class="pf-label">Bekreft nytt passord</span>
-            <input v-model="confirmPassword" type="password" autocomplete="new-password" class="input-field w-full" placeholder="Gjenta det nye passordet" />
+            <span class="pf-label">Confirm new password</span>
+            <input v-model="confirmPassword" type="password" autocomplete="new-password" class="input-field w-full" placeholder="Repeat the new password" />
           </label>
         </div>
 
@@ -443,23 +443,23 @@
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
-              Oppdaterer…
+              Updating…
             </span>
-            <span v-else>Oppdater passord</span>
+            <span v-else>Update password</span>
           </button>
         </div>
       </section>
 
       <!-- Subscription — visual only for now -->
       <section class="pf-panel">
-        <h2 class="pf-section-title">Abonnement</h2>
+        <h2 class="pf-section-title">Subscription</h2>
         <div class="pf-plan">
           <div class="min-w-0">
             <p class="pf-plan__name">{{ currentSubscription.label }}</p>
             <p class="pf-plan__desc">{{ currentSubscription.description }}</p>
           </div>
           <span class="pf-status" :class="{ 'pf-status--inactive': subscriptionStatus !== 'active' }">
-            {{ subscriptionStatus === "active" ? "Aktiv" : "Inaktiv" }}
+            {{ subscriptionStatus === "active" ? "Active" : "Inactive" }}
           </span>
         </div>
       </section>
@@ -470,7 +470,7 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
           </svg>
-          Logg ut
+          Sign out
         </button>
       </div>
     </template>

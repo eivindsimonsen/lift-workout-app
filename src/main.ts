@@ -8,7 +8,7 @@ import { useHybridData } from "@/composables/useHybridData";
 import { initSupabase } from "@/composables/useSupabase";
 
 async function bootstrap() {
-  // The one Supabase client; where it keeps the session follows «Husk meg» (see useSupabase)
+  // The one Supabase client; where it keeps the session follows “Remember me” (see useSupabase)
   initSupabase();
 
   const app = createApp(App);

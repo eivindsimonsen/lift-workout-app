@@ -22,7 +22,7 @@ export type LevelSessionXp = SessionLevelXp & {
 
 export type { LevelWeekXp };
 
-/** Weeks in the «XP per uke» chart, the current one included. */
+/** Weeks in the “XP per week” chart, the current one included. */
 const CHART_WEEKS = 12;
 
 /**

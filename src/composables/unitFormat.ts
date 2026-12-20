@@ -90,7 +90,11 @@ export const formatNumber = (value: number, units: UnitPreferences, maximumFract
 
 /** Same options as `Intl.DateTimeFormat`; en-US gives a 12-hour clock by itself. */
 export const formatDate = (date: Date | string | number, units: UnitPreferences, options: Intl.DateTimeFormatOptions): string => {
-  const format = new Intl.DateTimeFormat(localeOf(units), options);
+  // A 24-hour clock reads 09:05; a 12-hour one reads 9:05 AM
+  const isTwentyFourHour = units.dateFormat === "uk" && options.hour === "numeric";
+  const clockOptions: Intl.DateTimeFormatOptions = isTwentyFourHour ? { ...options, hour: "2-digit" } : options;
+
+  const format = new Intl.DateTimeFormat(localeOf(units), clockOptions);
   return format.format(new Date(date));
 };
 

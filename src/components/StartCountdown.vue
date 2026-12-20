@@ -18,9 +18,9 @@
   };
 
   const STEPS: CountdownStep[] = [
-    { number: 3, word: "Fokus!", subtext: "Konsentrer deg om formen" },
-    { number: 2, word: "Nesten der!", subtext: "Gjør deg klar til å løfte" },
-    { number: 1, word: "Løft!", subtext: "La oss gjøre dette!" },
+    { number: 3, word: "Focus!", subtext: "Think about your form" },
+    { number: 2, word: "Almost there!", subtext: "Get ready to lift" },
+    { number: 1, word: "Lift!", subtext: "Let's do this!" },
   ];
 
   const STEP_MS = 1000;
@@ -141,7 +141,7 @@
 
     await wait(STEP_MS);
 
-    // On a slow network the ring stays full on «1» until the session is there
+    // On a slow network the ring stays full on “1” until the session is there
     const sessionId = await request;
     if (isStale() || !sessionId) {
       return;
@@ -151,7 +151,7 @@
     vibrate([100, 50, 100]);
     await wait(LIFT_MS);
 
-    // On its way to the workout page: «Avbryt» can no longer remove the session
+    // On its way to the workout page: “Cancel” can no longer remove the session
     sessionRequest = null;
     await router.push(`/workout/${sessionId}`);
     await nextTick();
@@ -169,10 +169,10 @@
     close();
 
     vibrate([200, 100, 200]);
-    alert("Kunne ikke starte økt. Prøv igjen.");
+    alert("Couldn't start the session. Try again.");
   };
 
-  /** «Avbryt» removes the session again, also when it's still being created. */
+  /** “Cancel” removes the session again, also when it's still being created. */
   const cancel = () => {
     currentRun += 1;
     close();
@@ -215,7 +215,7 @@
       :style="overlayStyle"
       role="dialog"
       aria-modal="true"
-      aria-label="Økta starter"
+      aria-label="Session starting"
     >
       <div class="countdown__stage">
         <div class="countdown__dial">
@@ -240,7 +240,7 @@
           </Transition>
         </div>
 
-        <button type="button" class="countdown__cancel" @click="cancel">Avbryt</button>
+        <button type="button" class="countdown__cancel" @click="cancel">Cancel</button>
       </div>
     </div>
   </Transition>

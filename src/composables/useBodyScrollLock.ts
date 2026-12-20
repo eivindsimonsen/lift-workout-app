@@ -17,7 +17,7 @@ import { onBeforeUnmount, watch, type Ref } from "vue";
  * sideways (the row of achievement cards) is let through too.
  *
  * The body lock is counted across every caller, so a panel that opens as
- * another closes in the same tick (the exercise sheet → the «!» panel) never
+ * another closes in the same tick (the exercise sheet → the “!” panel) never
  * leaves the page unlocked, or locked for good.
  */
 

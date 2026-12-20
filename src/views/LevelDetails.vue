@@ -28,7 +28,7 @@
     return `+${formatNumber(value)}`;
   };
 
-  const totalXpText = computed(() => `${formatNumber(progress.value.totalXp)} XP totalt`);
+  const totalXpText = computed(() => `${formatNumber(progress.value.totalXp)} XP total`);
 
   // Two lines, so the text never breaks in the middle on a narrow phone
   const levelProgressText = computed(() => {
@@ -38,7 +38,7 @@
 
   const levelRemainingText = computed(() => {
     const { xpToNext, level } = progress.value;
-    return `${formatNumber(xpToNext)} XP til nivå ${level + 1}`;
+    return `${formatNumber(xpToNext)} XP to level ${level + 1}`;
   });
 
   const earnedCount = computed(() => {
@@ -55,35 +55,35 @@
 
   const xpRuleRows = computed<LevelXpRuleRow[]>(() => [
     {
-      label: "Fullført økt",
+      label: "Session completed",
       value: formatPlus(LEVEL_XP_RULES.session),
     },
     {
-      label: "Hvert minutt av økta",
+      label: "Every minute of the session",
       value: formatPlus(LEVEL_XP_RULES.perSessionMinute),
     },
     {
-      label: "Hvert sett",
+      label: "Every set",
       value: formatPlus(LEVEL_XP_RULES.perStrengthSet),
     },
     {
-      label: "Hvert minutt kondisjon",
+      label: "Every minute of cardio",
       value: formatPlus(LEVEL_XP_RULES.perCardioMinute),
     },
     {
-      label: "Ny rekord",
+      label: "New record",
       value: formatPlus(LEVEL_XP_RULES.record),
     },
     {
-      label: "Hvert delmål i ukesmålet",
+      label: "Every part of the weekly goal",
       value: formatPlus(LEVEL_XP_RULES.perTargetMet),
     },
     {
-      label: "Hele ukesmålet",
-      value: `${formatPlus(LEVEL_XP_RULES.perGoalSet)} per sett i målet`,
+      label: "Whole weekly goal",
+      value: `${formatPlus(LEVEL_XP_RULES.perGoalSet)} per goal set`,
     },
     {
-      label: "Prestasjon",
+      label: "Achievement",
       value: achievementXpRange.value,
     },
   ]);
@@ -93,8 +93,8 @@
   <div class="space-y-5 pb-24 md:pb-8">
     <Breadcrumbs
       :breadcrumbs="[
-        { name: 'Økter', path: '/' },
-        { name: 'Nivå' },
+        { name: 'Sessions', path: '/' },
+        { name: 'Level' },
       ]" />
 
     <!-- Header -->
@@ -102,14 +102,14 @@
       <router-link
         to="/"
         class="inline-flex items-center justify-center w-10 h-10 flex-shrink-0 bg-[#3F302A] hover:bg-[#4A3A32] rounded-lg transition-colors"
-        aria-label="Tilbake til økter">
+        aria-label="Back to sessions">
         <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
         </svg>
       </router-link>
 
       <div class="min-w-0">
-        <h1 class="lv-title">Nivå</h1>
+        <h1 class="lv-title">Level</h1>
         <p v-if="ready" :class="['lv-meta', { 'fade-in': isFadeIn }]">
           <span>{{ totalXpText }}</span>
         </p>
@@ -125,7 +125,7 @@
         <LevelRing :share="progress.share" size="hero" :label="String(progress.level)" />
 
         <div class="lv-level__text">
-          <p class="lv-level__name">Nivå {{ progress.level }}</p>
+          <p class="lv-level__name">Level {{ progress.level }}</p>
           <p class="lv-level__title">{{ progress.title }}</p>
           <p class="lv-level__progress">{{ levelProgressText }}</p>
           <p class="lv-level__remaining">{{ levelRemainingText }}</p>
@@ -144,7 +144,7 @@
 
       <dl class="lv-stats lv-divider">
         <div class="lv-stat">
-          <dt>Denne uka</dt>
+          <dt>This week</dt>
           <dd v-if="ready" :class="{ 'fade-in': isFadeIn }">
             {{ formatNumber(thisWeekXp) }}
             <span class="lv-stat__unit">XP</span>
@@ -155,7 +155,7 @@
         </div>
 
         <div class="lv-stat">
-          <dt>Snitt per uke</dt>
+          <dt>Avg per week</dt>
           <dd v-if="ready" :class="{ 'fade-in': isFadeIn }">
             {{ formatNumber(averageWeekXp) }}
             <span class="lv-stat__unit">XP</span>
@@ -178,8 +178,8 @@
     <!-- Achievements -->
     <section class="lv-panel">
       <div class="lv-section-head">
-        <h2 class="lv-section-title">Prestasjoner</h2>
-        <span v-if="ready" class="lv-section-meta">{{ earnedCount }} av {{ achievements.length }}</span>
+        <h2 class="lv-section-title">Achievements</h2>
+        <span v-if="ready" class="lv-section-meta">{{ earnedCount }} of {{ achievements.length }}</span>
       </div>
 
       <LevelAchievementList v-if="ready" :class="{ 'fade-in': isFadeIn }" :achievements="achievements" />
@@ -196,7 +196,7 @@
 
     <!-- How XP is earned -->
     <section class="lv-panel">
-      <h2 class="lv-section-title">Slik får du XP</h2>
+      <h2 class="lv-section-title">How you earn XP</h2>
 
       <ul class="lv-rules">
         <li v-for="rule in xpRuleRows" :key="rule.label" class="lv-rule">

@@ -45,7 +45,7 @@
   /** Lets the user reveal the set targets on an otherwise cardio-only setup. */
   const showStrengthSets = ref(false);
 
-  /** Working copy — nothing is persisted until the user hits "Lagre". */
+  /** Working copy — nothing is persisted until the user hits "Save". */
   const draft = ref<TrainingGoals>({ planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 } });
 
   const cloneGoals = (source: TrainingGoals): TrainingGoals => ({
@@ -85,7 +85,7 @@
     () => showStrengthSets.value || totalTargetSets.value > 0 || !hasCardioTarget.value,
   );
 
-  const activePlanName = computed(() => TRAINING_PLANS.find((p) => p.id === draft.value.planId)?.name ?? "Ingen plan valgt");
+  const activePlanName = computed(() => TRAINING_PLANS.find((p) => p.id === draft.value.planId)?.name ?? "No plan chosen");
 
   /** After the week's first session, changes wait for next Monday (the same rule as planGoalSave). */
   const isChangeDeferred = computed(() => {
@@ -125,18 +125,18 @@
       return "";
     }
 
-    const monday = `mandag (uke ${nextWeekNumber.value})`;
+    const monday = `Monday (week ${nextWeekNumber.value})`;
     const isTurningOnStreak = goals.value.sessionsPerWeek === 0 && draft.value.sessionsPerWeek > 0;
 
     if (!isTurningOnStreak) {
-      return `Du har trent denne uka, så endringene gjelder fra ${monday}.`;
+      return `You've trained this week, so the changes apply from ${monday}.`;
     }
 
     if (!hasTargetChanges.value) {
-      return "Antall økter per uke gjelder med en gang.";
+      return "Sessions per week applies right away.";
     }
 
-    return `Antall økter per uke gjelder med en gang. Resten gjelder fra ${monday}, siden du har trent denne uka.`;
+    return `Sessions per week applies right away. The rest applies from ${monday}, since you've trained this week.`;
   });
 
   const getSets = (groupId: StrengthMuscleGroupId): number => draft.value.setsPerMuscleGroup[groupId] ?? 0;
@@ -192,7 +192,7 @@
     markCustom();
   };
 
-  const distanceGoalLabel = computed(() => (units.value.distance === "mi" ? "Miles" : "Kilometer"));
+  const distanceGoalLabel = computed(() => (units.value.distance === "mi" ? "Miles" : "Kilometers"));
 
   const distanceGoalText = computed(() => {
     const km = draft.value.cardio.kilometresPerWeek;
@@ -214,7 +214,7 @@
     draft.value = buildFromPlan(planId);
   };
 
-  /** Turns goal tracking off entirely — the home page then offers «Sett opp» instead of the streak, and the Ukesmål page shows plain totals. */
+  /** Turns goal tracking off entirely — the home page then offers “Set up” instead of the streak, and the Weekly goals page shows plain totals. */
   const clearGoals = () => {
     draft.value = { planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 } };
   };
@@ -234,13 +234,13 @@
 <template>
   <SlideOver
     :is-open="props.visible"
-    title="Ukesmål"
+    title="Weekly goals"
     @close="close">
     <div class="space-y-6">
       <!-- Plan picker -->
       <section>
-        <h4 class="goals__heading">Treningsplan</h4>
-        <p class="goals__hint">Velg planen du kjører, så fylles anbefalte settmål inn automatisk.</p>
+        <h4 class="goals__heading">Training plan</h4>
+        <p class="goals__hint">Choose the plan you follow, and the recommended set goals fill in automatically.</p>
 
         <div class="mt-3 space-y-2">
           <button
@@ -270,15 +270,15 @@
 
       <!-- Sessions per week -->
       <section>
-        <h4 class="goals__heading">Økter per uke</h4>
+        <h4 class="goals__heading">Sessions per week</h4>
         <div class="goals__row mt-3">
-          <span class="goals__row-label">Mål</span>
+          <span class="goals__row-label">Goal</span>
           <div class="goals__stepper">
             <button
               type="button"
               class="goals__step-btn"
               :disabled="draft.sessionsPerWeek <= 0"
-              aria-label="Færre økter"
+              aria-label="Fewer sessions"
               @click="adjustSessions(-1)">
               −
             </button>
@@ -287,7 +287,7 @@
               type="button"
               class="goals__step-btn"
               :disabled="draft.sessionsPerWeek >= MAX_SESSIONS"
-              aria-label="Flere økter"
+              aria-label="More sessions"
               @click="adjustSessions(1)">
               +
             </button>
@@ -298,10 +298,10 @@
       <!-- Sets per muscle group — hidden for a cardio-only setup -->
       <section v-if="strengthSectionVisible">
         <div class="flex items-baseline justify-between">
-          <h4 class="goals__heading">Sett per uke</h4>
-          <span class="goals__total">{{ totalTargetSets }} totalt</span>
+          <h4 class="goals__heading">Sets per week</h4>
+          <span class="goals__total">{{ totalTargetSets }} total</span>
         </div>
-        <p class="goals__hint">10–20 sett i uka per muskelgruppe er et vanlig utgangspunkt for muskelvekst.</p>
+        <p class="goals__hint">10–20 sets a week per muscle group is a common starting point for muscle growth.</p>
 
         <div class="mt-3 space-y-2">
           <div
@@ -317,7 +317,7 @@
                 type="button"
                 class="goals__step-btn"
                 :disabled="getSets(groupId) <= 0"
-                :aria-label="`Færre sett for ${getMuscleGroupLabel(groupId)}`"
+                :aria-label="`Fewer sets for ${getMuscleGroupLabel(groupId)}`"
                 @click="adjustSets(groupId, -1)">
                 −
               </button>
@@ -326,7 +326,7 @@
                 type="button"
                 class="goals__step-btn"
                 :disabled="getSets(groupId) >= MAX_SETS"
-                :aria-label="`Flere sett for ${getMuscleGroupLabel(groupId)}`"
+                :aria-label="`More sets for ${getMuscleGroupLabel(groupId)}`"
                 @click="adjustSets(groupId, 1)">
                 +
               </button>
@@ -340,26 +340,26 @@
         type="button"
         class="goals__link"
         @click="showStrengthSets = true">
-        + Legg til styrkemål
+        + Add strength goal
       </button>
 
       <!-- Cardio goals -->
       <section>
-        <h4 class="goals__heading">Kondisjon per uke</h4>
-        <p class="goals__hint">Måles i tid og distanse. La stå på null om du ikke trener kondisjon.</p>
+        <h4 class="goals__heading">Cardio per week</h4>
+        <p class="goals__hint">Measured in time and distance. Leave at zero if you don't do cardio.</p>
 
         <div class="mt-3 space-y-2">
           <div class="goals__row">
             <span
               class="goals__dot"
               :style="{ backgroundColor: getMuscleGroupColor(CARDIO_MUSCLE_GROUP_ID) }"></span>
-            <span class="goals__row-label">Minutter</span>
+            <span class="goals__row-label">Minutes</span>
             <div class="goals__stepper">
               <button
                 type="button"
                 class="goals__step-btn"
                 :disabled="draft.cardio.minutesPerWeek <= 0"
-                aria-label="Færre minutter"
+                aria-label="Fewer minutes"
                 @click="adjustCardioMinutes(-10)">
                 −
               </button>
@@ -368,7 +368,7 @@
                 type="button"
                 class="goals__step-btn"
                 :disabled="draft.cardio.minutesPerWeek >= MAX_CARDIO_MINUTES"
-                aria-label="Flere minutter"
+                aria-label="More minutes"
                 @click="adjustCardioMinutes(10)">
                 +
               </button>
@@ -385,7 +385,7 @@
                 type="button"
                 class="goals__step-btn"
                 :disabled="draft.cardio.kilometresPerWeek <= 0"
-                :aria-label="`Færre ${distanceGoalLabel.toLowerCase()}`"
+                :aria-label="`Fewer ${distanceGoalLabel.toLowerCase()}`"
                 @click="adjustCardioDistance(-1)">
                 −
               </button>
@@ -394,7 +394,7 @@
                 type="button"
                 class="goals__step-btn"
                 :disabled="!canIncreaseDistance"
-                :aria-label="`Flere ${distanceGoalLabel.toLowerCase()}`"
+                :aria-label="`More ${distanceGoalLabel.toLowerCase()}`"
                 @click="adjustCardioDistance(1)">
                 +
               </button>
@@ -409,14 +409,14 @@
           type="button"
           class="goals__link"
           @click="resetToPlanDefaults">
-          Tilbakestill til {{ activePlanName }}
+          Reset to {{ activePlanName }}
         </button>
         <button
           v-if="hasAnyTarget"
           type="button"
           class="goals__link goals__link--muted"
           @click="clearGoals">
-          Fjern mål
+          Remove goals
         </button>
       </section>
     </div>
@@ -428,14 +428,14 @@
           type="button"
           class="btn-secondary flex-1"
           @click="close">
-          Avbryt
+          Cancel
         </button>
         <button
           type="button"
           class="btn-primary flex-1"
           :disabled="isSaving"
           @click="save">
-          {{ isSaving ? "Lagrer…" : "Lagre" }}
+          {{ isSaving ? "Saving…" : "Save" }}
         </button>
       </div>
     </template>

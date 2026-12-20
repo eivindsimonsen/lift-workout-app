@@ -1199,7 +1199,7 @@ const createSupabaseData = () => {
       return session;
     } catch (e) {
       console.error("Error in startWorkoutSession:", e);
-      showError("Kunne ikke starte treningsøkt. Prøv igjen.");
+      showError("Couldn't start the session. Try again.");
       return null;
     }
   };
@@ -1340,7 +1340,7 @@ const createSupabaseData = () => {
     } catch (e) {
       console.error("Error in markSessionAsActive:", e);
       const { showError } = useErrorHandler();
-      showError("Kunne ikke aktivere treningsøkt. Prøv igjen.");
+      showError("Couldn't reopen the session. Try again.");
     } finally {
       await refreshPendingChangesCount();
     }

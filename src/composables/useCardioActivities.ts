@@ -50,10 +50,10 @@ export const EFFORT_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 /** Bands follow the usual perceived-exertion scale used by running apps. */
 export const effortLabel = (effort: number): string => {
-  if (effort <= 3) return "Lett";
-  if (effort <= 6) return "Moderat";
+  if (effort <= 3) return "Easy";
+  if (effort <= 6) return "Moderate";
   if (effort <= 8) return "Hard";
-  return "Maks";
+  return "Max";
 };
 
 /** "7/10 · Hard". */
@@ -118,7 +118,7 @@ export const collectCardioActivities = (sessions: WorkoutSession[]): CardioActiv
 };
 
 /**
- * Accumulated time for totals: "45 min", "3 t 5 min". A single activity reads
+ * Accumulated time for totals: "45 min", "3 hr 5 min". A single activity reads
  * better as a clock ("1:32:10"); a week's or a year's worth doesn't.
  */
 export const formatTotalTime = (seconds: number): string => {
@@ -126,7 +126,7 @@ export const formatTotalTime = (seconds: number): string => {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   if (hours === 0) return `${minutes} min`;
-  return minutes === 0 ? `${hours} t` : `${hours} t ${minutes} min`;
+  return minutes === 0 ? `${hours} hr` : `${hours} hr ${minutes} min`;
 };
 
 /** Pace over the rounds that have a distance, in `units.distance` — time without one would skew it. */

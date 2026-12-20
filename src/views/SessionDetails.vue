@@ -40,7 +40,7 @@
       day: "numeric",
       month: "short",
       ...(sameYear ? {} : { year: "numeric" }),
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
     });
   };
@@ -125,8 +125,8 @@
         volume,
         share: Math.round((volume / totalVolume) * 100),
         isPR,
-        // +2.5 in the set's own unit, so lbs and body weight read right ("KV + 2.5 kg", "46.5 kg").
-        nextHint: topReps >= 5 ? setWeightText({ ...top, weight: (Number(top.weight) || 0) + 2.5 }) : `${setWeightText(top)} og +1 rep`,
+        // +2.5 in the set's own unit, so lbs and body weight read right ("BW + 2.5 kg", "46.5 kg").
+        nextHint: topReps >= 5 ? setWeightText({ ...top, weight: (Number(top.weight) || 0) + 2.5 }) : `${setWeightText(top)} and +1 rep`,
       };
     });
   });
@@ -160,7 +160,7 @@
     });
 
     // Most sets first; equal counts by name, so the order is the same every time
-    return rows.sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "no"));
+    return rows.sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "en"));
   });
 
   /** Share of sets in each rep range. */
@@ -177,9 +177,9 @@
     const total = counts.strength + counts.hypertrophy + counts.endurance || 1;
     const pct = (n: number) => Math.round((n / total) * 100);
     return [
-      { key: "strength", label: "Styrke", range: "1–5", pct: pct(counts.strength) },
-      { key: "hypertrophy", label: "Hypertrofi", range: "6–12", pct: pct(counts.hypertrophy) },
-      { key: "endurance", label: "Utholdenhet", range: "13+", pct: pct(counts.endurance) },
+      { key: "strength", label: "Strength", range: "1–5", pct: pct(counts.strength) },
+      { key: "hypertrophy", label: "Hypertrophy", range: "6–12", pct: pct(counts.hypertrophy) },
+      { key: "endurance", label: "Endurance", range: "13+", pct: pct(counts.endurance) },
     ];
   });
 
@@ -204,13 +204,13 @@
 
   const deleteSession = async () => {
     if (!session.value) return;
-    if (!confirm("Er du sikker på at du vil slette denne økten?")) return;
+    if (!confirm("Delete this session? This can't be undone.")) return;
     try {
       await workoutData.deleteWorkoutSession(session.value.id);
       router.push("/history");
     } catch (error) {
       console.error("Failed to delete session:", error);
-      alert("Kunne ikke slette økten. Prøv igjen.");
+      alert("Couldn't delete the session. Try again.");
     }
   };
 
@@ -310,8 +310,8 @@
   <div class="space-y-5 pb-24 md:pb-8">
     <Breadcrumbs
       :breadcrumbs="[
-        { name: 'Historikk', path: '/history' },
-        { name: 'Økt Detaljer' },
+        { name: 'History', path: '/history' },
+        { name: 'Session details' },
       ]" />
 
     <!-- Header: what, when and how long — no card around it -->
@@ -319,14 +319,14 @@
       <router-link
         to="/history"
         class="inline-flex items-center justify-center w-10 h-10 flex-shrink-0 bg-[#3F302A] hover:bg-[#4A3A32] rounded-lg transition-colors"
-        aria-label="Tilbake til historikk">
+        aria-label="Back to history">
         <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
         </svg>
       </router-link>
 
       <div class="min-w-0">
-        <h1 class="sd-title">{{ session?.templateName ?? "Økt Detaljer" }}</h1>
+        <h1 class="sd-title">{{ session?.templateName ?? "Session details" }}</h1>
         <p v-if="session" class="sd-meta">
           <span>{{ formatDate(session.date) }}</span>
           <span>{{ formatTotalTime(session.duration * 60) }}</span>
@@ -336,8 +336,8 @@
 
     <!-- Not found -->
     <div v-if="!session && !isHydrating" class="sd-panel sd-empty">
-      <p class="text-dark-300 text-sm">Økt ikke funnet.</p>
-      <router-link to="/history" class="btn-primary btn-sm mt-3">Tilbake til historikk</router-link>
+      <p class="text-dark-300 text-sm">Session not found.</p>
+      <router-link to="/history" class="btn-primary btn-sm mt-3">Back to history</router-link>
     </div>
 
     <!-- Loading -->
@@ -355,16 +355,16 @@
         <section v-if="section === 'strength'" class="sd-panel">
           <h2 class="sd-section-title">
             <span class="sd-section-title__dot sd-section-title__dot--strength"></span>
-            Styrke
+            Strength
           </h2>
 
           <dl class="sd-stats">
             <div class="sd-stat">
-              <dt>Sett</dt>
+              <dt>Sets</dt>
               <dd>{{ strengthTotals.sets }}</dd>
             </div>
             <div class="sd-stat">
-              <dt>Volum</dt>
+              <dt>Volume</dt>
               <dd>
                 {{ formatVolumeNumber(strengthTotals.volume) }}
                 <span class="sd-stat__unit">{{ units.weight }}</span>
@@ -376,7 +376,7 @@
               <dd>{{ formatNumber(strengthTotals.reps) }}</dd>
             </div>
             <div class="sd-stat">
-              <dt>Per minutt</dt>
+              <dt>Per minute</dt>
               <dd>
                 {{ formatVolumeNumber(strengthTotals.perMinute) }}
                 <span class="sd-stat__unit">{{ units.weight }}</span>
@@ -406,13 +406,13 @@
                 </li>
               </ol>
 
-              <p class="sd-ex__meta">Neste gang {{ row.nextHint }}</p>
+              <p class="sd-ex__meta">Next time {{ row.nextHint }}</p>
             </li>
           </ul>
 
           <div class="sd-split">
             <div v-if="muscleGroups.length > 0">
-              <h3 class="sd-sub-title">Muskelgrupper</h3>
+              <h3 class="sd-sub-title">Muscle groups</h3>
               <div class="sd-groups">
                 <div v-for="group in muscleGroups" :key="group.name" class="sd-group">
                   <div class="sd-group__top">
@@ -428,7 +428,7 @@
             </div>
 
             <div>
-              <h3 class="sd-sub-title">Rep-områder</h3>
+              <h3 class="sd-sub-title">Rep ranges</h3>
               <div class="sd-ranges">
                 <div v-for="range in repRanges" :key="range.key" class="sd-range">
                   <span class="sd-range__value">{{ range.pct }} %</span>
@@ -443,7 +443,7 @@
         <section v-else class="sd-panel">
           <h2 class="sd-section-title">
             <span class="sd-section-title__dot sd-section-title__dot--cardio"></span>
-            Kondisjon
+            Cardio
           </h2>
           <div class="sd-activities">
             <CardioActivitySummary v-for="exercise in cardioExercises" :key="exercise.exerciseId" :exercise="exercise" />
@@ -453,8 +453,8 @@
 
       <!-- Actions -->
       <div class="sd-actions">
-        <button type="button" class="btn-secondary flex-1" @click="handleUseAsTemplate">Bruk som mal</button>
-        <button type="button" class="sd-delete" @click="deleteSession">Slett økt</button>
+        <button type="button" class="btn-secondary flex-1" @click="handleUseAsTemplate">Use as template</button>
+        <button type="button" class="sd-delete" @click="deleteSession">Delete session</button>
       </div>
     </template>
   </div>

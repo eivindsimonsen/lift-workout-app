@@ -1,5 +1,5 @@
 /**
- * The filter on Øvelser: muscle groups, «only starred» (exercises used in a
+ * The filter on Exercises: muscle groups, “only starred” (exercises used in a
  * template) and the search text. It's kept on the phone (localStorage, per
  * user), so it still applies after a look at an exercise and the next time the
  * app opens, until the user changes it. Same pattern as templateOrder.ts.
@@ -27,7 +27,7 @@ export const saveExerciseCategories = (userId: string, categories: string[]): vo
   }
 };
 
-/** Whether «only starred» was ticked; false when unknown or storage can't be read. */
+/** Whether “only starred” was ticked; false when unknown or storage can't be read. */
 export const loadExerciseStarred = (userId: string): boolean => {
   try {
     return localStorage.getItem(starredKey(userId)) === "1";

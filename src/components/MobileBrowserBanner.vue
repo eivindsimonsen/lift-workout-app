@@ -17,45 +17,45 @@
 
       <!-- Installation Instructions -->
       <div class="bg-dark-800 rounded-lg p-6 mb-8 border border-dark-700">
-        <h2 class="text-lg font-semibold text-white mb-4">For å få best mulig opplevelse må du installere appen</h2>
+        <h2 class="text-lg font-semibold text-white mb-4">Install the app for the best experience</h2>
         
         <!-- iOS Safari Instructions -->
         <div v-if="isIOSSafari" class="text-left">
-          <h3 class="font-medium text-white mb-3">På iPhone/iPad (Safari):</h3>
+          <h3 class="font-medium text-white mb-3">On iPhone/iPad (Safari):</h3>
           <ol class="text-dark-300 space-y-2 text-sm">
-            <li>1. Trykk på del-knappen (firkant med pil opp)</li>
-            <li>2. Rull ned og trykk "Legg til på Hjem-skjerm"</li>
-            <li>3. Trykk "Legg til" for å installere</li>
+            <li>1. Tap the Share button (square with an arrow up)</li>
+            <li>2. Scroll down and tap "Add to Home Screen"</li>
+            <li>3. Tap "Add" to install</li>
           </ol>
         </div>
 
         <!-- Chrome on iOS Instructions -->
         <div v-else-if="isChromeOnIOS" class="text-left">
-          <h3 class="font-medium text-white mb-3">På iPhone/iPad (Chrome):</h3>
+          <h3 class="font-medium text-white mb-3">On iPhone/iPad (Chrome):</h3>
           <ol class="text-dark-300 space-y-2 text-sm">
-            <li>1. Trykk på del-ikonet (firkant med pil opp) i URL-feltet</li>
-            <li>2. Velg "Legg til på Hjem-skjerm"</li>
-            <li>3. Trykk "Legg til" for å installere</li>
+            <li>1. Tap the Share icon (square with an arrow up) in the address bar</li>
+            <li>2. Choose "Add to Home Screen"</li>
+            <li>3. Tap "Add" to install</li>
           </ol>
         </div>
 
         <!-- Android Instructions -->
         <div v-else-if="isAndroid" class="text-left">
-          <h3 class="font-medium text-white mb-3">På Android:</h3>
+          <h3 class="font-medium text-white mb-3">On Android:</h3>
           <ol class="text-dark-300 space-y-2 text-sm">
-            <li>1. Trykk på menyknappen (tre prikker)</li>
-            <li>2. Velg "Legg til på startskjerm"</li>
-            <li>3. Trykk "Legg til" for å installere</li>
+            <li>1. Tap the menu button (three dots)</li>
+            <li>2. Choose "Add to Home screen"</li>
+            <li>3. Tap "Add" to install</li>
           </ol>
         </div>
 
         <!-- Generic Instructions -->
         <div v-else class="text-left">
-          <h3 class="font-medium text-white mb-3">Generelle instruksjoner:</h3>
+          <h3 class="font-medium text-white mb-3">Other browsers:</h3>
           <ol class="text-dark-300 space-y-2 text-sm">
-            <li>1. Finn del- eller menyknappen i nettleseren</li>
-            <li>2. Se etter "Legg til på Hjem-skjerm" eller "Add to Home Screen"</li>
-            <li>3. Følg instruksjonene for å installere</li>
+            <li>1. Find the Share or menu button in your browser</li>
+            <li>2. Look for "Add to Home Screen"</li>
+            <li>3. Follow the steps to install</li>
           </ol>
         </div>
       </div>
@@ -66,17 +66,17 @@
         @click="handleInstall"
         class="w-full bg-primary-500 hover:bg-primary-600 text-white font-semibold py-4 px-6 rounded-lg transition-colors mb-4"
       >
-        Installer App
+        Install app
       </button>
 
       <!-- Additional Instructions for Android Users -->
       <div v-if="isAndroid && deferredPrompt" class="text-center mb-4">
-        <p class="text-xs text-dark-400 mb-2">Eller følg manuelle instruksjoner ovenfor</p>
+        <p class="text-xs text-dark-400 mb-2">Or follow the steps above</p>
       </div>
 
       <!-- Alternative Instructions -->
       <p class="text-xs text-dark-400">
-        Etter installasjon, åpne appen fra hjem-skjermen din
+        After installing, open the app from your home screen
       </p>
     </div>
   </div>

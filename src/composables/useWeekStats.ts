@@ -12,7 +12,7 @@ import { useUnits } from "./useUnits";
 // ---------------------------------------------------------------------------
 
 /** Weekday labels, Monday first — matches the day-track ordering everywhere. */
-export const WEEK_DAYS = ["Man", "Tir", "Ons", "Tor", "Fre", "Lør", "Søn"] as const;
+export const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 const MS_PER_DAY = 86_400_000;
 
@@ -321,7 +321,7 @@ export const useWeekStats = (weekOffset: Ref<number> | number = 0) => {
           shareOfMax: maxSets > 0 ? Math.round((v.sets / maxSets) * 100) : 0,
         };
       })
-      .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "no"));
+      .sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "en"));
   });
 
   /**

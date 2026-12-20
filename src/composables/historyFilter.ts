@@ -1,5 +1,5 @@
 /**
- * The filter on Historikk: muscle groups, the search text and the sort order.
+ * The filter on History: muscle groups, the search text and the sort order.
  * It's kept on the phone (localStorage, per user), so it still applies after a
  * look at a session and the next time the app opens, until the user changes it.
  * Same pattern as exerciseFilter.ts.

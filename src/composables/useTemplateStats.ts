@@ -23,7 +23,7 @@ export interface TemplateTileStats {
   history: TemplateHistory | null;
   /** From the sessions when there are any, else from the library; null until known. */
   kind: TemplateKind | null;
-  /** "i går", "mandag" …; null: never run. */
+  /** "yesterday", "Monday" …; null: never run. */
   lastLabel: string | null;
   /** The session the template would start as; null until the exercise library is loaded. */
   estimate: TemplateEstimate | null;
@@ -37,7 +37,7 @@ export interface TemplateTileStats {
 
 /**
  * The numbers for every template on the home page, built once rather than per
- * tile. History and "sist trent" need only the sessions (startup wave 1); the
+ * tile. History and "last trained" need only the sessions (startup wave 1); the
  * goal part needs the exercise library to find muscle groups (wave 2).
  *
  * `weekTally` is `useGoalStreak().thisWeekTally`, passed in so the page doesn't

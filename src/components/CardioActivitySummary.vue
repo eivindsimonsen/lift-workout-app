@@ -37,8 +37,8 @@
 
   const metrics = computed(() => {
     const items: Array<{ label: string; value: string }> = [];
-    if (summary.value.metres > 0) items.push({ label: "Distanse", value: formatDistance(summary.value.metres) });
-    if (pace.value) items.push({ label: "Snitt tempo", value: pace.value });
+    if (summary.value.metres > 0) items.push({ label: "Distance", value: formatDistance(summary.value.metres) });
+    if (pace.value) items.push({ label: "Avg pace", value: pace.value });
     // Round count isn't repeated here — the rounds list below shows it.
     return items;
   });
@@ -66,7 +66,7 @@
     </header>
 
     <p class="act__hero">{{ formatDuration(summary.seconds) }}</p>
-    <p class="act__hero-label">Aktiv tid</p>
+    <p class="act__hero-label">Active time</p>
 
     <dl v-if="metrics.length > 0" class="act__metrics">
       <div v-for="metric in metrics" :key="metric.label" class="act__metric">
@@ -77,8 +77,8 @@
 
     <p v-if="note" class="act__note">{{ note }}</p>
 
-    <section v-if="rounds.length > 1" class="act__rounds" aria-label="Runder">
-      <h4 class="act__rounds-title">Runder</h4>
+    <section v-if="rounds.length > 1" class="act__rounds" aria-label="Rounds">
+      <h4 class="act__rounds-title">Rounds</h4>
       <div v-for="round in rounds" :key="round.index" class="act__round" :class="{ 'act__round--km': showRoundDistance }">
         <span class="act__round-num">{{ round.index }}</span>
         <span class="act__round-track">

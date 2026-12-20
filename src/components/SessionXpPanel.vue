@@ -69,7 +69,7 @@
   const createRow = (entry: WorkoutSessionXpEntry, index: number): SessionXpRow => {
     const text = getLevelEntryText(entry, units.value);
 
-    // A sub-target's detail is «Mål nådd», which the pill already says
+    // A sub-target's detail is “Goal met”, which the pill already says
     const detail = entry.kind === "target" ? "" : text.detail;
 
     return {
@@ -155,7 +155,7 @@
     }
 
     const { xpToNext, level } = sessionXp.value.after;
-    return `${formatNumber(xpToNext)} XP til nivå ${level + 1}`;
+    return `${formatNumber(xpToNext)} XP to level ${level + 1}`;
   });
 
   const progressText = computed(() => `${levelXpText.value} · ${remainingText.value}`);
@@ -177,7 +177,7 @@
     <h2>
       <button type="button" class="xp-summary" :aria-expanded="isOpen" :aria-controls="rowsId" @click="isOpen = !isOpen">
         <span class="xp-head">
-          <span class="xp-title">Opptjent</span>
+          <span class="xp-title">Earned</span>
           <span class="xp-head__end">
             <span class="xp-total">
               {{ formatPlus(sessionXp.xp) }}
@@ -202,7 +202,7 @@
         <!-- Two parts, so a narrow phone breaks between them and never inside one -->
         <span class="xp-progress">
           <span>
-            <span class="xp-level">Nivå {{ sessionXp.after.level }}</span>
+            <span class="xp-level">Level {{ sessionXp.after.level }}</span>
             · {{ levelXpText }}
           </span>
           <span class="xp-progress__remaining">{{ remainingText }}</span>
@@ -217,7 +217,7 @@
           <span class="xp-row__title">
             {{ row.title }}
             <span v-if="row.pill === 'pr'" class="xp-pill xp-pill--pr">PR</span>
-            <span v-if="row.pill === 'goal'" class="xp-pill xp-pill--goal">Mål nådd</span>
+            <span v-if="row.pill === 'goal'" class="xp-pill xp-pill--goal">Goal met</span>
           </span>
           <span v-if="row.detail" class="xp-row__detail">{{ row.detail }}</span>
         </div>
@@ -230,7 +230,7 @@
 
         <div class="xp-row__text">
           <span class="xp-row__title">{{ row.title }}</span>
-          <span class="xp-row__detail">Ny prestasjon</span>
+          <span class="xp-row__detail">New achievement</span>
         </div>
 
         <span class="xp-row__xp">{{ formatPlus(row.xp) }}</span>

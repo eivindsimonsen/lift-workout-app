@@ -117,7 +117,7 @@ const getPersistPref = (): AuthPersistence => {
 const storageFor = (pref: AuthPersistence): Storage => (pref === "local" ? window.localStorage : window.sessionStorage);
 
 /**
- * Auth storage that follows «Husk meg». The choice is read on every write, so one client serves
+ * Auth storage that follows “Remember me”. The choice is read on every write, so one client serves
  * both: the login page saves the choice before signing in. A session is only ever kept in one
  * place and removed from both, so sign-out can't leave a copy behind.
  */
@@ -239,13 +239,13 @@ export const useSupabase = () => {
     isInitialized.value = true;
 
     if ((supabaseInstance as any)?.__isMock) {
-      error.value = "Supabase ikke konfigurert";
+      error.value = "Supabase not configured";
       console.error("❌ Supabase not configured - using mock client");
     } else {
     }
   }
 
-  const isMockClient = computed(() => !!(supabaseInstance as any)?.__isMock || error.value === "Supabase ikke konfigurert");
+  const isMockClient = computed(() => !!(supabaseInstance as any)?.__isMock || error.value === "Supabase not configured");
 
   const getAuthStatus = async () => {
     if (isMockClient.value) {

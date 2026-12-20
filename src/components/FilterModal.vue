@@ -10,7 +10,7 @@
           <!-- Header -->
           <div class="flex items-center justify-between px-5 py-4 border-b border-dark-700">
             <h3 class="text-white font-semibold">{{ title }}</h3>
-            <button type="button" class="text-dark-400 hover:text-white" @click="onClose" aria-label="Lukk">
+            <button type="button" class="text-dark-400 hover:text-white" @click="onClose" aria-label="Close">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -25,10 +25,10 @@
           <!-- Footer -->
           <div class="flex items-center justify-between px-5 py-4 border-t border-dark-700">
             <button type="button" class="text-sm text-dark-400 hover:text-white" @click="onClearAll">
-              Nullstill
+              Clear
             </button>
             <div class="flex gap-2">
-              <button type="button" class="btn-secondary" @click="onClose">Avbryt</button>
+              <button type="button" class="btn-secondary" @click="onClose">Cancel</button>
               <button type="button" class="btn-primary" @click="onApply">{{ applyTextComputed }}</button>
             </div>
           </div>
@@ -48,7 +48,7 @@ const props = withDefaults(defineProps<{
   applyText?: string
 }>(), {
   title: 'Filter',
-  applyText: 'Bruk filtre'
+  applyText: 'Apply filters'
 })
 
 const emit = defineEmits<{
@@ -58,7 +58,7 @@ const emit = defineEmits<{
 }>()
 
 const isOpen: Ref<boolean> = ref(false)
-const applyTextComputed = computed(() => props.applyText || 'Bruk filtre')
+const applyTextComputed = computed(() => props.applyText || 'Apply filters')
 
 const onClose = () => emit('close')
 const onApply = () => emit('apply')

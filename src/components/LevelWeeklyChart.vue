@@ -42,10 +42,10 @@
       return null;
     }
 
-    return `${formatXp(bestWeek.value.xp)} i uke ${bestWeek.value.weekNumber}`;
+    return `${formatXp(bestWeek.value.xp)} in week ${bestWeek.value.weekNumber}`;
   });
 
-  // Only the first and last week get a label, so the axis reads «Uke 39 … Uke 50»
+  // Only the first and last week get a label, so the axis reads “Week 39 … Week 50”
   const categories = computed(() => {
     const lastIndex = props.weeks.length - 1;
 
@@ -55,7 +55,7 @@
         return "";
       }
 
-      return `Uke ${week.weekNumber}`;
+      return `Week ${week.weekNumber}`;
     });
   });
 
@@ -88,7 +88,7 @@
       return "";
     }
 
-    return `Uke ${week.weekNumber}`;
+    return `Week ${week.weekNumber}`;
   };
 
   const options = computed<ApexOptions>(() => ({
@@ -163,14 +163,14 @@
 
 <template>
   <div class="lweek">
-    <h3 class="lweek__title">XP per uke</h3>
-    <p class="lweek__unit">Siste {{ weeks.length }} uker</p>
+    <h3 class="lweek__title">XP per week</h3>
+    <p class="lweek__unit">Last {{ weeks.length }} weeks</p>
 
-    <div v-if="!hasData" class="lweek__empty">Ingen XP i perioden ennå.</div>
+    <div v-if="!hasData" class="lweek__empty">No XP in this period yet.</div>
     <template v-else>
       <VueApexCharts type="bar" height="180" :options="options" :series="series" />
       <p v-if="bestWeekText" class="lweek__caption">
-        Beste uke: <strong>{{ bestWeekText }}</strong>
+        Best week: <strong>{{ bestWeekText }}</strong>
       </p>
     </template>
   </div>

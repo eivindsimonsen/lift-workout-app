@@ -31,16 +31,16 @@
   // ---------------------------------------------------------------------------
 
   const SORT_OPTIONS: SortOption[] = [
-    { value: "date", label: "Dato (nyeste først)" },
-    { value: "date-asc", label: "Dato (eldste først)" },
-    { value: "volume", label: "Volum (høyest først)" },
-    { value: "volume-asc", label: "Volum (lavest først)" },
-    { value: "duration", label: "Varighet (lengst først)" },
-    { value: "duration-asc", label: "Varighet (kortest først)" },
-    { value: "exercises", label: "Antall øvelser" },
-    { value: "sets", label: "Antall sett" },
-    { value: "name", label: "Navn (A-Å)" },
-    { value: "name-desc", label: "Navn (Å-A)" },
+    { value: "date", label: "Date (newest first)" },
+    { value: "date-asc", label: "Date (oldest first)" },
+    { value: "volume", label: "Volume (highest first)" },
+    { value: "volume-asc", label: "Volume (lowest first)" },
+    { value: "duration", label: "Duration (longest first)" },
+    { value: "duration-asc", label: "Duration (shortest first)" },
+    { value: "exercises", label: "Most exercises" },
+    { value: "sets", label: "Most sets" },
+    { value: "name", label: "Name (A–Z)" },
+    { value: "name-desc", label: "Name (Z–A)" },
   ];
   const sortValues = SORT_OPTIONS.map((option) => option.value);
 
@@ -161,9 +161,9 @@
         case "sets":
           return getTotalSets(b) - getTotalSets(a);
         case "name":
-          return a.templateName.localeCompare(b.templateName, "no");
+          return a.templateName.localeCompare(b.templateName, "en");
         case "name-desc":
-          return b.templateName.localeCompare(a.templateName, "no");
+          return b.templateName.localeCompare(a.templateName, "en");
         case "date-asc":
           return new Date(a.date).getTime() - new Date(b.date).getTime();
         case "date":
@@ -181,7 +181,7 @@
   const hasActiveFilters = computed(() => Boolean(searchQuery.value) || selectedGroups.value.length > 0);
 
   // A changed sort gets a tag and lights the Filtre button, but it hides no sessions,
-  // so it doesn't count as «filtrert».
+  // so it doesn't count as “filtered”.
   const isSortChanged = computed(() => sortBy.value !== DEFAULT_HISTORY_SORT);
   const hasChoices = computed(() => hasActiveFilters.value || isSortChanged.value);
 
@@ -220,7 +220,7 @@
 
   const { units, formatDate: formatDateIn, formatDistance, formatVolumeNumber } = useUnits();
 
-  /** "Thu 15 Oct, 18:42" or "Thu, Oct 15, 06:42 PM" — with the year only when it isn't this one. */
+  /** "Thu 15 Oct, 18:42" or "Thu, Oct 15, 6:42 PM" — with the year only when it isn't this one. */
   const formatDate = (date: Date): string => {
     const d = new Date(date);
     const sameYear = d.getFullYear() === new Date().getFullYear();
@@ -229,14 +229,14 @@
       day: "numeric",
       month: "short",
       ...(sameYear ? {} : { year: "numeric" }),
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
     });
   };
 
   /**
    * What a row leads with: kilos for a strength session, time for a cardio one.
-   * A mixed session leads with kilos and flags "+ kondisjon" underneath, so the
+   * A mixed session leads with kilos and flags "+ cardio" underneath, so the
    * two never share a number.
    */
   const rowFor = (session: WorkoutSession) => {
@@ -260,10 +260,10 @@
     const hasCardio = cardioSeconds > 0 || cardioMetres > 0;
 
     if (hasStrength) {
-      return { meta, value: formatVolumeNumber(session.totalVolume || 0), unit: units.value.weight, label: hasCardio ? "+ kondisjon" : "volum", cardio: hasCardio };
+      return { meta, value: formatVolumeNumber(session.totalVolume || 0), unit: units.value.weight, label: hasCardio ? "+ cardio" : "volume", cardio: hasCardio };
     }
     if (hasCardio) {
-      return { meta, value: formatDuration(cardioSeconds), unit: "", label: cardioMetres > 0 ? formatDistance(cardioMetres) : "kondisjon", cardio: true };
+      return { meta, value: formatDuration(cardioSeconds), unit: "", label: cardioMetres > 0 ? formatDistance(cardioMetres) : "cardio", cardio: true };
     }
     return { meta, value: "–", unit: "", label: "", cardio: false };
   };
@@ -312,9 +312,9 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="hx-title">Historikk</h1>
+          <h1 class="hx-title">History</h1>
           <p v-if="!showSkeleton" class="hx-meta">
-            {{ filteredSessions.length }} {{ filteredSessions.length === 1 ? "økt" : "økter" }}<template v-if="hasActiveFilters"> · filtrert</template>
+            {{ filteredSessions.length }} {{ filteredSessions.length === 1 ? "session" : "sessions" }}<template v-if="hasActiveFilters"> · filtered</template>
           </p>
         </div>
       </div>
@@ -323,7 +323,7 @@
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.207A1 1 0 013 6.5V4z" />
         </svg>
-        Filtre
+        Filters
         <span v-if="hasChoices" class="hx-filter-btn__dot"></span>
       </button>
     </header>
@@ -331,7 +331,7 @@
     <!-- Active filters and sort -->
     <div v-if="hasChoices" class="flex flex-wrap items-center gap-2">
       <button v-if="searchQuery" type="button" class="hx-pill" @click="searchQuery = ''">
-        «{{ searchQuery }}»
+        “{{ searchQuery }}”
         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
         </svg>
@@ -351,7 +351,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
-      <button type="button" class="hx-clear" @click="clearAllFilters">Nullstill</button>
+      <button type="button" class="hx-clear" @click="clearAllFilters">Clear</button>
     </div>
 
     <!-- Loading -->
@@ -367,10 +367,10 @@
 
     <!-- Empty -->
     <div v-else-if="filteredSessions.length === 0" class="hx-panel hx-empty">
-      <p v-if="groupFilterUnavailable" class="text-dark-300 text-sm">Øvelsene er ikke lastet ennå, så muskelgruppefilteret virker ikke. Prøv igjen når du er på nett.</p>
-      <p v-else class="text-dark-300 text-sm">{{ hasActiveFilters ? "Ingen økter passer filtrene." : "Ingen fullførte økter ennå." }}</p>
-      <button v-if="hasActiveFilters" type="button" class="btn-secondary btn-sm mt-3" @click="clearAllFilters">Nullstill filtre</button>
-      <router-link v-else to="/" class="btn-primary btn-sm mt-3">Start din første økt</router-link>
+      <p v-if="groupFilterUnavailable" class="text-dark-300 text-sm">Your exercises haven't loaded yet, so the muscle group filter doesn't work. Try again when you're online.</p>
+      <p v-else class="text-dark-300 text-sm">{{ hasActiveFilters ? "No sessions match the filters." : "No finished sessions yet." }}</p>
+      <button v-if="hasActiveFilters" type="button" class="btn-secondary btn-sm mt-3" @click="clearAllFilters">Clear filters</button>
+      <router-link v-else to="/" class="btn-primary btn-sm mt-3">Start your first session</router-link>
     </div>
 
     <!-- Sessions, one panel per month -->
@@ -378,7 +378,7 @@
       <section v-for="group in groups" :key="group.key" class="space-y-2">
         <h2 v-if="group.label" class="hx-month">
           <span>{{ group.label }}</span>
-          <span class="hx-month__count">{{ group.count }} {{ group.count === 1 ? "økt" : "økter" }}</span>
+          <span class="hx-month__count">{{ group.count }} {{ group.count === 1 ? "session" : "sessions" }}</span>
         </h2>
 
         <div class="hx-panel">
@@ -406,32 +406,32 @@
       </section>
 
       <div v-if="filteredSessions.length > visibleCount" class="flex justify-center">
-        <button type="button" class="btn-secondary btn-sm" @click="loadMore">Last inn flere</button>
+        <button type="button" class="btn-secondary btn-sm" @click="loadMore">Load more</button>
       </div>
     </template>
 
     <!-- Filter modal -->
     <FilterModal
       :is-visible="showFilterModal"
-      title="Filtrer historikk"
-      apply-text="Bruk filtre"
+      title="Filter history"
+      apply-text="Apply filters"
       @close="showFilterModal = false"
       @apply="showFilterModal = false"
       @clear-all="clearAllFilters">
       <!-- Search -->
       <div>
-        <label class="block text-sm font-medium text-white mb-2">Søk etter økt</label>
+        <label class="block text-sm font-medium text-white mb-2">Search sessions</label>
         <div class="relative">
           <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-dark-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <input v-model="searchQuery" type="text" class="input-field w-full pl-10 text-base" placeholder="Søk etter økt navn..." />
+          <input v-model="searchQuery" type="text" class="input-field w-full pl-10 text-base" placeholder="Search by session name..." />
         </div>
       </div>
 
       <!-- Muscle groups -->
       <div>
-        <label class="block text-sm font-medium text-white mb-2">Muskelgrupper</label>
+        <label class="block text-sm font-medium text-white mb-2">Muscle groups</label>
         <div class="space-y-2">
           <div v-for="group in MUSCLE_GROUPS" :key="group.id" class="flex items-center gap-2">
             <label class="flex items-center gap-2 cursor-pointer">
@@ -449,7 +449,7 @@
 
       <!-- Sort -->
       <div>
-        <label class="block text-sm font-medium text-white mb-2">Sorter etter</label>
+        <label class="block text-sm font-medium text-white mb-2">Sort by</label>
         <select v-model="sortBy" class="input-field w-full">
           <option v-for="option in SORT_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
         </select>

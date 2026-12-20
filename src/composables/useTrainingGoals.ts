@@ -53,7 +53,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
   {
     id: "ppl",
     name: "Push / Pull / Legs",
-    description: "Bryst-skuldre-triceps, rygg-biceps og ben — hver muskelgruppe to ganger i uka.",
+    description: "Chest-shoulders-triceps, back-biceps and legs — each muscle group twice a week.",
     sessionsPerWeek: 6,
     setsPerMuscleGroup: { chest: 16, back: 18, legs: 18, shoulders: 14, biceps: 12, triceps: 12, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
@@ -61,7 +61,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
   {
     id: "upper-lower",
     name: "Upper / Lower",
-    description: "Overkropp og underkropp annenhver økt.",
+    description: "Upper body and lower body every other session.",
     sessionsPerWeek: 4,
     setsPerMuscleGroup: { chest: 12, back: 14, legs: 14, shoulders: 10, biceps: 9, triceps: 9, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
@@ -69,7 +69,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
   {
     id: "full-body",
     name: "Full body",
-    description: "Hele kroppen hver økt — færre økter, jevnere fordeling.",
+    description: "Whole body every session — fewer sessions, a more even spread.",
     sessionsPerWeek: 3,
     setsPerMuscleGroup: { chest: 9, back: 10, legs: 12, shoulders: 8, biceps: 6, triceps: 6, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
@@ -77,7 +77,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
   {
     id: "bro-split",
     name: "Bro split",
-    description: "Én muskelgruppe per økt, høyt volum per gang.",
+    description: "One muscle group per session, high volume each time.",
     sessionsPerWeek: 5,
     setsPerMuscleGroup: { chest: 16, back: 16, legs: 16, shoulders: 14, biceps: 12, triceps: 12, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
@@ -85,7 +85,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
   {
     id: "ulppl",
     name: "Upper / Lower / Push / Pull / Legs",
-    description: "ULPPL — starter uka med overkropp og underkropp, avslutter med PPL.",
+    description: "ULPPL — starts the week with upper and lower body, ends with PPL.",
     sessionsPerWeek: 5,
     setsPerMuscleGroup: { chest: 14, back: 16, legs: 16, shoulders: 12, biceps: 10, triceps: 10, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
@@ -93,15 +93,15 @@ export const TRAINING_PLANS: TrainingPlan[] = [
   {
     id: "pplul",
     name: "Push / Pull / Legs / Upper / Lower",
-    description: "PPLUL — samme fem økter som ULPPL, men PPL først mens du er ferskest.",
+    description: "PPLUL — the same five sessions as ULPPL, but PPL first while you're freshest.",
     sessionsPerWeek: 5,
     setsPerMuscleGroup: { chest: 14, back: 16, legs: 16, shoulders: 12, biceps: 10, triceps: 10, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
   {
     id: "cardio",
-    name: "Kondisjon",
-    description: "Kun kondisjon — mål settes i minutter og kilometer, ikke sett.",
+    name: "Cardio",
+    description: "Cardio only — goals are time and distance per week, not sets.",
     // A starting point: the streak needs a number of sessions per week.
     sessionsPerWeek: 3,
     setsPerMuscleGroup: {},
@@ -109,8 +109,8 @@ export const TRAINING_PLANS: TrainingPlan[] = [
   },
   {
     id: "custom",
-    name: "Egendefinert",
-    description: "Sett dine egne mål per muskelgruppe.",
+    name: "Custom",
+    description: "Set your own goals per muscle group.",
     // No fixed session count — the user decides how often.
     sessionsPerWeek: 0,
     setsPerMuscleGroup: { chest: 12, back: 12, legs: 12, shoulders: 10, biceps: 8, triceps: 8, core: 6 },
@@ -124,7 +124,7 @@ const MAX_SESSIONS_PER_WEEK = 14;
 const MAX_CARDIO_MINUTES = 2000;
 const MAX_CARDIO_KM = 500;
 
-/** No plan chosen yet — no targets are shown (never 0 / 84): the home page offers «Sett opp», the Ukesmål page plain totals. */
+/** No plan chosen yet — no targets are shown (never 0 / 84): the home page offers “Set up”, the Weekly goals page plain totals. */
 export const EMPTY_GOALS: TrainingGoals = Object.freeze({
   planId: "none",
   sessionsPerWeek: 0,
@@ -213,7 +213,7 @@ const writeToStorage = (userId: string | null, goals: TrainingGoals, history: Go
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ userId, goals, history }));
   } catch (e) {
-    console.warn("⚠️ Kunne ikke lagre treningsmål lokalt:", e);
+    console.warn("⚠️ Couldn't save the training goals locally:", e);
   }
 };
 
@@ -406,8 +406,8 @@ export const useTrainingGoals = () => {
       if (data?.user) userData.currentUser.value = data.user;
       return true;
     } catch (err) {
-      console.error("❌ Kunne ikke lagre treningsmål i Supabase:", err);
-      showWarning("Målene er lagret på denne enheten, men ikke synkronisert ennå.");
+      console.error("❌ Couldn't save the training goals to Supabase:", err);
+      showWarning("Your goals are saved on this device but not synced yet.");
       return false;
     }
   };

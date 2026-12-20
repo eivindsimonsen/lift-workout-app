@@ -34,7 +34,7 @@
    * sessions, so it never waits on the library.
    */
   const lastSessionFigure = (history: TemplateHistory | null): Figure => {
-    const figure = { key: "last", value: "–", unit: "", label: "siste økt" };
+    const figure = { key: "last", value: "–", unit: "", label: "last session" };
     // Never run, or the last session held no counted set: nothing to show from it.
     if (history === null || history.last.kind === null) return figure;
 
@@ -44,14 +44,14 @@
         ...figure,
         value: String(Math.round(last.cardioSeconds / 60)),
         unit: "min",
-        label: last.cardioMetres > 0 ? `siste økt · ${formatDistance(last.cardioMetres)}` : "siste økt",
+        label: last.cardioMetres > 0 ? `last session · ${formatDistance(last.cardioMetres)}` : "last session",
       };
     }
     return {
       ...figure,
       value: formatVolumeNumber(last.volumeKg),
       unit: units.value.weight,
-      label: last.kind === "mixed" ? "siste økt · + kondisjon" : "siste økt",
+      label: last.kind === "mixed" ? "last session · + cardio" : "last session",
     };
   };
 
@@ -59,8 +59,8 @@
   const figures = computed<Figure[]>(() => {
     const count = props.template.exercises.length;
     return [
-      { key: "exercises", value: String(count), unit: "", label: count === 1 ? "øvelse" : "øvelser" },
-      { key: "when", value: props.stats?.lastLabel ?? "–", unit: "", label: "sist trent" },
+      { key: "exercises", value: String(count), unit: "", label: count === 1 ? "exercise" : "exercises" },
+      { key: "when", value: props.stats?.lastLabel ?? "–", unit: "", label: "last trained" },
       lastSessionFigure(props.stats?.history ?? null),
     ];
   });

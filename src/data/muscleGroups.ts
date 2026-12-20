@@ -23,20 +23,20 @@ export type MuscleGroup = {
 
 /** In the order the app lists them. Template colours use the same codes in the same order. */
 export const MUSCLE_GROUPS: MuscleGroup[] = [
-  { id: "chest", label: "Bryst", color: "#f97316" },
-  { id: "back", label: "Rygg", color: "#3b82f6" },
-  { id: "legs", label: "Ben", color: "#10b981" },
-  { id: "shoulders", label: "Skuldre", color: "#9370DB" },
+  { id: "chest", label: "Chest", color: "#f97316" },
+  { id: "back", label: "Back", color: "#3b82f6" },
+  { id: "legs", label: "Legs", color: "#10b981" },
+  { id: "shoulders", label: "Shoulders", color: "#9370DB" },
   { id: "biceps", label: "Biceps", color: "#f59e0b" },
   { id: "triceps", label: "Triceps", color: "#ec4899" },
-  { id: "core", label: "Kjerne", color: "#ef4444" },
-  { id: "cardio", label: "Kondisjon", color: "#06b6d4" },
+  { id: "core", label: "Core", color: "#ef4444" },
+  { id: "cardio", label: "Cardio", color: "#06b6d4" },
 ];
 
 /** The group cardio exercises belong to. It never takes a set target. */
 export const CARDIO_MUSCLE_GROUP_ID = "cardio";
 
-const OTHER_GROUP_LABEL = "Annet";
+const OTHER_GROUP_LABEL = "Other";
 
 export const MUSCLE_GROUP_IDS: MuscleGroupId[] = MUSCLE_GROUPS.map((group) => group.id);
 

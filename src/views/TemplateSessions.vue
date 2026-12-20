@@ -101,16 +101,16 @@
 
   // Methods
 
-  /** Swiped left: asks first, then deletes the session, as «Avbryt» in the session does. */
+  /** Swiped left: asks first, then deletes the session, as “Discard session” in the session does. */
   const abandonActiveSession = async (sessionId: string) => {
-    if (!confirm("Er du sikker på at du vil avbryte denne økten? Dette kan ikke angres og økten vil slettes permanent.")) return;
+    if (!confirm("Discard this session? This can't be undone, and the session is deleted for good.")) return;
     vibrate(100);
     try {
       await workoutData.abandonWorkoutSession(sessionId);
     } catch (error) {
       console.error("Error abandoning workout:", error);
       vibrate([200, 100, 200]);
-      alert("Kunne ikke avbryte økten. Prøv igjen.");
+      alert("Couldn't discard the session. Try again.");
       return;
     }
     // The session's own unsaved copy (WorkoutSession's `workout-session-<id>`) goes with it
@@ -158,14 +158,12 @@
   const showStreak = computed(() => hasStreak.value && streakDataReady.value);
   const fadeStreak = !streakDataReady.value;
 
-  const weeksLabel = (n: number): string => (n === 1 ? "uke på rad" : "uker på rad");
-
   /** Only the record, when it's higher; how to keep the streak is explained in the sheet behind the (i). */
-  const streakMeta = computed(() => (streakBest.value > streakCurrent.value ? `Rekord ${streakBest.value}` : ""));
+  const streakMeta = computed(() => (streakBest.value > streakCurrent.value ? `Record ${streakBest.value}` : ""));
 
   const chainLabel = computed(() => {
     const met = streakChain.value.filter((link) => link.approved).length;
-    return `${met} av de siste ${streakChain.value.length} ukene med alle øktene`;
+    return `${met} of the last ${streakChain.value.length} weeks with every session done`;
   });
 
   // The week's first look after it's secured: show the old number, then pop to
@@ -246,7 +244,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z" />
           </svg>
         </div>
-        <h1 class="text-2xl font-bold text-white">Økter</h1>
+        <h1 class="text-2xl font-bold text-white">Sessions</h1>
         <LevelBadge class="ml-auto" />
       </div>
     </div>
@@ -255,15 +253,15 @@
     <section class="week-card">
       <!--
         The link is a layer over the whole panel rather than its wrapper, so the
-        (i) and «Sett opp» can sit above it as buttons of their own.
+        (i) and “Set up” can sit above it as buttons of their own.
       -->
-      <router-link to="/week" class="week-card__open" :aria-label="`Ukesmål, uke ${weekNumber}`"></router-link>
+      <router-link to="/week" class="week-card__open" :aria-label="`Weekly goals, week ${weekNumber}`"></router-link>
 
-      <!-- Header row: hidden from screen readers, the link above already reads «Ukesmål, uke N» -->
+      <!-- Header row: hidden from screen readers, the link above already reads “Weekly goals, week N” -->
       <div class="week-card__header" aria-hidden="true">
-        <span class="week-card__title">Ukesmål</span>
+        <span class="week-card__title">Weekly goals</span>
         <span class="week-card__nav">
-          <span class="week-card__badge">Uke {{ weekNumber }}</span>
+          <span class="week-card__badge">Week {{ weekNumber }}</span>
           <svg class="week-card__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
           </svg>
@@ -299,8 +297,8 @@
           </span>
           <span class="week-card__streak-text">
             <span class="week-card__streak-label">
-              {{ streakCurrent > 0 ? weeksLabel(displayedStreak) : "Start en ny streak"
-              }}<button type="button" class="week-card__info" aria-label="Slik fungerer streaken" @click="showStreakInfo = true">
+              {{ streakCurrent > 0 ? "week streak" : "Start a new streak"
+              }}<button type="button" class="week-card__info" aria-label="How the streak works" @click="showStreakInfo = true">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="12" cy="12" r="9.5" stroke-width="2.25" />
                   <path stroke-linecap="round" stroke-width="2.75" d="M12 11v5.5M12 7.5h.01" />
@@ -331,20 +329,20 @@
           </div>
           <!-- The check is hidden from screen readers; the day says it in words instead -->
           <span :class="['week-card__day-label', { 'week-card__day-label--today': i === todayIdx }]">
-            {{ label }}<span v-if="localReady && getDayState(i) === 'done'" class="sr-only">, trent</span>
+            {{ label }}<span v-if="localReady && getDayState(i) === 'done'" class="sr-only">, trained</span>
           </span>
         </div>
       </div>
 
       <!--
         With goals the card ends at the day track: what is left this week lives on
-        the Ukesmål page, and each template tile shows what it adds. Without goals,
+        the Weekly goals page, and each template tile shows what it adds. Without goals,
         or without a number of sessions for the streak, a single line opens the settings.
       -->
       <p v-if="!hasGoals || !hasStreakTarget" class="week-card__setup">
-        {{ hasGoals ? "Sett antall økter per uke for å starte en streak." : "Ingen ukesmål ennå." }}
+        {{ hasGoals ? "Set a number of sessions per week to start a streak." : "No weekly goals yet." }}
         <button type="button" class="week-card__setup-btn" @click="showGoalSettings = true">
-          Sett opp
+          Set up
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
           </svg>
@@ -355,8 +353,8 @@
     <!-- Active session: between the week and the templates, known once the sessions are read. Swipe left to cancel it. -->
     <section v-if="localReady && activeSession" class="mt-8">
       <div class="mb-4 flex items-baseline justify-between gap-3">
-        <h2 class="text-xl font-semibold text-white">Aktiv økt</h2>
-        <span class="text-xs text-dark-400 md:hidden">Sveip til venstre for å avbryte</span>
+        <h2 class="text-xl font-semibold text-white">Active session</h2>
+        <span class="text-xs text-dark-400 md:hidden">Swipe left to discard</span>
       </div>
       <SwipeableCard class="active-swipe" :show-swipe-hint="false" @delete="abandonActiveSession(activeSession.id)">
         <ActiveSessionButton :session="activeSession" :color="activeSessionColor" />
@@ -366,12 +364,12 @@
     <!-- Workout Templates Section -->
     <div class="mt-8 pb-24 md:pb-0">
       <div class="mb-4 flex items-center justify-between">
-        <h2 class="text-xl font-semibold text-white">Treningsøkter</h2>
-        <router-link to="/template/create" class="btn-primary btn-sm inline-flex items-center gap-1.5" title="Opprett ny treningsøkt">
+        <h2 class="text-xl font-semibold text-white">Templates</h2>
+        <router-link to="/template/create" class="btn-primary btn-sm inline-flex items-center gap-1.5" title="Create a new template">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
           </svg>
-          <span>Ny økt</span>
+          <span>New template</span>
         </router-link>
       </div>
 
@@ -397,8 +395,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
           </svg>
         </div>
-        <p class="text-dark-300 mb-4">Ingen økter opprettet enda</p>
-        <router-link to="/template/create" class="btn-primary"> Opprett din første økt </router-link>
+        <p class="text-dark-300 mb-4">No templates yet</p>
+        <router-link to="/template/create" class="btn-primary"> Create your first template </router-link>
       </div>
 
       <!-- Templates — hold and drag a tile to change the order -->

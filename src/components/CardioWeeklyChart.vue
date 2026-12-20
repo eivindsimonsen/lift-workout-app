@@ -46,14 +46,14 @@
 
   const distanceOrMinutesLabel = computed(() => {
     if (!showDistance.value) {
-      return "Minutter";
+      return "Minutes";
     }
 
-    return units.value.distance === "mi" ? "Miles" : "Kilometer";
+    return units.value.distance === "mi" ? "Miles" : "Kilometers";
   });
   const hasData = computed(() => values.value.some((v) => v > 0));
 
-  /** Minutes as "45 min" or "2 t 5 min"; distance with one decimal. */
+  /** Minutes as "45 min" or "2 hr 5 min"; distance with one decimal. */
   const formatValue = (value: number): string => {
     if (showDistance.value) {
       return `${formatNumber(value, 1)} ${units.value.distance}`;
@@ -70,7 +70,7 @@
     const bestIndex = values.value.indexOf(Math.max(...values.value));
     return {
       average: formatValue(showDistance.value ? Math.round(average * 10) / 10 : Math.round(average)),
-      best: `uke ${props.weeks[bestIndex].weekNumber}, ${formatValue(values.value[bestIndex])}`,
+      best: `week ${props.weeks[bestIndex].weekNumber}, ${formatValue(values.value[bestIndex])}`,
     };
   });
 
@@ -78,7 +78,7 @@
   // Chart
   // ---------------------------------------------------------------------------
 
-  const series = computed(() => [{ name: showDistance.value ? "Distanse" : "Tid", data: values.value }]);
+  const series = computed(() => [{ name: showDistance.value ? "Distance" : "Time", data: values.value }]);
 
   const axisLabel = { colors: "#94a3b8", fontSize: "11px", fontFamily: "Inter, system-ui, sans-serif" };
 
@@ -121,7 +121,7 @@
     },
     tooltip: {
       theme: "dark",
-      x: { formatter: (_: unknown, opts?: { dataPointIndex: number }) => `Uke ${props.weeks[opts?.dataPointIndex ?? 0]?.weekNumber ?? ""}` },
+      x: { formatter: (_: unknown, opts?: { dataPointIndex: number }) => `Week ${props.weeks[opts?.dataPointIndex ?? 0]?.weekNumber ?? ""}` },
       y: { formatter: (v: number) => formatValue(v), title: { formatter: () => "" } },
       marker: { show: false },
     },
@@ -136,10 +136,10 @@
 <template>
   <div class="cweek">
     <div class="cweek__head">
-      <h3 class="cweek__title">{{ title ?? "Per uke" }}</h3>
-      <div v-if="hasDistance" class="cweek__toggle" role="group" aria-label="Vis tid eller distanse">
+      <h3 class="cweek__title">{{ title ?? "Per week" }}</h3>
+      <div v-if="hasDistance" class="cweek__toggle" role="group" aria-label="Show time or distance">
         <button type="button" class="cweek__toggle-btn" :class="{ 'cweek__toggle-btn--active': !showDistance }" :aria-pressed="!showDistance" @click="measure = 'time'">
-          Tid
+          Time
         </button>
         <button type="button" class="cweek__toggle-btn" :class="{ 'cweek__toggle-btn--active': showDistance }" :aria-pressed="showDistance" @click="measure = 'distance'">
           {{ units.distance === "mi" ? "Mi" : "Km" }}
@@ -147,13 +147,13 @@
       </div>
     </div>
 
-    <p class="cweek__unit">{{ distanceOrMinutesLabel }} per uke · siste {{ weeks.length }} uker</p>
+    <p class="cweek__unit">{{ distanceOrMinutesLabel }} per week · last {{ weeks.length }} weeks</p>
 
-    <div v-if="!hasData" class="cweek__empty">Ingen kondisjon i perioden ennå.</div>
+    <div v-if="!hasData" class="cweek__empty">No cardio in this period yet.</div>
     <template v-else>
       <VueApexCharts type="bar" height="200" :options="options" :series="series" />
       <p v-if="caption" class="cweek__caption">
-        Snitt <strong>{{ caption.average }}</strong> per uke · Best {{ caption.best }}
+        Avg <strong>{{ caption.average }}</strong> per week · Best {{ caption.best }}
       </p>
     </template>
   </div>

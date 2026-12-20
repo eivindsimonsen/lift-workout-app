@@ -3,7 +3,7 @@
   import { useHybridData } from "@/composables/useHybridData";
   import { useSheetDrag } from "@/composables/useSheetDrag";
   import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
-  import { isCardioExercise, isSetCounted, lastLoggedByExercise } from "@/composables/useSetMetrics";
+  import { isCardioExercise, isSetCounted, lastLoggedByExercise, setsText } from "@/composables/useSetMetrics";
   import { templateColorOf } from "@/composables/templateColors";
   import { groupTemplateExercises, OTHER_GROUP } from "@/composables/templateGroups";
   import { getWeekTargetColor, getWeekTargetLabel } from "@/composables/goalStreak";
@@ -42,7 +42,7 @@
   const meta = computed(() => {
     const count = props.template?.exercises.length ?? 0;
     const sets = props.stats?.estimate?.strengthSets ?? 0;
-    return `${count} ${count === 1 ? "øvelse" : "øvelser"}${sets > 0 ? ` · ${sets} sett` : ""}`;
+    return `${count} ${count === 1 ? "exercise" : "exercises"}${sets > 0 ? ` · ${setsText(sets)}` : ""}`;
   });
 
   /** The average volume to the nearest 10, in the unit shown. */
@@ -55,21 +55,21 @@
   const facts = computed<{ label: string; value: string; unit: string }[]>(() => {
     const stats = props.stats;
     const history = stats?.history ?? null;
-    const lastTrained = { label: "Sist trent", value: stats?.lastLabel ?? "–", unit: "" };
-    const count = { label: "Økter", value: String(history?.count ?? 0), unit: "" };
+    const lastTrained = { label: "Last trained", value: stats?.lastLabel ?? "–", unit: "" };
+    const count = { label: "Sessions", value: String(history?.count ?? 0), unit: "" };
 
     if (stats?.kind === "cardio") {
       const distance = history ? toDistanceUnit(history.avgCardioMetres, units.value.distance) : 0;
       return [
-        { label: "Snitt tid", value: history ? formatTotalTime(history.avgCardioSeconds) : "–", unit: "" },
-        { label: "Snitt distanse", value: distance > 0 ? formatNumber(distance, 1) : "–", unit: distance > 0 ? units.value.distance : "" },
+        { label: "Avg time", value: history ? formatTotalTime(history.avgCardioSeconds) : "–", unit: "" },
+        { label: "Avg distance", value: distance > 0 ? formatNumber(distance, 1) : "–", unit: distance > 0 ? units.value.distance : "" },
         lastTrained,
         count,
       ];
     }
     return [
-      { label: "Snitt volum", value: history ? formatAverageVolume(history.avgVolumeKg) : "–", unit: history ? units.value.weight : "" },
-      { label: "Snitt tid", value: history ? formatTotalTime(history.avgMinutes * 60) : "–", unit: "" },
+      { label: "Avg volume", value: history ? formatAverageVolume(history.avgVolumeKg) : "–", unit: history ? units.value.weight : "" },
+      { label: "Avg time", value: history ? formatTotalTime(history.avgMinutes * 60) : "–", unit: "" },
       lastTrained,
       count,
     ];
@@ -114,13 +114,13 @@
 
   const exerciseName = (exerciseId: number, storedName: string): string => lookup(exerciseId)?.name ?? storedName;
 
-  /** «4 sett» from last time for strength; nothing for cardio or an exercise never logged. */
+  /** “4 sets” from last time for strength; nothing for cardio or an exercise never logged. */
   const lastSetsLabel = (exerciseId: number): string => {
     if (lookup(exerciseId)?.trackingType === "cardio") return "";
     const last = lastLogged.value?.get(Number(exerciseId));
     if (!last || isCardioExercise(last.exercise)) return "";
     const sets = last.exercise.sets.filter((set) => isSetCounted(last.exercise, set)).length;
-    return `${sets} sett`;
+    return setsText(sets);
   };
 
   // Pull down by the handle or the header to close
@@ -152,7 +152,7 @@
           <!-- The top (handle and header) pulls the sheet down; the click that ends a pull is stopped here -->
           <div class="tpl-sheet__grab" @pointerdown="onGrabPointerDown" @click.capture="onGrabClickCapture">
             <!-- The visible bar is 4px; the whole width of the top closes the sheet -->
-            <div class="tpl-sheet__handle" role="button" tabindex="0" aria-label="Lukk" @click="emit('close')" @keydown.enter="emit('close')"></div>
+            <div class="tpl-sheet__handle" role="button" tabindex="0" aria-label="Close" @click="emit('close')" @keydown.enter="emit('close')"></div>
 
             <header class="tpl-sheet__head">
               <div class="tpl-sheet__heading">
@@ -162,7 +162,7 @@
                 </h2>
                 <p class="tpl-sheet__meta">{{ meta }}</p>
               </div>
-              <router-link :to="`/template/edit/${template.id}`" class="tpl-sheet__edit" title="Rediger mal" aria-label="Rediger mal">
+              <router-link :to="`/template/edit/${template.id}`" class="tpl-sheet__edit" title="Edit template" aria-label="Edit template">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path
                     stroke-linecap="round"
@@ -186,7 +186,7 @@
           <!-- This week: placeholder until the library is loaded, nothing without goals -->
           <section v-if="stats?.goalPending" class="tpl-sheet__section" aria-hidden="true">
             <div class="tpl-sheet__section-head">
-              <h3 class="tpl-sheet__section-title">Denne uken</h3>
+              <h3 class="tpl-sheet__section-title">This week</h3>
             </div>
             <div v-for="i in stats.goalPendingRows" :key="i" class="tpl-sheet__goal-row">
               <span class="tpl-sheet__dot skeleton skeleton--circle"></span>
@@ -197,7 +197,7 @@
 
           <section v-else-if="goal" class="tpl-sheet__section">
             <div class="tpl-sheet__section-head">
-              <h3 class="tpl-sheet__section-title">Denne uken</h3>
+              <h3 class="tpl-sheet__section-title">This week</h3>
               <span v-if="goal.summary" :class="['tpl-sheet__summary', { 'tpl-sheet__summary--met': goal.summary.startsWith('✓') }]">
                 {{ goal.summary }}
               </span>
@@ -209,7 +209,7 @@
                 <strong>{{ formatValue(row, row.done) }}</strong>/{{ formatValue(row, row.target) }}{{ goalUnit(row) }}
               </span>
               <span class="tpl-sheet__goal-add">
-                <template v-if="row.metNow">✓ nådd</template>
+                <template v-if="row.metNow">✓ met</template>
                 <template v-else-if="row.add > 0">+{{ formatValue(row, row.add) }}</template>
               </span>
             </div>
@@ -243,10 +243,10 @@
             type="button"
             :class="['btn-primary', 'tpl-sheet__go', { 'tpl-sheet__go--tinted': !!template.color }]"
             :disabled="startDisabled"
-            :title="startDisabled ? 'Du har allerede en aktiv økt. Fullfør den først.' : 'Start økt'"
+            :title="startDisabled ? 'You already have an active session. Finish it first.' : 'Start session'"
             @click="emit('start', template.id)">
             <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.4v9.2L10.4 6z" /></svg>
-            Start økt
+            Start session
           </button>
         </div>
       </div>

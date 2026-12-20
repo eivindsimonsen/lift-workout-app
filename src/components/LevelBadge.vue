@@ -8,9 +8,9 @@
   // Fade in only when the badge replaces a placeholder, not on every visit
   const isFadeIn = !ready.value;
 
-  const levelText = computed(() => `Nivå ${progress.value.level}`);
+  const levelText = computed(() => `Level ${progress.value.level}`);
   const levelNumber = computed(() => String(progress.value.level));
-  const ariaLabel = computed(() => `${levelText.value}. Åpne nivåsiden`);
+  const ariaLabel = computed(() => `${levelText.value}. Open the level page`);
 </script>
 
 <template>

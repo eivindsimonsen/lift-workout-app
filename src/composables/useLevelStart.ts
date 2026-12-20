@@ -51,7 +51,7 @@ const writeToStorage = (stored: StoredLevelStart) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   } catch (e) {
-    console.warn("⚠️ Kunne ikke lagre nivåstart lokalt:", e);
+    console.warn("⚠️ Couldn't save the level start locally:", e);
   }
 };
 
@@ -138,7 +138,7 @@ export const useLevelStart = () => {
       }
     } catch (e) {
       // Tried again when the app comes back into view or online
-      console.warn("⚠️ Kunne ikke sjekke nivåstart mot Supabase:", e);
+      console.warn("⚠️ Couldn't check the level start against Supabase:", e);
     } finally {
       if (_checkingUserId === userId) {
         _checkingUserId = null;

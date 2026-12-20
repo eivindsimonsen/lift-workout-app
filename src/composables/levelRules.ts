@@ -33,6 +33,7 @@ import {
   setProgressKg,
   setReps,
   setVolume,
+  setsText,
 } from "./useSetMetrics";
 import { evaluateLevelAchievements, findLevelAchievement, type LevelAchievementFacts } from "./levelAchievements";
 import { MI_TO_M, formatNumber, toDistanceUnit, toWeightUnit } from "./unitFormat";
@@ -109,7 +110,7 @@ export type LevelLedger = {
 // Level curve
 // ---------------------------------------------------------------------------
 
-const LEVEL_TITLES = ["Nybegynner", "Mosjonist", "Dedikert", "Erfaren", "Veteran", "Legende"];
+const LEVEL_TITLES = ["Beginner", "Regular", "Dedicated", "Experienced", "Veteran", "Legend"];
 
 // From this level on, every level costs the same, so a level-up keeps coming at a steady pace
 const FLAT_COST_FROM_LEVEL = 30;
@@ -137,7 +138,7 @@ export const getLevelTitle = (level: number): string => {
   const band = Math.floor(level / 10);
   const lastBand = LEVEL_TITLES.length - 1;
 
-  return LEVEL_TITLES[Math.min(band, lastBand)] ?? "Legende";
+  return LEVEL_TITLES[Math.min(band, lastBand)] ?? "Legend";
 };
 
 export const getLevelProgress = (totalXp: number): LevelProgress => {
@@ -865,7 +866,7 @@ export const getSessionLevelXp = (ledger: LevelLedger, sessionId: string): Sessi
   };
 };
 
-/** The Monday a week key («2026-12-07») names, at local midnight. */
+/** The Monday a week key (“2026-12-07”) names, at local midnight. */
 export const dateOfWeekKey = (key: string): Date => {
   const [year = 0, month = 1, day = 1] = key.split("-").map(Number);
   return new Date(year, month - 1, day);
@@ -946,31 +947,33 @@ const formatRecordAmount = (entry: WorkoutSessionXpEntry, units: UnitPreferences
 export const getLevelEntryText = (entry: WorkoutSessionXpEntry, units: UnitPreferences): LevelEntryText => {
   switch (entry.kind) {
     case "session":
-      return { title: "Økt fullført", detail: "", chip: "Økt" };
+      return { title: "Session completed", detail: "", chip: "Session" };
 
     case "minutes":
-      return { title: "Tid", detail: `${entry.amount} min`, chip: `${entry.amount} min` };
+      return { title: "Time", detail: `${entry.amount} min`, chip: `${entry.amount} min` };
 
-    case "strengthSets":
-      return { title: "Sett", detail: `${entry.amount} sett`, chip: `${entry.amount} sett` };
+    case "strengthSets": {
+      const sets = setsText(entry.amount);
+      return { title: "Sets", detail: sets, chip: sets };
+    }
 
     case "cardioMinutes":
-      return { title: "Kondisjon", detail: `${entry.amount} min`, chip: `${entry.amount} min kondisjon` };
+      return { title: "Cardio", detail: `${entry.amount} min`, chip: `${entry.amount} min cardio` };
 
     case "record":
       return { title: entry.name, detail: formatRecordAmount(entry, units), chip: `PR ${entry.name}` };
 
     case "target": {
       const targetName = getWeekTargetLabel(entry.name);
-      return { title: targetName, detail: "Mål nådd", chip: `${targetName} nådd` };
+      return { title: targetName, detail: "Goal met", chip: `${targetName} met` };
     }
 
     case "weekGoal":
-      return { title: "Ukesmålet nådd", detail: `Uke ${entry.amount}`, chip: "Ukesmålet nådd" };
+      return { title: "Weekly goal met", detail: `Week ${entry.amount}`, chip: "Weekly goal met" };
 
     case "achievement": {
       const achievementTitle = getAchievementTitle(entry, units);
-      return { title: achievementTitle, detail: "Prestasjon", chip: achievementTitle };
+      return { title: achievementTitle, detail: "Achievement", chip: achievementTitle };
     }
   }
 };

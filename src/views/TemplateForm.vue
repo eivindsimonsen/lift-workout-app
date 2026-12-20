@@ -177,18 +177,18 @@ const onRowClick = (index: number) => {
 
 // Methods
 const removeExercise = (index: number) => {
-  if (!confirm('Er du sikker på at du vil fjerne denne øvelsen?')) return
+  if (!confirm('Remove this exercise?')) return
   templateForm.value.exercises.splice(index, 1)
 }
 
 const deleteTemplate = async () => {
-  if (template.value && confirm('Er du sikker på at du vil slette denne økten?')) {
+  if (template.value && confirm('Delete this template?')) {
     try {
       await workoutData.deleteTemplate(template.value.id)
       router.push('/')
     } catch (error) {
       console.error('Error deleting template:', error)
-      alert('Kunne ikke slette økt. Prøv igjen.')
+      alert("Couldn't delete the template. Try again.")
     }
   }
 }
@@ -233,7 +233,7 @@ const saveTemplate = async () => {
     router.push('/')
   } catch (error) {
     console.error('Error saving template:', error)
-    alert('Kunne ikke lagre økt. Prøv igjen.')
+    alert("Couldn't save the template. Try again.")
   } finally {
     isSaving.value = false
   }
@@ -291,8 +291,8 @@ onMounted(async () => {
     <!-- Breadcrumbs - moved above header -->
     <Breadcrumbs 
       :breadcrumbs="[
-        { name: 'Økter', path: '/' },
-        { name: isEditing ? 'Rediger Økt' : 'Opprett Ny Økt' }
+        { name: 'Sessions', path: '/' },
+        { name: isEditing ? 'Edit template' : 'New template' }
       ]"
     />
     <!-- Header -->
@@ -306,13 +306,13 @@ onMounted(async () => {
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
           </svg>
         </router-link>
-        <h1 class="text-2xl font-bold text-white">{{ isEditing ? 'Rediger Økt' : 'Opprett Ny Økt' }}</h1>
+        <h1 class="text-2xl font-bold text-white">{{ isEditing ? 'Edit template' : 'New template' }}</h1>
       </div>
     </div>
 
     <div v-if="isEditing && !template" class="text-center py-12">
-      <p class="text-dark-300">Økt ikke funnet</p>
-      <router-link to="/" class="btn-primary mt-4">Tilbake til Økter</router-link>
+      <p class="text-dark-300">Template not found</p>
+      <router-link to="/" class="btn-primary mt-4">Back to sessions</router-link>
     </div>
 
     <!-- Loading State for Template Form -->
@@ -338,10 +338,10 @@ onMounted(async () => {
     <form v-else @submit.prevent="saveTemplate" class="template-form">
       <!-- Basic Info -->
       <section class="template-form__section">
-        <h2 class="template-form__section-title">Grunnleggende</h2>
+        <h2 class="template-form__section-title">Basics</h2>
         <div class="template-form__fields">
           <div class="template-form__field">
-            <label class="template-form__label" for="template-name">Navn og farge</label>
+            <label class="template-form__label" for="template-name">Name and color</label>
             <div class="name-color">
               <input
                 id="template-name"
@@ -349,7 +349,7 @@ onMounted(async () => {
                 type="text"
                 required
                 class="input-field w-full name-color__input"
-                placeholder="F.eks. Push Økt"
+                placeholder="e.g. Push day"
               />
               <!-- The colour lives in the name field; tapping it opens the palette. Only the swatch and
                    the palette count as "inside", so tapping the name field closes the palette. -->
@@ -360,18 +360,18 @@ onMounted(async () => {
                   class="name-color__swatch"
                   :aria-expanded="isPaletteOpen"
                   aria-controls="template-color-palette"
-                  aria-label="Velg farge"
+                  aria-label="Choose color"
                   @click="isPaletteOpen = !isPaletteOpen"
                 >
                   <span class="name-color__chip" :style="{ background: templateColorOf(templateForm) }"></span>
                 </button>
-                <div v-if="isPaletteOpen" id="template-color-palette" class="name-color__palette" role="group" aria-label="Farger">
+                <div v-if="isPaletteOpen" id="template-color-palette" class="name-color__palette" role="group" aria-label="Colors">
                   <button
                     v-for="(color, i) in TEMPLATE_COLORS"
                     :key="color"
                     type="button"
                     class="name-color__option"
-                    :aria-label="`Farge ${i + 1}`"
+                    :aria-label="`Color ${i + 1}`"
                     :aria-pressed="templateForm.color === color"
                     @click="pickColor(color)"
                   >
@@ -384,7 +384,7 @@ onMounted(async () => {
                 </div>
               </div>
             </div>
-            <p class="template-form__hint">Gi økten et tydelig navn, og en farge den kjennes igjen på.</p>
+            <p class="template-form__hint">Give the template a clear name, and a color to know it by.</p>
           </div>
         </div>
       </section>
@@ -392,9 +392,9 @@ onMounted(async () => {
       <!-- Exercises -->
       <section class="template-form__section">
         <div class="template-form__section-header">
-          <h2 class="template-form__section-title">Øvelser</h2>
+          <h2 class="template-form__section-title">Exercises</h2>
           <span v-if="templateForm.exercises.length" class="template-form__count">
-            {{ templateForm.exercises.length }} valgt
+            {{ templateForm.exercises.length }} selected
           </span>
         </div>
         <div v-if="templateForm.exercises.length" ref="exListRef" class="ex-list">
@@ -418,7 +418,7 @@ onMounted(async () => {
               <span class="ex-row__dot"></span>
               <span class="ex-row__body">
                 <span class="ex-row__name">
-                  {{ exercise.exerciseId ? getVariantName(exercise.exerciseId) : 'Velg variant…' }}
+                  {{ exercise.exerciseId ? getVariantName(exercise.exerciseId) : 'Choose variant…' }}
                 </span>
                 <span v-if="exercise.exerciseId" class="ex-row__ref">
                   <span v-if="getExerciseGroupName(exercise.exerciseId)">
@@ -443,7 +443,7 @@ onMounted(async () => {
         </div>
 
         <p v-else class="text-sm text-dark-400 italic">
-          Ingen øvelser lagt til ennå.
+          No exercises added yet.
         </p>
 
         <button
@@ -454,7 +454,7 @@ onMounted(async () => {
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
           </svg>
-          Legg til øvelse
+          Add exercise
         </button>
       </section>
 
@@ -470,7 +470,7 @@ onMounted(async () => {
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
-            Slett økt
+            Delete template
           </span>
         </button>
         <button 
@@ -482,7 +482,7 @@ onMounted(async () => {
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
             </svg>
-            {{ isEditing ? 'Oppdater Økt' : 'Opprett Økt' }}
+            {{ isEditing ? 'Save template' : 'Create template' }}
           </span>
         </button>
       </div>
@@ -491,7 +491,7 @@ onMounted(async () => {
     <!-- Exercise variant picker (all devices) -->
     <ExerciseSearchPanel
       :is-open="isExercisePanelOpen"
-      title="Velg variant"
+      title="Choose variant"
       @close="closeExercisePicker"
       @select="handleSelectExercise"
     />

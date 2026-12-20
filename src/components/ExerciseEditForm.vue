@@ -50,8 +50,8 @@ const exercisesStore = useExercises()
 const isVariant = computed(() => props.variant != null)
 
 /**
- * Cardio always belongs to Kondisjon and strength never does. Same rule as in
- * ExerciseForm: a strength exercise under Kondisjon drops out of the week stats.
+ * Cardio always belongs to Cardio and strength never does. Same rule as in
+ * ExerciseForm: a strength exercise under Cardio drops out of the week stats.
  */
 const isCardio = computed(() => props.exercise?.trackingType === 'cardio')
 const categoryOptions = computed<MuscleGroupId[]>(() => {
@@ -79,7 +79,7 @@ const groupedAllGroups = computed(() => {
   }
   return MUSCLE_GROUP_IDS.filter((cat) => map.has(cat)).map((cat) => ({
     category: cat,
-    groups: map.get(cat)!.sort((a, b) => a.name.localeCompare(b.name, 'no')),
+    groups: map.get(cat)!.sort((a, b) => a.name.localeCompare(b.name, 'en')),
   }))
 })
 
@@ -108,7 +108,7 @@ const isSaving = ref(false)
 const isDeleting = ref(false)
 const confirmDelete = ref(false)
 
-const drawerTitle = computed(() => isVariant.value ? 'Rediger variant' : 'Rediger øvelsegruppe')
+const drawerTitle = computed(() => isVariant.value ? 'Edit variant' : 'Edit exercise group')
 const canSave = computed(() =>
   name.value.trim().length > 0 && (isVariant.value || selectedCategory.value.length > 0)
 )
@@ -187,19 +187,19 @@ const deleteItem = async () => {
 
       <!-- Name -->
       <div class="ef__field">
-        <label class="ef__label" for="ef-name">Navn</label>
+        <label class="ef__label" for="ef-name">Name</label>
         <input
           id="ef-name"
           v-model="name"
           class="input-field"
-          :placeholder="isVariant ? 'f.eks. Barbell Bench Press' : 'f.eks. Bench Press'"
+          :placeholder="isVariant ? 'e.g. Barbell bench press' : 'e.g. Bench press'"
           @keydown.enter="save"
         />
       </div>
 
       <!-- Variant: parent group selector -->
       <div v-if="isVariant" class="ef__field">
-        <label class="ef__label">Øvelsegruppe</label>
+        <label class="ef__label">Exercise group</label>
 
         <div class="ef__group-picker">
           <button
@@ -219,7 +219,7 @@ const deleteItem = async () => {
               class="ef__selected-group-name"
               :class="{ 'ef__selected-group-name--placeholder': !selectedGroup }"
             >
-              {{ selectedGroup?.name ?? 'Velg gruppe' }}
+              {{ selectedGroup?.name ?? 'Choose group' }}
             </span>
             <span v-if="selectedGroup" class="ef__selected-group-category">
               {{ getMuscleGroupLabel(selectedGroup.category) }}
@@ -240,7 +240,7 @@ const deleteItem = async () => {
             v-if="isGroupPickerOpen"
             class="ef__group-list"
             role="listbox"
-            aria-label="Velg øvelsegruppe"
+            aria-label="Choose exercise group"
           >
             <div v-for="section in groupedAllGroups" :key="section.category" class="ef__group-section">
               <div
@@ -271,17 +271,17 @@ const deleteItem = async () => {
 
       <!-- Group: category selector -->
       <div v-else class="ef__field">
-        <label class="ef__label" for="ef-category">Muskeltype</label>
+        <label class="ef__label" for="ef-category">Muscle group</label>
         <select
           id="ef-category"
           v-model="selectedCategory"
           class="input-field w-full"
           :disabled="isCardio"
         >
-          <option value="" disabled>Velg muskeltype</option>
+          <option value="" disabled>Choose muscle group</option>
           <option v-for="groupId in categoryOptions" :key="groupId" :value="groupId">{{ getMuscleGroupLabel(groupId) }}</option>
         </select>
-        <p v-if="isCardio" class="ef__note">Kondisjonsøvelser havner alltid i Kondisjon.</p>
+        <p v-if="isCardio" class="ef__note">Cardio exercises always go under Cardio.</p>
       </div>
 
     </div>
@@ -293,18 +293,18 @@ const deleteItem = async () => {
         <!-- Confirm delete state -->
         <template v-if="confirmDelete">
           <span class="ef__footer-confirm-label">
-            {{ isVariant ? 'Slett varianten permanent?' : 'Slett gruppen og alle varianter?' }}
+            {{ isVariant ? 'Delete the variant for good?' : 'Delete the group and all its variants?' }}
           </span>
-          <button class="btn-secondary" type="button" @click="confirmDelete = false">Avbryt</button>
+          <button class="btn-secondary" type="button" @click="confirmDelete = false">Cancel</button>
           <button class="btn-danger" type="button" :disabled="isDeleting" @click="deleteItem">
-            {{ isDeleting ? 'Sletter…' : 'Ja, slett' }}
+            {{ isDeleting ? 'Deleting…' : 'Yes, delete' }}
           </button>
         </template>
 
         <!-- Normal footer: closing the slide-over is how you cancel -->
         <template v-else>
           <button class="btn-danger-outline" type="button" @click="confirmDelete = true">
-            {{ isVariant ? 'Slett variant' : 'Slett gruppe' }}
+            {{ isVariant ? 'Delete variant' : 'Delete group' }}
           </button>
           <button
             class="btn-primary"
@@ -312,7 +312,7 @@ const deleteItem = async () => {
             :disabled="isSaving || !canSave"
             @click="save"
           >
-            {{ isSaving ? 'Lagrer…' : 'Lagre endringer' }}
+            {{ isSaving ? 'Saving…' : 'Save changes' }}
           </button>
         </template>
 

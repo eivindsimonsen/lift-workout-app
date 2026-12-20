@@ -19,34 +19,34 @@
       <div class="w-full max-w-md">
         <div class="text-center mb-8">
           <h1 class="text-2xl font-bold text-white mb-2">
-            Tilbakestill passord
+            Reset password
           </h1>
           <p class="text-dark-300">
-            Skriv inn ditt nye passord
+            Enter your new password
           </p>
         </div>
 
         <div class="card">
           <p v-if="linkState === 'checking'" class="text-dark-300 text-center">
-            Sjekker lenken...
+            Checking the link...
           </p>
 
           <div v-else-if="linkState === 'invalid'" class="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
             <p class="text-red-400 text-sm">
-              Lenken er ugyldig eller utløpt. Be om en ny fra innloggingssiden.
+              The link is invalid or has expired. Request a new one from the sign-in page.
             </p>
           </div>
 
           <div v-else-if="isDone" class="bg-green-500/10 border border-green-500/20 rounded-lg p-3">
             <p class="text-green-400 text-sm">
-              Passordet er endret. Bruker du LIFT på telefonen, åpner du appen fra hjemskjermen.
+              Your password has been changed. If you use LIFT on your phone, open the app from your home screen.
             </p>
           </div>
 
           <form v-else @submit.prevent="handleSubmit" class="space-y-6">
             <div>
               <label for="password" class="block text-sm font-medium text-white mb-2">
-                Nytt passord
+                New password
               </label>
               <div class="relative">
                 <input
@@ -55,7 +55,7 @@
                   :type="showPassword ? 'text' : 'password'"
                   required
                   class="input-field w-full pr-10"
-                  :placeholder="`Minst ${MIN_PASSWORD_LENGTH} tegn`"
+                  :placeholder="`At least ${MIN_PASSWORD_LENGTH} characters`"
                   :minlength="MIN_PASSWORD_LENGTH"
                 />
                 <button
@@ -76,7 +76,7 @@
 
             <div>
               <label for="confirmPassword" class="block text-sm font-medium text-white mb-2">
-                Bekreft nytt passord
+                Confirm new password
               </label>
               <div class="relative">
                 <input
@@ -85,7 +85,7 @@
                   :type="showConfirmPassword ? 'text' : 'password'"
                   required
                   class="input-field w-full pr-10"
-                  placeholder="Skriv inn passord igjen"
+                  placeholder="Re-enter your password"
                   :minlength="MIN_PASSWORD_LENGTH"
                 />
                 <button
@@ -118,9 +118,9 @@
                   <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                   <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
-                Tilbakestiller...
+                Resetting...
               </span>
-              <span v-else>Tilbakestill passord</span>
+              <span v-else>Reset password</span>
             </button>
           </form>
 
@@ -130,14 +130,14 @@
               to="/"
               class="text-primary-500 hover:text-primary-400 transition-colors font-medium"
             >
-              Gå til LIFT
+              Go to LIFT
             </router-link>
             <router-link
               v-else
               to="/login"
               class="text-primary-500 hover:text-primary-400 transition-colors font-medium"
             >
-              Tilbake til innlogging
+              Back to sign in
             </router-link>
           </div>
         </div>
@@ -220,7 +220,7 @@ onMounted(async () => {
 // Methods
 const handleSubmit = async () => {
   if (!isFormValid.value) {
-    errorMessage.value = 'Vennligst fyll ut alle felter og sørg for at passordene matcher'
+    errorMessage.value = 'Fill in all fields and make sure the passwords match'
     return
   }
 

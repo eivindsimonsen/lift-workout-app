@@ -51,7 +51,7 @@ export const getWeekTargetLabel = (targetId: string): string => {
   }
 
   if (targetId === CARDIO_TARGET_IDS.km) {
-    return "Distanse";
+    return "Distance";
   }
 
   if (isStrengthMuscleGroupId(targetId)) {

@@ -125,7 +125,7 @@ const scoreUnscoredSessions = async (dependencies: SaverDependencies) => {
     } while (_hasPendingRun);
   } catch (e) {
     // Tried again when the sessions or the readiness change
-    console.warn("⚠️ Kunne ikke lagre XP for en økt:", e);
+    console.warn("⚠️ Couldn't save XP for a session:", e);
   } finally {
     _isRunning = false;
   }

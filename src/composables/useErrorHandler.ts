@@ -21,7 +21,7 @@ const generateErrorId = (): string => {
 };
 
 // Normalize any input into an Error-like object
-const normalizeError = (err: unknown, fallbackMessage = "Ukjent feil"): Error => {
+const normalizeError = (err: unknown, fallbackMessage = "Unknown error"): Error => {
   if (err instanceof Error) return err;
   if (typeof err === "string") return new Error(err);
   return new Error(fallbackMessage);
@@ -41,8 +41,8 @@ const handleError = (error: unknown, context?: string, severity: "critical" | "n
 
   const appError: AppError = {
     id: generateErrorId(),
-    message: err.message || "En uventet feil oppstod",
-    details: context || err.stack || "Ingen detaljer tilgjengelig",
+    message: err.message || "Something unexpected went wrong",
+    details: context || err.stack || "No details available",
     stack: err.stack,
     type: "error",
     severity,

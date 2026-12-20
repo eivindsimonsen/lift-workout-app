@@ -7,6 +7,7 @@ import {
   setDistance,
   setDuration,
   setVolume,
+  setsWord,
   type LastLogged,
 } from "./useSetMetrics";
 import { sessionGoalRows, type GoalGapKind, type WeekTally, type WeekTargetId } from "./goalStreak";
@@ -152,19 +153,19 @@ export const pendingGoalRows = (exerciseCount: number, strengthTargets: number, 
 };
 
 // ---------------------------------------------------------------------------
-// "Sist trent"
+// "Last trained"
 // ---------------------------------------------------------------------------
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** "i dag", "i går", the weekday within the last week ("mandag"), else the date ("4 Nov", "Nov 4"). Calendar days, local time. */
+/** "today", "yesterday", the weekday within the last week ("Monday"), else the date ("4 Nov", "Nov 4"). Calendar days, local time. */
 export const lastTrainedLabel = (date: Date, now: Date, units: UnitPreferences): string => {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   // Round: a DST change makes one day 23 or 25 hours long.
   const daysAgo = Math.round((today.getTime() - day.getTime()) / MS_PER_DAY);
-  if (daysAgo <= 0) return "i dag";
-  if (daysAgo === 1) return "i går";
+  if (daysAgo <= 0) return "today";
+  if (daysAgo === 1) return "yesterday";
   if (daysAgo < 7) {
     return formatDate(date, units, { weekday: "long" });
   }
@@ -252,7 +253,7 @@ export interface TemplateGoalPlan {
   addMinutes: number;
   addKm: number;
   allMetNow: boolean;
-  /** "+9 sett mot målet", "+38 min · +6.2 km", "✓ Nådd denne uken" — or null when there's nothing to say. */
+  /** "+9 sets toward goal", "+38 min · +6.2 km", "✓ Met this week" — or null when there's nothing to say. */
   summary: string | null;
 }
 
@@ -289,16 +290,18 @@ export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, go
   const allMetNow = rows.every((row) => row.metNow);
 
   const parts: string[] = [];
-  if (addSets > 0) parts.push(`+${addSets} sett`);
+  if (addSets > 0) {
+    parts.push(`+${addSets} ${setsWord(addSets)}`);
+  }
   if (addMinutes > 0) parts.push(`+${addMinutes} min`);
   if (addKm > 0) {
     parts.push(`+${formatGoalKm(addKm, units)} ${units.distance}`);
   }
 
   let summary: string | null = null;
-  if (parts.length === 1 && addSets > 0) summary = `${parts[0]} mot målet`;
+  if (parts.length === 1 && addSets > 0) summary = `${parts[0]} toward goal`;
   else if (parts.length > 0) summary = parts.join(" · ");
-  else if (allMetNow) summary = "✓ Nådd denne uken";
+  else if (allMetNow) summary = "✓ Met this week";
 
   return { rows, addSets, addMinutes, addKm, allMetNow, summary };
 };

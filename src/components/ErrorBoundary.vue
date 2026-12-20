@@ -7,21 +7,21 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
           </svg>
         </div>
-        <h1 class="text-2xl font-bold text-white mb-2">Noe gikk galt</h1>
+        <h1 class="text-2xl font-bold text-white mb-2">Something went wrong</h1>
         <p class="text-dark-300 mb-6">
-          Det oppstod en uventet feil. Prøv å laste siden på nytt eller kontakt support hvis problemet vedvarer.
+          Something unexpected went wrong. Try reloading the page, or contact support if it keeps happening.
         </p>
       </div>
 
       <div class="card">
         <div class="space-y-4">
           <div v-if="error.message" class="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
-            <h3 class="text-sm font-medium text-red-400 mb-2">Feilmelding:</h3>
+            <h3 class="text-sm font-medium text-red-400 mb-2">Error message:</h3>
             <p class="text-sm text-red-300">{{ error.message }}</p>
           </div>
 
           <div v-if="error.details" class="bg-dark-700/50 border border-dark-600 rounded-lg p-4">
-            <h3 class="text-sm font-medium text-dark-300 mb-2">Tekniske detaljer:</h3>
+            <h3 class="text-sm font-medium text-dark-300 mb-2">Technical details:</h3>
             <p class="text-xs text-dark-400 font-mono break-all">{{ error.details }}</p>
           </div>
 
@@ -33,7 +33,7 @@
               <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
-              Last siden på nytt
+              Reload page
             </button>
             <button 
               @click="goHome"
@@ -42,13 +42,13 @@
               <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
               </svg>
-              Gå til hjem
+              Go home
             </button>
           </div>
 
           <div class="text-center">
             <p class="text-xs text-dark-400">
-              Feil-ID: {{ errorId }}
+              Error ID: {{ errorId }}
             </p>
           </div>
         </div>
@@ -82,7 +82,7 @@ onErrorCaptured((err: any, instance, info) => {
   console.error('Error caught by ErrorBoundary:', err, info)
   
   error.value = {
-    message: err.message || 'En uventet feil oppstod',
+    message: err.message || 'Something unexpected went wrong',
     details: err.stack || info,
     stack: err.stack
   }

@@ -76,10 +76,10 @@
   const overviewStats = computed(() => {
     const count = filteredSessions.value.length;
     return [
-      { label: "Økter", value: formatNumber(count) },
-      { label: "Total tid", value: formatTotalTime(totalMinutes.value * 60) },
-      { label: "Snitt per økt", value: count > 0 ? formatTotalTime((totalMinutes.value / count) * 60) : "–" },
-      { label: "Økter per uke", value: count > 0 ? formatDecimal(Math.round(sessionsPerWeek.value * 10) / 10) : "–" },
+      { label: "Sessions", value: formatNumber(count) },
+      { label: "Total time", value: formatTotalTime(totalMinutes.value * 60) },
+      { label: "Avg per session", value: count > 0 ? formatTotalTime((totalMinutes.value / count) * 60) : "–" },
+      { label: "Sessions per week", value: count > 0 ? formatDecimal(Math.round(sessionsPerWeek.value * 10) / 10) : "–" },
     ];
   });
 
@@ -116,7 +116,7 @@
     else currentMonth.value = new Date(Number(year), 11, 1);
   });
 
-  const WEEKDAY_LABELS = ["Man", "Tir", "Ons", "Tor", "Fre", "Lør", "Søn"];
+  const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   const templatesById = computed(() => new Map(workoutData.templates.value.map((t) => [t.id, t])));
 
@@ -227,10 +227,10 @@
   const strengthStats = computed(() => {
     const t = strengthTotals.value;
     return [
-      { label: "Volum", value: formatVolumeNumber(t.volume), unit: units.value.weight },
-      { label: "Sett", value: formatNumber(t.sets), unit: "" },
+      { label: "Volume", value: formatVolumeNumber(t.volume), unit: units.value.weight },
+      { label: "Sets", value: formatNumber(t.sets), unit: "" },
       { label: "Reps", value: formatNumber(t.reps), unit: "" },
-      { label: "Snitt per økt", value: t.sessions > 0 ? formatVolumeNumber(t.volume / t.sessions) : "–", unit: t.sessions > 0 ? units.value.weight : "" },
+      { label: "Avg per session", value: t.sessions > 0 ? formatVolumeNumber(t.volume / t.sessions) : "–", unit: t.sessions > 0 ? units.value.weight : "" },
     ];
   });
 
@@ -269,7 +269,7 @@
       };
     });
 
-    return rows.sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "no"));
+    return rows.sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name, "en"));
   });
 
   /** Share of reps in each range, strength sets only. */
@@ -331,12 +331,12 @@
 
   const cardioOverview = computed(() => {
     const stats = [
-      { label: "Total tid", value: formatTotalTime(cardioStats.value.seconds) },
-      { label: "Aktiviteter", value: formatNumber(cardioActivities.value.length) },
+      { label: "Total time", value: formatTotalTime(cardioStats.value.seconds) },
+      { label: "Activities", value: formatNumber(cardioActivities.value.length) },
     ];
-    if (cardioStats.value.metres > 0) stats.push({ label: "Distanse", value: formatDistance(cardioStats.value.metres) });
+    if (cardioStats.value.metres > 0) stats.push({ label: "Distance", value: formatDistance(cardioStats.value.metres) });
     const effort = formatEffortAverage(averageEffort(cardioActivities.value));
-    if (effort) stats.push({ label: "Snitt anstrengelse", value: `${effort}/10` });
+    if (effort) stats.push({ label: "Avg effort", value: `${effort}/10` });
     return stats;
   });
 
@@ -374,9 +374,9 @@
   const cardioRecordTiles = computed(() => {
     const records = cardioRecords(cardioActivities.value);
     const tiles: Array<{ label: string; value: string; detail: string }> = [];
-    if (records.longest) tiles.push({ label: "Lengste aktivitet", value: formatDuration(records.longest.seconds), detail: `${records.longest.name} · ${formatDate(records.longest.date)}` });
-    if (records.farthest) tiles.push({ label: "Lengste distanse", value: formatDistance(records.farthest.metres), detail: `${records.farthest.name} · ${formatDate(records.farthest.date)}` });
-    if (records.bestWeek) tiles.push({ label: "Beste uke", value: formatTotalTime(records.bestWeek.seconds), detail: `Uke ${records.bestWeek.weekNumber}` });
+    if (records.longest) tiles.push({ label: "Longest activity", value: formatDuration(records.longest.seconds), detail: `${records.longest.name} · ${formatDate(records.longest.date)}` });
+    if (records.farthest) tiles.push({ label: "Longest distance", value: formatDistance(records.farthest.metres), detail: `${records.farthest.name} · ${formatDate(records.farthest.date)}` });
+    if (records.bestWeek) tiles.push({ label: "Best week", value: formatTotalTime(records.bestWeek.seconds), detail: `Week ${records.bestWeek.weekNumber}` });
     return tiles;
   });
 </script>
@@ -394,16 +394,16 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="st-title">Statistikk</h1>
+          <h1 class="st-title">Stats</h1>
           <!-- Just the count: the period stands in the picker beside it, and repeating it pushed the picker onto its own line -->
-          <p v-if="!isLoading" class="st-meta">{{ filteredSessions.length }} {{ filteredSessions.length === 1 ? "økt" : "økter" }}</p>
+          <p v-if="!isLoading" class="st-meta">{{ filteredSessions.length }} {{ filteredSessions.length === 1 ? "session" : "sessions" }}</p>
         </div>
       </div>
 
       <label class="st-select">
-        <span class="sr-only">Periode</span>
+        <span class="sr-only">Period</span>
         <select v-model="selectedYear">
-          <option value="all">Hele perioden</option>
+          <option value="all">All time</option>
           <option v-for="year in availableYears" :key="year" :value="year">{{ year }}</option>
         </select>
         <svg class="st-select__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -421,7 +421,7 @@
     <template v-else>
       <!-- ── Overview: every session ─────────────────────────────────────── -->
       <section class="st-panel">
-        <h2 class="st-section-title">Oversikt</h2>
+        <h2 class="st-section-title">Overview</h2>
         <dl class="st-stats">
           <div v-for="stat in overviewStats" :key="stat.label" class="st-stat">
             <dt>{{ stat.label }}</dt>
@@ -429,21 +429,21 @@
           </div>
         </dl>
 
-        <p v-if="filteredSessions.length === 0" class="st-empty">Ingen fullførte økter i perioden.</p>
+        <p v-if="filteredSessions.length === 0" class="st-empty">No finished sessions in this period.</p>
 
         <!-- Calendar -->
         <div class="st-divider">
           <div class="st-cal-head">
-            <button type="button" class="st-cal-nav" :disabled="!canGoPrev" aria-label="Forrige måned" @click="changeMonth(-1)">
+            <button type="button" class="st-cal-nav" :disabled="!canGoPrev" aria-label="Previous month" @click="changeMonth(-1)">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
               </svg>
             </button>
             <div class="st-cal-title">
               <span class="st-cal-month">{{ monthLabel }}</span>
-              <span class="st-cal-sum">{{ monthSummary.training }} treningsdager · {{ monthSummary.rest }} hviledager</span>
+              <span class="st-cal-sum">{{ monthSummary.training }} {{ monthSummary.training === 1 ? "training day" : "training days" }} · {{ monthSummary.rest }} {{ monthSummary.rest === 1 ? "rest day" : "rest days" }}</span>
             </div>
-            <button type="button" class="st-cal-nav" :disabled="!canGoNext" aria-label="Neste måned" @click="changeMonth(1)">
+            <button type="button" class="st-cal-nav" :disabled="!canGoNext" aria-label="Next month" @click="changeMonth(1)">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
               </svg>
@@ -474,7 +474,7 @@
 
       <!-- ── Strength ───────────────────────────────────────────────────── -->
       <section v-if="hasStrength" class="st-panel">
-        <h2 class="st-section-title"><span class="st-dot st-dot--strength"></span>Styrke</h2>
+        <h2 class="st-section-title"><span class="st-dot st-dot--strength"></span>Strength</h2>
         <dl class="st-stats">
           <div v-for="stat in strengthStats" :key="stat.label" class="st-stat">
             <dt>{{ stat.label }}</dt>
@@ -485,8 +485,8 @@
         </dl>
 
         <div class="st-divider">
-          <h3 class="st-sub-title">Muskelgrupper</h3>
-          <p class="st-sub-hint">Andel av settene</p>
+          <h3 class="st-sub-title">Muscle groups</h3>
+          <p class="st-sub-hint">Share of sets</p>
           <div class="st-rows">
             <div v-for="group in muscleGroups" :key="group.name" class="st-share" :class="{ 'st-share--muted': group.sets === 0 }">
               <div class="st-share__top">
@@ -500,19 +500,19 @@
         </div>
 
         <div class="st-divider">
-          <h3 class="st-sub-title">Rep-områder</h3>
+          <h3 class="st-sub-title">Rep ranges</h3>
           <div class="st-ranges">
             <div class="st-range">
               <span class="st-range__value">{{ repRanges.strength }} %</span>
-              <span class="st-range__label">Styrke 1–5</span>
+              <span class="st-range__label">Strength 1–5</span>
             </div>
             <div class="st-range">
               <span class="st-range__value">{{ repRanges.hypertrophy }} %</span>
-              <span class="st-range__label">Hypertrofi 6–12</span>
+              <span class="st-range__label">Hypertrophy 6–12</span>
             </div>
             <div class="st-range">
               <span class="st-range__value">{{ repRanges.endurance }} %</span>
-              <span class="st-range__label">Utholdenhet 13+</span>
+              <span class="st-range__label">Endurance 13+</span>
             </div>
           </div>
         </div>
@@ -520,7 +520,7 @@
 
       <!-- ── Cardio ─────────────────────────────────────────────────────── -->
       <section v-if="cardioStats.hasData" class="st-panel">
-        <h2 class="st-section-title"><span class="st-dot st-dot--cardio"></span>Kondisjon</h2>
+        <h2 class="st-section-title"><span class="st-dot st-dot--cardio"></span>Cardio</h2>
         <dl class="st-stats">
           <div v-for="stat in cardioOverview" :key="stat.label" class="st-stat">
             <dt>{{ stat.label }}</dt>
@@ -533,7 +533,7 @@
         </div>
 
         <div class="st-divider">
-          <h3 class="st-sub-title">Per aktivitet</h3>
+          <h3 class="st-sub-title">Per activity</h3>
           <div class="st-rows">
             <div v-for="row in cardioByActivity" :key="row.exerciseId" class="st-share">
               <div class="st-share__top">
@@ -544,14 +544,14 @@
               </div>
               <div class="st-track"><div class="st-fill st-fill--cardio" :style="{ width: row.share + '%' }"></div></div>
               <p class="st-share__meta">
-                {{ row.count }} {{ row.count === 1 ? "gang" : "ganger" }}<template v-if="row.effort"> · snitt anstrengelse {{ row.effort }}/10</template>
+                {{ row.count === 1 ? "once" : `${row.count} times` }}<template v-if="row.effort"> · avg effort {{ row.effort }}/10</template>
               </p>
             </div>
           </div>
         </div>
 
         <div v-if="cardioRecordTiles.length > 0" class="st-divider">
-          <h3 class="st-sub-title">Rekorder</h3>
+          <h3 class="st-sub-title">Records</h3>
           <dl class="st-stats st-stats--records">
             <div v-for="record in cardioRecordTiles" :key="record.label" class="st-stat">
               <dt>{{ record.label }}</dt>

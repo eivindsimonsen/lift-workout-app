@@ -47,8 +47,8 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16l-4-4m0 0l4-4m-4 4h18" />
           </svg>
         </div>
-        <p class="font-medium">Sveip til venstre for å slette</p>
-        <p class="text-xs text-dark-300 mt-1">Første gang du bruker denne funksjonen</p>
+        <p class="font-medium">Swipe left to delete</p>
+        <p class="text-xs text-dark-300 mt-1">First time you use this</p>
       </div>
     </div>
   </div>
