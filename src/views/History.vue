@@ -14,6 +14,7 @@
     saveHistorySort,
   } from "@/composables/historyFilter";
   import FilterModal from "@/components/FilterModal.vue";
+  import SessionHistoryRow from "@/components/SessionHistoryRow.vue";
   import type { WorkoutSession } from "@/types/workout";
   import { formatDuration, isCardioExercise, isSetCounted, setDistance, setDuration } from "@/composables/useSetMetrics";
   import { useUnits } from "@/composables/useUnits";
@@ -382,26 +383,17 @@
         </h2>
 
         <div class="hx-panel">
-          <router-link v-for="{ session, row } in group.items" :key="session.id" :to="`/session/${session.id}`" class="hx-row">
-            <div class="hx-row__main">
-              <p class="hx-row__name">
-                <span class="hx-row__dot" :style="{ backgroundColor: sessionColor(session) }"></span>
-                <span class="truncate">{{ session.templateName }}</span>
-              </p>
-              <p class="hx-row__meta">{{ row.meta.join(" · ") }}</p>
-            </div>
-
-            <div class="hx-row__side">
-              <p class="hx-row__value">
-                {{ row.value }}<span v-if="row.unit" class="hx-row__unit">{{ row.unit }}</span>
-              </p>
-              <p class="hx-row__label" :class="{ 'hx-row__label--cardio': row.cardio }">{{ row.label }}</p>
-            </div>
-
-            <svg class="hx-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-            </svg>
-          </router-link>
+          <SessionHistoryRow
+            v-for="{ session, row } in group.items"
+            :key="session.id"
+            :session-id="session.id"
+            :name="session.templateName"
+            :color="sessionColor(session)"
+            :meta="row.meta.join(' · ')"
+            :value="row.value"
+            :unit="row.unit"
+            :label="row.label"
+            :is-cardio="row.cardio" />
         </div>
       </section>
 
@@ -569,98 +561,19 @@
     text-align: center;
   }
 
+  /* The loading placeholder; the real rows are SessionHistoryRow. */
   .hx-row {
     display: flex;
     align-items: center;
     gap: 0.75rem;
     padding: 0.875rem 1.125rem;
-    transition: background 0.15s;
   }
 
   .hx-row + .hx-row {
     border-top: 1px solid #1f2937;
   }
 
-  .hx-row:active {
-    background: #161f2e;
-  }
-
-  @media (hover: hover) {
-    .hx-row:hover {
-      background: #161f2e;
-    }
-  }
-
   .hx-row--skeleton {
     justify-content: space-between;
-  }
-
-  .hx-row__main {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .hx-row__name {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    color: #f1f5f9;
-  }
-
-  .hx-row__dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  .hx-row__meta {
-    margin-top: 0.1875rem;
-    padding-left: 1rem; /* lines up under the name, past the dot */
-    font-size: 0.75rem;
-    color: #64748b;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hx-row__side {
-    flex-shrink: 0;
-    text-align: right;
-  }
-
-  .hx-row__value {
-    font-size: 0.9375rem;
-    font-weight: 700;
-    color: #fff;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .hx-row__unit {
-    margin-left: 0.1875rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: #94a3b8;
-  }
-
-  .hx-row__label {
-    margin-top: 0.125rem;
-    font-size: 0.6875rem;
-    color: #64748b;
-    white-space: nowrap;
-  }
-
-  .hx-row__label--cardio {
-    color: #22d3ee;
-  }
-
-  .hx-row__chevron {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-    color: #475569;
   }
 </style>

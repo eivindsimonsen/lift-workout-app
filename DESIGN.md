@@ -150,7 +150,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 ### Historikk (øvelsessiden)
 
 - Panelet «History» står sist på øvelsessiden, likt for styrke og kondisjon: øktene der øvelsen er gjort, nyest først. Øvelsessiden har ingen rekordtavle.
-- Radene er de samme som på Historikk-siden: prikk i malfargen og malnavnet, og under dato, klokkeslett og øktas lengde («Sat 19 Dec, 18:00 · 1 hr»). Raden viser verken sett, tid eller volum for øvelsen. Den er bare en lenke til økta.
+- Radene er de samme som på Historikk-siden ([SessionHistoryRow.vue](src/components/SessionHistoryRow.vue), brukt av begge): prikk i malfargen og malnavnet, og under dato, klokkeslett og øktas lengde («Sat 19 Dec, 18:00 · 1 hr»). Raden viser verken sett, tid eller volum for øvelsen. Den er bare en lenke til økta.
 - Seks rader vises, og «Show all» nederst viser resten.
 
 ### Søyler

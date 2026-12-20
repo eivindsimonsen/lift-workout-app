@@ -11,6 +11,7 @@ import { useExercises } from '@/composables/useExercises'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
 import ExerciseEditForm from '@/components/ExerciseEditForm.vue'
 import CardioWeeklyChart from '@/components/CardioWeeklyChart.vue'
+import SessionHistoryRow from '@/components/SessionHistoryRow.vue'
 import type { ExerciseData, WorkoutSession } from '@/types/workout'
 import {
   formatDuration,
@@ -704,24 +705,16 @@ onMounted(() => {
 
       <p v-if="historyRows.length === 0" class="ed-history-empty">No sessions with this exercise yet.</p>
 
-      <router-link
+      <!-- The same row as the History page; the class adds a line under the title -->
+      <SessionHistoryRow
         v-for="row in visibleHistory"
         :key="row.id"
-        :to="`/session/${row.id}`"
+        :session-id="row.id"
+        :name="row.name"
+        :color="row.color"
+        :meta="row.meta"
         class="ed-history-row"
-      >
-        <div class="ed-history-row__main">
-          <p class="ed-history-row__name">
-            <span class="ed-history-row__dot" :style="{ backgroundColor: row.color }"></span>
-            <span class="truncate">{{ row.name }}</span>
-          </p>
-          <p class="ed-history-row__meta">{{ row.meta }}</p>
-        </div>
-
-        <svg class="ed-history-row__chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-        </svg>
-      </router-link>
+      />
 
       <button
         v-if="historyRows.length > HISTORY_FIRST_ROWS"
@@ -924,7 +917,7 @@ onMounted(() => {
   color: #94a3b8;
 }
 
-/* ── History: the same rows as the History page (History.vue, .hx-row) ───── */
+/* ── History ─────────────────────────────────────────────────────────────── */
 
 .ed-history-title {
   padding: 1.125rem 1.125rem 0.5rem;
@@ -936,61 +929,9 @@ onMounted(() => {
   color: #64748b;
 }
 
+/* SessionHistoryRow draws the row; the first one also needs a line under the title. */
 .ed-history-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.875rem 1.125rem;
   border-top: 1px solid #1f2937;
-  transition: background 0.15s;
-}
-
-.ed-history-row:active {
-  background: #161f2e;
-}
-
-@media (hover: hover) {
-  .ed-history-row:hover {
-    background: #161f2e;
-  }
-}
-
-.ed-history-row__main {
-  flex: 1;
-  min-width: 0;
-}
-
-.ed-history-row__name {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: #f1f5f9;
-}
-
-.ed-history-row__dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.ed-history-row__meta {
-  margin-top: 0.1875rem;
-  padding-left: 1rem; /* lines up under the name, past the dot */
-  font-size: 0.75rem;
-  color: #64748b;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ed-history-row__chevron {
-  width: 1rem;
-  height: 1rem;
-  flex-shrink: 0;
-  color: #475569;
 }
 
 .ed-history-more {
