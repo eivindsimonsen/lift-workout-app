@@ -60,12 +60,12 @@ defineProps<SessionHistoryRowProps>()
 }
 
 .session-row:active {
-  background: #161f2e;
+  background: var(--lift-panel-pressed);
 }
 
 @media (hover: hover) {
   .session-row:hover {
-    background: #161f2e;
+    background: var(--lift-panel-pressed);
   }
 }
 

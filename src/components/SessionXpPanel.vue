@@ -243,8 +243,9 @@
   .xp-panel {
     display: block;
     padding: 1.125rem;
-    background: #111827;
-    border: 1px solid #1f2937;
+    background: var(--lift-panel);
+    border: 1px solid var(--lift-panel-edge);
+    box-shadow: var(--lift-panel-shadow);
     border-radius: 1rem;
   }
 

@@ -7,6 +7,15 @@
     @apply bg-dark-900 font-sans text-white;
   }
 
+  /* Surfaces (DESIGN.md → Farger). The page is dark-900 in tailwind.config.js. */
+  :root {
+    --lift-panel: #111a2a;
+    --lift-panel-edge: #1f2c43;
+    --lift-panel-pressed: #172133;
+    /* A faint light line along the top edge, and a soft shadow under the panel */
+    --lift-panel-shadow: inset 0 1px 0 #ffffff0d, 0 2px 8px #00000080;
+  }
+
   /* PWA and mobile safe area handling */
   :root {
     --safe-area-inset-top: env(safe-area-inset-top, 0px);

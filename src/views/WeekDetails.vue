@@ -541,8 +541,9 @@
 
   .wk-card {
     padding: 1rem 1.125rem;
-    background: #111827;
-    border: 1px solid #1f2937;
+    background: var(--lift-panel);
+    border: 1px solid var(--lift-panel-edge);
+    box-shadow: var(--lift-panel-shadow);
     border-radius: 1rem;
   }
 
@@ -680,8 +681,9 @@
     align-items: center;
     gap: 0.125rem;
     padding: 0.875rem 0.5rem;
-    background: #111827;
-    border: 1px solid #1f2937;
+    background: var(--lift-panel);
+    border: 1px solid var(--lift-panel-edge);
+    box-shadow: var(--lift-panel-shadow);
     border-radius: 0.875rem;
   }
 

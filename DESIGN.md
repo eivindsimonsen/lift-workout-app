@@ -15,14 +15,18 @@ Bare innloggingssidene bruker fortsatt den gamle `.card`-stilen. Se [Kjente avvi
 
 ## Farger
 
-Fargene er i dag hex-verdier i scoped CSS, ikke variabler. Bruk verdiene under, og ikke finn på nye nyanser.
+Fargene er hex-verdier i scoped CSS, bortsett fra flatene: siden er `dark-900` i `tailwind.config.js`, og panelene bruker variablene i `:root` i [style.css](src/style.css). Bruk verdiene under, og ikke finn på nye nyanser.
 
 ### Flater
 
+Panelene skal skille seg tydelig fra siden. Siden er nesten svart, panelet er et hakk lysere, og panelet har en svak lys linje langs toppkanten og en myk skygge under. Kanten alene skal aldri være det eneste som viser hvor panelet slutter.
+
 | Rolle | Verdi | Brukes til |
 |---|---|---|
-| Side | `#0f172a` (`dark-900`) | `body` |
-| Panel | `#111827`, kant `#1f2937` | Paneler |
+| Side | `#080c16` (`dark-900`) | `body`, og alt som er sidebakgrunn (innlogging, feilside, splash i `index.html`) |
+| Panel | `var(--lift-panel)` `#111a2a`, kant `var(--lift-panel-edge)` `#1f2c43` | Paneler, malfliser, nøkkeltallsfliser og nivåmerket, alt som står rett på siden |
+| Panelskygge | `var(--lift-panel-shadow)`: `inset 0 1px 0 #ffffff0d, 0 2px 8px #00000080` | Alle panelflater over. Ikke på ting inne i et panel. |
+| Trykket rad | `var(--lift-panel-pressed)` `#172133` | Trykket og hover på rader som åpner en annen side |
 | Skillelinje | `#1f2937`, 1 px | Mellom rader og seksjoner i et panel |
 | Innfelt | `#0d1117` | Spor bak søyler, sett-brikker, notater |
 | Ark og felt (aktiv økt) | ark `#1a2233`, kant `#2d3a4f`, felt `#243044`, feltkant `#3d5068` | Bunnarket og inndatafelt |
@@ -78,9 +82,10 @@ Fonten er Inter (Google Fonts, se `index.html`) og brukes overalt. Tallene forma
 ```css
 .panel {
   padding: 1.125rem;
-  background: #111827;
-  border: 1px solid #1f2937;
+  background: var(--lift-panel);
+  border: 1px solid var(--lift-panel-edge);
   border-radius: 1rem;
+  box-shadow: var(--lift-panel-shadow);
 }
 
 .section-title {
@@ -129,7 +134,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 
 ### Navigerbare lister (Historikk)
 
-- Rader som åpner en annen side, går helt ut til panelets kanter (panelet har `overflow: hidden`, raden `padding: 0.875rem 1.125rem`). Da fyller trykket tilstand (`#161f2e`) hele raden. Til høyre står en chevron i `#475569`.
+- Rader som åpner en annen side, går helt ut til panelets kanter (panelet har `overflow: hidden`, raden `padding: 0.875rem 1.125rem`). Da fyller trykket tilstand (`var(--lift-panel-pressed)`) hele raden. Til høyre står en chevron i `#475569`.
 - Grupper, for eksempel måneder, får en seksjonstittel **utenfor** panelet, med antall til høyre. Grupper bare når rekkefølgen gir mening (dato), ikke når lista er sortert på noe annet.
 - Høyreverdien sier hva økta var: kilo for styrke og tid for kondisjon. En blandet økt viser kilo med «+ cardio» under, så kilo og minutter aldri slås sammen til ett tall.
 
@@ -170,7 +175,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 ### Malfliser (forsiden)
 
 - **Fliser i rutenett** ([TemplateCard.vue](src/components/TemplateCard.vue)): to kolonner på telefon, også ved 320px, og flere på brede skjermer (`repeat(auto-fill, minmax(8.5rem, 1fr))`). Flisene på samme rad er like høye. Flisa er en panelflate med radius 0.875rem og har ingen startknapp: økta startes fra arket.
-- **Malfargen på flisa:** en prikk foran navnet, og en toning som starter i øvre venstre hjørne og er borte før tallene. Toningen er `linear-gradient(155deg, color-mix(in srgb, <malfarge> 22%, #111827) 0%, #111827 45%)`. Kanten er grå `#2d3a4f`, og trykket `#3d5068`. Den har ingen malfarge. Plassholderflisene har samme kant. De flate verdiene står i grunnregelen, og `color-mix` legges i en `@supports (color: color-mix(in srgb, red 50%, blue))`-blokk. En flat deklarasjon foran virker ikke som reserve når `color-mix` inneholder `var()`: eldre nettlesere ville da vist flisa gjennomsiktig. En mal uten farge toner i grått.
+- **Malfargen på flisa:** en prikk foran navnet, og en toning som starter i øvre venstre hjørne og er borte før tallene. Toningen er `linear-gradient(155deg, color-mix(in srgb, <malfarge> 22%, var(--lift-panel)) 0%, var(--lift-panel) 45%)`. Kanten er grå `#2d3a4f`, og trykket `#3d5068`. Flisa har panelskyggen. Den har ingen malfarge. Plassholderflisene har samme kant. De flate verdiene står i grunnregelen, og `color-mix` legges i en `@supports (color: color-mix(in srgb, red 50%, blue))`-blokk. En flat deklarasjon foran virker ikke som reserve når `color-mix` inneholder `var()`: eldre nettlesere ville da vist flisa gjennomsiktig. En mal uten farge toner i grått.
 - **Innhold, ovenfra:**
   - navnet, på én linje;
   - tre tall under hverandre i samme format, stort tall med liten etikett under, så flisene står likt:
@@ -232,7 +237,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 
 ### Nivåmerket (forsiden)
 
-- [LevelBadge.vue](src/components/LevelBadge.vue) står til høyre på linja med «Sessions». Det er en pille (radius 999px, `#111827`, kant `#1f2937`, 36 px høy) med en liten ring og «Level 12» (0.75rem / 600, `#f1f5f9`). Ingen «XP left».
+- [LevelBadge.vue](src/components/LevelBadge.vue) står til høyre på linja med «Sessions». Det er en pille (radius 999px, panelflate med kant og skygge, 36 px høy) med en liten ring og «Level 12» (0.75rem / 600, `#f1f5f9`). Ingen «XP left».
 - **Ringen** ([LevelRing.vue](src/components/LevelRing.vue), 1.6rem) fylles mot neste nivå med `#22c55e` på spor `#1f2937`, fra toppen og med runde ender. Nivåtallet står i midten (0.625rem / 700, `#fff`). Samme komponent i stor utgave (4.6rem, tall 1.75rem / 700 `#4ade80`) står på Nivå-siden.
 - Et trykk åpner Nivå-siden. Trykkflaten er 44 px høy (`::before`), selv om pillen er 36 px.
 - Til øktene og startdatoen for nivåene er lest, står samme pille med en sirkel og en strek som plassholdere.

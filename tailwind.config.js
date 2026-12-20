@@ -32,7 +32,8 @@ export default {
           600: "#475569",
           700: "#334155",
           800: "#1e293b",
-          900: "#0f172a",
+          // The page behind the panels; darker than slate-900 so the panels stand out (DESIGN.md)
+          900: "#080c16",
         },
       },
       fontFamily: {

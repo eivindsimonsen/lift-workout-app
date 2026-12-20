@@ -97,10 +97,11 @@
     display: flex;
     flex-direction: column;
     padding: 0.875rem 0.875rem 0.75rem;
-    background: #111827;
+    background: var(--lift-panel);
     /* The sheet's grey, as on the active-session panel, so the border reads on the fade */
     border: 1px solid #2d3a4f;
     border-radius: 0.875rem;
+    box-shadow: var(--lift-panel-shadow);
     text-align: left;
     cursor: pointer;
     transition: border-color 0.15s;
@@ -115,7 +116,7 @@
      would leave the tile transparent instead of the flat look above. */
   @supports (color: color-mix(in srgb, red 50%, blue)) {
     .tpl-tile {
-      background: linear-gradient(155deg, color-mix(in srgb, var(--tpl-color) 22%, #111827) 0%, #111827 45%);
+      background: linear-gradient(155deg, color-mix(in srgb, var(--tpl-color) 22%, var(--lift-panel)) 0%, var(--lift-panel) 45%);
     }
   }
 

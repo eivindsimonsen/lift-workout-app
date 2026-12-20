@@ -36,9 +36,10 @@
     box-sizing: border-box;
     height: 2.25rem;
     padding: 0 0.75rem 0 0.3rem;
-    border: 1px solid #1f2937;
+    border: 1px solid var(--lift-panel-edge);
     border-radius: 999px;
-    background: #111827;
+    background: var(--lift-panel);
+    box-shadow: var(--lift-panel-shadow);
     white-space: nowrap;
     transition: border-color 0.15s;
   }

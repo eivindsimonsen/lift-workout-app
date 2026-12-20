@@ -359,7 +359,7 @@ const progressOptions = computed<ApexOptions>(() => ({
   colors: ['#f97316'],
   stroke: { curve: 'straight', width: 2 },
   // 8px markers with a 2px ring in the panel colour, so overlapping points stay separate.
-  markers: { size: 4, strokeColors: '#111827', strokeWidth: 2, hover: { size: 6 } },
+  markers: { size: 4, strokeColors: '#111a2a', strokeWidth: 2, hover: { size: 6 } },
   grid: {
     borderColor: '#334155',
     strokeDashArray: 0,
@@ -804,8 +804,9 @@ onMounted(() => {
 
 .ed-panel {
   padding: 1.125rem;
-  background: #111827;
-  border: 1px solid #1f2937;
+  background: var(--lift-panel);
+  border: 1px solid var(--lift-panel-edge);
+  box-shadow: var(--lift-panel-shadow);
   border-radius: 1rem;
 }
 
@@ -945,12 +946,12 @@ onMounted(() => {
 }
 
 .ed-history-more:active {
-  background: #161f2e;
+  background: var(--lift-panel-pressed);
 }
 
 @media (hover: hover) {
   .ed-history-more:hover {
-    background: #161f2e;
+    background: var(--lift-panel-pressed);
   }
 }
 

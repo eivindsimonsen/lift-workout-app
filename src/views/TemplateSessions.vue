@@ -443,8 +443,9 @@
   .week-card {
     margin-bottom: 2rem;
     padding: 1.125rem 1.25rem 1rem;
-    background: #111827;
-    border: 1px solid #1f2937;
+    background: var(--lift-panel);
+    border: 1px solid var(--lift-panel-edge);
+    box-shadow: var(--lift-panel-shadow);
     border-radius: 1rem;
     position: relative;
     display: flex;
@@ -549,9 +550,10 @@
     background: #1f2937;
   }
 
+  /* Hollow: the panel colour with a ring */
   .week-card__dot--future {
-    background: #111827;
-    border: 1px solid #1f2937;
+    background: var(--lift-panel);
+    border: 1px solid var(--lift-panel-edge);
   }
 
   .week-card__dot-check {
@@ -816,9 +818,10 @@
     display: flex;
     flex-direction: column;
     padding: 0.875rem 0.875rem 0.75rem;
-    background: #111827;
+    background: var(--lift-panel);
     border: 1px solid #2d3a4f;
     border-radius: 0.875rem;
+    box-shadow: var(--lift-panel-shadow);
   }
 
   .tpl-ph__top {

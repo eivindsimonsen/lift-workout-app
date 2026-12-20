@@ -548,8 +548,9 @@
   /* Rows run edge to edge, so the pressed state fills the whole row. */
   .hx-panel {
     overflow: hidden;
-    background: #111827;
-    border: 1px solid #1f2937;
+    background: var(--lift-panel);
+    border: 1px solid var(--lift-panel-edge);
+    box-shadow: var(--lift-panel-shadow);
     border-radius: 1rem;
   }
 
