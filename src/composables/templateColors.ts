@@ -1,10 +1,10 @@
-import muscleGroupsData from "@/data/muscle-groups.json";
+import { MUSCLE_GROUPS } from "@/data/muscleGroups";
 
 /**
  * Colours a template can have. Templates and muscle groups share the same
- * colour codes, so the palette is read straight from muscle-groups.json.
+ * colour codes, so the palette is read straight from the muscle group list.
  */
-export const TEMPLATE_COLORS: string[] = muscleGroupsData.muscleGroups.map((group) => group.color);
+export const TEMPLATE_COLORS: string[] = MUSCLE_GROUPS.map((group) => group.color);
 
 /** Colour a new template starts with. */
 export const DEFAULT_TEMPLATE_COLOR = "#f97316";

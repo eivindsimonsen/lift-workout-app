@@ -15,7 +15,7 @@ import {
   saveExerciseStarred,
 } from '@/composables/exerciseFilter'
 import ExerciseForm from '@/components/ExerciseForm.vue'
-import muscleGroupsData from '@/data/muscle-groups.json'
+import { getMuscleGroupColor, getMuscleGroupLabel, MUSCLE_GROUP_IDS, type MuscleGroupId } from '@/data/muscleGroups'
 import type { ExerciseData } from '@/types/workout'
 import { setProgressKg } from '@/composables/useSetMetrics'
 
@@ -28,7 +28,7 @@ const workoutData = useHybridData()
 const exercisesStore = useExercises()
 
 const searchQuery = ref('')
-const selectedCategories = ref<string[]>([])
+const selectedCategories = ref<MuscleGroupId[]>([])
 /** Only exercises with a star, i.e. used in at least one template. */
 const onlyStarred = ref(false)
 const showForm = ref(false)
@@ -53,25 +53,12 @@ const hasSearch = computed(() => searchQuery.value.trim().length > 0)
 const hasCategoryFilter = computed(() => selectedCategories.value.length > 0)
 const hasFilter = computed(() => hasCategoryFilter.value || onlyStarred.value)
 
-const availableCategories = computed(() => muscleGroupsData.muscleGroups.map((g) => g.name))
-
-// Derived from muscle-groups.json; "Annet" catches anything unrecognised.
-const CATEGORY_ORDER = [...muscleGroupsData.muscleGroups.map((g) => g.name), 'Annet']
-
-const CATEGORY_COLORS: Record<string, string> = {
-  ...Object.fromEntries(muscleGroupsData.muscleGroups.map((g) => [g.name, g.color])),
-  Annet: '#6b7280',
-}
-
-/** Returns the accent color for a given category name. */
-const getCategoryColor = (category: string): string => CATEGORY_COLORS[category] ?? '#6b7280'
-
 // The filter and the search survive a visit to an exercise and a restart (see exerciseFilter.ts)
 const userId = computed(() => workoutData.currentUser.value?.id as string | undefined)
 watch(
   userId,
   (id) => {
-    selectedCategories.value = id ? loadExerciseCategories(id, availableCategories.value) : []
+    selectedCategories.value = id ? loadExerciseCategories(id, MUSCLE_GROUP_IDS) : []
     onlyStarred.value = id ? loadExerciseStarred(id) : false
     searchQuery.value = id ? loadExerciseSearch(id) : ''
   },
@@ -191,10 +178,10 @@ const emptyMessage = computed(() => {
 
 const categories = computed(() => {
   const present = new Set(filteredExercises.value.map((e) => e.category))
-  return CATEGORY_ORDER.filter((c) => present.has(c))
+  return MUSCLE_GROUP_IDS.filter((c) => present.has(c))
 })
 
-const getExercisesByCategory = (category: string) =>
+const getExercisesByCategory = (category: MuscleGroupId) =>
   filteredExercises.value
     .filter((e) => e.category === category)
     .sort((a, b) => a.name.localeCompare(b.name, 'no'))
@@ -328,7 +315,7 @@ const saveNewVariant = async (exercise: ExerciseData) => {
       <p class="exercises-view__filters-label">Muskelgruppe</p>
       <div class="exercises-view__filter-chips">
         <label
-          v-for="cat in availableCategories"
+          v-for="cat in MUSCLE_GROUP_IDS"
           :key="cat"
           class="exercises-view__chip"
           :class="{ 'exercises-view__chip--active': selectedCategories.includes(cat) }"
@@ -336,9 +323,9 @@ const saveNewVariant = async (exercise: ExerciseData) => {
           <input v-model="selectedCategories" type="checkbox" :value="cat" class="sr-only" />
           <span
             class="exercises-view__chip-dot"
-            :style="{ background: getCategoryColor(cat) }"
+            :style="{ background: getMuscleGroupColor(cat) }"
           ></span>
-          {{ cat }}
+          {{ getMuscleGroupLabel(cat) }}
         </label>
         <!-- Not a muscle group: only the exercises used in a template, combined with the groups above -->
         <label class="exercises-view__chip" :class="{ 'exercises-view__chip--active': onlyStarred }">
@@ -386,11 +373,11 @@ const saveNewVariant = async (exercise: ExerciseData) => {
           v-for="category in categories"
           :key="category"
           class="ex-cat"
-          :style="{ '--cat-color': getCategoryColor(category) }"
+          :style="{ '--cat-color': getMuscleGroupColor(category) }"
         >
           <!-- Category heading -->
           <div class="ex-cat__header">
-            <h2 class="ex-cat__title">{{ category }}</h2>
+            <h2 class="ex-cat__title">{{ getMuscleGroupLabel(category) }}</h2>
             <div class="ex-cat__divider"></div>
           </div>
 

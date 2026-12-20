@@ -9,16 +9,19 @@ import type {
 } from "@/types/workout";
 import {
   addSessionToTally,
-  CARDIO_ROW_NAMES,
+  CARDIO_TARGET_IDS,
   emptyTally,
   evaluateWeek,
+  getWeekTargetLabel,
   goalsForThisWeek,
   goalsForWeek,
   isStreakWeekReached,
   nextWeekKey,
   weekKeyOf,
   type GoalHistoryEntry,
+  type WeekTargetId,
 } from "./goalStreak";
+import { STRENGTH_MUSCLE_GROUP_IDS, sumMuscleGroupSets } from "../data/muscleGroups";
 import {
   formatDuration,
   isCardioExercise,
@@ -155,7 +158,7 @@ export const getLevelProgress = (totalXp: number): LevelProgress => {
 
 /** The weekly goal in sets: strength sets, plus cardio minutes and km turned into sets. */
 export const getGoalSets = (goals: TrainingGoals): number => {
-  const strengthSets = Object.values(goals.setsPerMuscleGroup).reduce((sum, sets) => sum + sets, 0);
+  const strengthSets = sumMuscleGroupSets(goals.setsPerMuscleGroup);
   const cardioMinuteSets = goals.cardio.minutesPerWeek / LEVEL_XP_RULES.cardioMinutesPerGoalSet;
   const cardioKmSets = goals.cardio.kilometresPerWeek * LEVEL_XP_RULES.goalSetsPerKm;
 
@@ -416,7 +419,7 @@ const buildRecordEntries = (session: WorkoutSession, sessions: WorkoutSession[])
 // ---------------------------------------------------------------------------
 
 type GoalTarget = {
-  name: string;
+  targetId: WeekTargetId;
   amount: number;
 };
 
@@ -431,18 +434,19 @@ const goalsForContextWeek = (context: LevelContext, key: string): TrainingGoals 
 const listTargets = (goals: TrainingGoals): GoalTarget[] => {
   const targets: GoalTarget[] = [];
 
-  for (const [name, sets] of Object.entries(goals.setsPerMuscleGroup)) {
+  for (const groupId of STRENGTH_MUSCLE_GROUP_IDS) {
+    const sets = goals.setsPerMuscleGroup[groupId] ?? 0;
     if (sets > 0) {
-      targets.push({ name, amount: sets });
+      targets.push({ targetId: groupId, amount: sets });
     }
   }
 
   if (goals.cardio.minutesPerWeek > 0) {
-    targets.push({ name: CARDIO_ROW_NAMES.minutes, amount: goals.cardio.minutesPerWeek });
+    targets.push({ targetId: CARDIO_TARGET_IDS.minutes, amount: goals.cardio.minutesPerWeek });
   }
 
   if (goals.cardio.kilometresPerWeek > 0) {
-    targets.push({ name: CARDIO_ROW_NAMES.km, amount: goals.cardio.kilometresPerWeek });
+    targets.push({ targetId: CARDIO_TARGET_IDS.km, amount: goals.cardio.kilometresPerWeek });
   }
 
   return targets;
@@ -470,16 +474,21 @@ const buildWeekGoalEntries = (session: WorkoutSession, context: LevelContext): W
 
   // What the week's other sessions already hold is never given twice
   const savedElsewhere = weekSessions.filter((other) => other.id !== session.id).flatMap((other) => other.xp?.entries ?? []);
-  const savedTargetNames = new Set(savedElsewhere.filter((entry) => entry.kind === "target").map((entry) => entry.name));
+  // A target line keeps the target id in `name`
+  const savedTargetIds = new Set(savedElsewhere.filter((entry) => entry.kind === "target").map((entry) => entry.name));
   const isWeekGoalSaved = savedElsewhere.some((entry) => entry.kind === "weekGoal");
 
-  const unmetNames = new Set(evaluation.gaps.map((gap) => gap.name));
+  const unmetTargetIds = new Set<string>(evaluation.gaps.map((gap) => gap.targetId));
   const entries: WorkoutSessionXpEntry[] = [];
 
   for (const target of listTargets(weekGoals)) {
-    const isNewlyMet = !unmetNames.has(target.name) && !savedTargetNames.has(target.name);
+    const isNewlyMet = !unmetTargetIds.has(target.targetId) && !savedTargetIds.has(target.targetId);
     if (isNewlyMet) {
-      entries.push(createXpEntry("target", LEVEL_XP_RULES.perTargetMet, target));
+      const details = {
+        name: target.targetId,
+        amount: target.amount,
+      };
+      entries.push(createXpEntry("target", LEVEL_XP_RULES.perTargetMet, details));
     }
   }
 
@@ -941,13 +950,27 @@ export const getLevelEntryText = (entry: WorkoutSessionXpEntry): LevelEntryText 
     case "record":
       return { title: entry.name, detail: formatRecordAmount(entry), chip: `PR ${entry.name}` };
 
-    case "target":
-      return { title: entry.name, detail: "Mål nådd", chip: `${entry.name} nådd` };
+    case "target": {
+      const targetName = getWeekTargetLabel(entry.name);
+      return { title: targetName, detail: "Mål nådd", chip: `${targetName} nådd` };
+    }
 
     case "weekGoal":
       return { title: "Ukesmålet nådd", detail: `Uke ${entry.amount}`, chip: "Ukesmålet nådd" };
 
-    case "achievement":
-      return { title: entry.name, detail: "Prestasjon", chip: entry.name };
+    case "achievement": {
+      const achievementTitle = getAchievementTitle(entry);
+      return { title: achievementTitle, detail: "Prestasjon", chip: achievementTitle };
+    }
   }
+};
+
+/** The title from the achievement list; the saved name when the achievement is no longer there. */
+export const getAchievementTitle = (entry: WorkoutSessionXpEntry): string => {
+  const definition = findLevelAchievement(entry.achievementId ?? "");
+  if (!definition) {
+    return entry.name;
+  }
+
+  return definition.title;
 };

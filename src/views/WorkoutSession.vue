@@ -7,7 +7,6 @@ import type { WorkoutSession, WeightUnit } from '@/types/workout'
 import ExerciseSearchPanel from '@/components/ExerciseSearchPanel.vue'
 import SwipeableCard from '@/components/SwipeableCard.vue'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
-import * as muscleGroupsData from '@/data/muscle-groups.json'
 import SlideOver from '@/components/SlideOver.vue'
 import CardioActivity from '@/components/CardioActivity.vue'
 import LongSessionSheet from '@/components/LongSessionSheet.vue'
@@ -42,9 +41,10 @@ import {
   setRoundSeconds,
 } from '@/composables/useCardioTimer'
 import { summarizeCardioExercise } from '@/composables/useCardioActivities'
-import { useTrainingGoals, MUSCLE_GROUP_COLORS, CARDIO_GROUP_NAME } from '@/composables/useTrainingGoals'
+import { useTrainingGoals } from '@/composables/useTrainingGoals'
+import { getMuscleGroupColor, isStrengthMuscleGroupId, type StrengthMuscleGroupId } from '@/data/muscleGroups'
 import { useGoalStreak, addSessionToTally, emptyTally } from '@/composables/useGoalStreak'
-import { sessionGoalRows, weekKeyOf, type SessionGoalRow } from '@/composables/goalStreak'
+import { getWeekTargetColor, getWeekTargetLabel, sessionGoalRows, weekKeyOf, type SessionGoalRow } from '@/composables/goalStreak'
 import { getCompletionXp } from '@/composables/useSessionXpSaver'
 import { useSessionXpMoment } from '@/composables/useSessionXpMoment'
 
@@ -378,11 +378,13 @@ const { ready: goalsReady, thisWeekTally, thisWeekKey } = useGoalStreak()
 /** Muscle groups in the order the session first trains them. */
 const sessionGroups = computed(() => {
   const index = workoutData.exerciseIndex.value
-  const groups: string[] = []
+  const groups: StrengthMuscleGroupId[] = []
   ;(session.value?.exercises ?? []).forEach(ex => {
     if (isCardioExercise(ex)) return
     const category = index.get(Number(ex.exerciseId))?.category
-    if (category && category !== CARDIO_GROUP_NAME && !groups.includes(category)) groups.push(category)
+    if (isStrengthMuscleGroupId(category) && !groups.includes(category)) {
+      groups.push(category)
+    }
   })
   return groups
 })
@@ -410,12 +412,11 @@ const goalRowValue = (row: SessionGoalRow): string => {
   return `${format(row.before + row.today)} / ${format(row.target)}${GOAL_UNIT[row.kind]}${row.met ? ' ✓' : ''}`
 }
 
-const goalRowColor = (row: SessionGoalRow): string =>
-  row.kind === 'strength' ? (MUSCLE_GROUP_COLORS[row.name] ?? '#64748b') : '#06b6d4'
+const goalRowColor = (row: SessionGoalRow): string => getWeekTargetColor(row.targetId)
 
 /** "Bryst", "Bryst og Skuldre", "Bryst, Skuldre og Triceps". */
 const metGroupNames = computed(() => {
-  const names = goalRows.value.map(row => row.name)
+  const names = goalRows.value.map(row => getWeekTargetLabel(row.targetId))
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} og ${names[names.length - 1]}` : names.join('')
 })
 
@@ -1004,18 +1005,14 @@ const calculateExerciseVolume = (exercise: any): number => {
   }, 0)
 }
 
-const getExerciseMuscleGroups = (exerciseId: number): string[] => {
-  const exerciseData = workoutData.getExerciseById(exerciseId)
-  return exerciseData?.muscleGroups || []
-}
+/** The colour of the exercise's muscle group; grey when the library doesn't have the exercise. */
+const getExerciseColor = (exerciseId: number): string => {
+  const exercise = workoutData.getExerciseById(exerciseId)
+  if (!exercise) {
+    return '#6b7280'
+  }
 
-const getMuscleGroupColor = (muscleGroupName: string): string => {
-  const muscleGroup = muscleGroupsData.muscleGroups.find(mg =>
-    mg.name.toLowerCase() === muscleGroupName.toLowerCase() ||
-    mg.displayName.toLowerCase() === muscleGroupName.toLowerCase()
-  )
-
-  return muscleGroup?.color || '#6b7280'
+  return getMuscleGroupColor(exercise.category)
 }
 
 // Communicate save state to App.vue
@@ -1706,7 +1703,7 @@ watch(() => route.params.id, async (newId, oldId) => {
             type="button"
             class="ex-row"
             :class="{ 'ex-row--done': isExerciseCompleted(exercise) }"
-            :style="{ '--ex-color': getMuscleGroupColor(getExerciseMuscleGroups(exercise.exerciseId)[0] || '') }"
+            :style="{ '--ex-color': getExerciseColor(exercise.exerciseId) }"
             @pointerdown="onRowPointerDown($event, exerciseIndex)"
             @click="onRowClick(exerciseIndex)"
           >
@@ -1896,8 +1893,8 @@ watch(() => route.params.id, async (newId, oldId) => {
               <p class="ws-goal__title">Ukesmålet</p>
               <!-- One grid for all rows, so every track starts and ends in the same place -->
               <div class="ws-goal__rows">
-                <div v-for="row in goalRows" :key="row.kind + row.name" class="ws-goal__row">
-                  <span class="ws-goal__name">{{ row.name }}</span>
+                <div v-for="row in goalRows" :key="row.kind + row.targetId" class="ws-goal__row">
+                  <span class="ws-goal__name">{{ getWeekTargetLabel(row.targetId) }}</span>
                   <span class="ws-goal__track">
                     <span
                       :class="['ws-goal__seg', { 'ws-goal__seg--end': row.todayShare === 0 }]"

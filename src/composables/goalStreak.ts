@@ -2,15 +2,22 @@ import type { TrainingGoals } from "./useTrainingGoals";
 import type { ExerciseIndexEntry } from "./useHybridData";
 import type { WorkoutSession } from "@/types/workout";
 import { isCardioExercise, isSetCounted, setDistance, setDuration } from "./useSetMetrics";
+import {
+  CARDIO_MUSCLE_GROUP_ID,
+  getMuscleGroupColor,
+  getMuscleGroupLabel,
+  isStrengthMuscleGroupId,
+  STRENGTH_MUSCLE_GROUP_IDS,
+  sumMuscleGroupSets,
+  type MuscleGroupSets,
+  type StrengthMuscleGroupId,
+} from "../data/muscleGroups";
 
 /**
  * Pure rules for the weekly goals and the session streak: a week counts for the
  * streak when it has the planned number of sessions. Type-only imports from Vue
  * code keep this file runnable outside Vite.
  */
-
-// Same as CARDIO_GROUP_NAME in useTrainingGoals, which can't be imported here.
-const CARDIO_GROUP_NAME = "Kondisjon";
 
 export const STREAK_MILESTONES = [3, 5, 10, 15, 30] as const;
 
@@ -25,16 +32,46 @@ export interface GoalHistoryEntry {
 
 /** What a week contained, in the units the goals are set in. */
 export interface WeekTally {
-  setsByGroup: Record<string, number>;
+  setsByGroup: MuscleGroupSets;
   cardioSeconds: number;
   cardioMetres: number;
 }
 
 export type GoalGapKind = "strength" | "minutes" | "km";
 
+/** A weekly target: a strength group's sets, or the cardio minutes or km. */
+export type WeekTargetId = StrengthMuscleGroupId | "cardioMinutes" | "cardioKm";
+
+export const CARDIO_TARGET_IDS = { minutes: "cardioMinutes", km: "cardioKm" } as const;
+
+/** Name of a target; anything unknown (XP lines saved before 18_) is returned as it is. */
+export const getWeekTargetLabel = (targetId: string): string => {
+  if (targetId === CARDIO_TARGET_IDS.minutes) {
+    return getMuscleGroupLabel(CARDIO_MUSCLE_GROUP_ID);
+  }
+
+  if (targetId === CARDIO_TARGET_IDS.km) {
+    return "Distanse";
+  }
+
+  if (isStrengthMuscleGroupId(targetId)) {
+    return getMuscleGroupLabel(targetId);
+  }
+
+  return targetId;
+};
+
+export const getWeekTargetColor = (targetId: WeekTargetId): string => {
+  if (isStrengthMuscleGroupId(targetId)) {
+    return getMuscleGroupColor(targetId);
+  }
+
+  return getMuscleGroupColor(CARDIO_MUSCLE_GROUP_ID);
+};
+
 /** A target the week hasn't reached yet. */
 export interface GoalGap {
-  name: string;
+  targetId: WeekTargetId;
   kind: GoalGapKind;
   done: number;
   target: number;
@@ -80,7 +117,7 @@ export const msUntilNextWeek = (now: Date): number => {
 
 const hasAnyTarget = (goals: TrainingGoals): boolean =>
   goals.planId !== "none" &&
-  (Object.values(goals.setsPerMuscleGroup).some((n) => n > 0) || goals.cardio.minutesPerWeek > 0 || goals.cardio.kilometresPerWeek > 0);
+  (sumMuscleGroupSets(goals.setsPerMuscleGroup) > 0 || goals.cardio.minutesPerWeek > 0 || goals.cardio.kilometresPerWeek > 0);
 
 /** The streak needs a number of sessions per week; without one there is no streak. */
 export const hasStreakTarget = (goals: TrainingGoals): boolean => {
@@ -136,7 +173,7 @@ export const addSessionToTally = (tally: WeekTally, session: Pick<WorkoutSession
       tally.cardioSeconds += setDuration(exercise, set);
       tally.cardioMetres += setDistance(exercise, set);
 
-      if (category && category !== CARDIO_GROUP_NAME) {
+      if (isStrengthMuscleGroupId(category)) {
         tally.setsByGroup[category] = (tally.setsByGroup[category] ?? 0) + 1;
       }
     }
@@ -232,9 +269,6 @@ export const planGoalSave = (
 const toMinutes = (seconds: number): number => Math.round(seconds / 60);
 const toKm = (metres: number): number => Math.round(metres / 100) / 10;
 
-/** Names of the cardio targets, as they appear in gaps and goal rows. */
-export const CARDIO_ROW_NAMES = { minutes: "Kondisjon", km: "Distanse" } as const;
-
 export const evaluateWeek = (tally: WeekTally, goals: TrainingGoals): WeekEvaluation => {
   const hasGoals = hasAnyTarget(goals);
   const gaps: GoalGap[] = [];
@@ -243,23 +277,31 @@ export const evaluateWeek = (tally: WeekTally, goals: TrainingGoals): WeekEvalua
   let groupsTotal = 0;
 
   if (hasGoals) {
-    for (const [name, target] of Object.entries(goals.setsPerMuscleGroup)) {
-      if (target <= 0) continue;
-      const done = tally.setsByGroup[name] ?? 0;
+    for (const groupId of STRENGTH_MUSCLE_GROUP_IDS) {
+      const target = goals.setsPerMuscleGroup[groupId] ?? 0;
+      if (target <= 0) {
+        continue;
+      }
+
+      const done = tally.setsByGroup[groupId] ?? 0;
       groupsTotal += 1;
       ratios.push(Math.min(1, done / target));
-      if (done >= target) groupsMet += 1;
-      else gaps.push({ name, kind: "strength", done, target, remaining: target - done });
+
+      if (done >= target) {
+        groupsMet += 1;
+      } else {
+        gaps.push({ targetId: groupId, kind: "strength", done, target, remaining: target - done });
+      }
     }
 
-    const cardio: [GoalGapKind, string, number, number][] = [
-      ["minutes", CARDIO_ROW_NAMES.minutes, toMinutes(tally.cardioSeconds), goals.cardio.minutesPerWeek],
-      ["km", CARDIO_ROW_NAMES.km, toKm(tally.cardioMetres), goals.cardio.kilometresPerWeek],
+    const cardio: [GoalGapKind, WeekTargetId, number, number][] = [
+      ["minutes", CARDIO_TARGET_IDS.minutes, toMinutes(tally.cardioSeconds), goals.cardio.minutesPerWeek],
+      ["km", CARDIO_TARGET_IDS.km, toKm(tally.cardioMetres), goals.cardio.kilometresPerWeek],
     ];
-    for (const [kind, name, done, target] of cardio) {
+    for (const [kind, targetId, done, target] of cardio) {
       if (target <= 0) continue;
       ratios.push(Math.min(1, done / target));
-      if (done < target) gaps.push({ name, kind, done, target, remaining: Math.round((target - done) * 10) / 10 });
+      if (done < target) gaps.push({ targetId, kind, done, target, remaining: Math.round((target - done) * 10) / 10 });
     }
   }
 
@@ -276,7 +318,7 @@ export const evaluateWeek = (tally: WeekTally, goals: TrainingGoals): WeekEvalua
 
 /** One bar in the active session: what the week had before it, and what it adds. */
 export interface SessionGoalRow {
-  name: string;
+  targetId: WeekTargetId;
   kind: GoalGapKind;
   before: number;
   today: number;
@@ -292,7 +334,13 @@ export interface SessionGoalRow {
  * cardio when the session has any. Whether a row is met comes from
  * `evaluateWeek` on the combined week, so it matches the home card.
  */
-export const sessionGoalRows = (before: WeekTally, today: WeekTally, groups: string[], hasCardio: boolean, goals: TrainingGoals): SessionGoalRow[] => {
+export const sessionGoalRows = (
+  before: WeekTally,
+  today: WeekTally,
+  groups: StrengthMuscleGroupId[],
+  hasCardio: boolean,
+  goals: TrainingGoals,
+): SessionGoalRow[] => {
   if (!hasAnyTarget(goals)) return [];
 
   const sum: WeekTally = {
@@ -300,35 +348,45 @@ export const sessionGoalRows = (before: WeekTally, today: WeekTally, groups: str
     cardioSeconds: before.cardioSeconds + today.cardioSeconds,
     cardioMetres: before.cardioMetres + today.cardioMetres,
   };
-  for (const [name, n] of Object.entries(today.setsByGroup)) sum.setsByGroup[name] = (sum.setsByGroup[name] ?? 0) + n;
+  for (const groupId of STRENGTH_MUSCLE_GROUP_IDS) {
+    const todaySets = today.setsByGroup[groupId];
+    if (todaySets !== undefined) {
+      sum.setsByGroup[groupId] = (sum.setsByGroup[groupId] ?? 0) + todaySets;
+    }
+  }
   const gaps = evaluateWeek(sum, goals).gaps;
 
-  const row = (name: string, kind: GoalGapKind, done: number, total: number, target: number): SessionGoalRow => {
+  const row = (targetId: WeekTargetId, kind: GoalGapKind, done: number, total: number, target: number): SessionGoalRow => {
     const beforeShare = Math.min(done, target) / target;
     return {
-      name,
+      targetId,
       kind,
       before: done,
       today: Math.round((total - done) * 10) / 10,
       target,
-      met: !gaps.some((gap) => gap.kind === kind && gap.name === name),
+      met: !gaps.some((gap) => gap.kind === kind && gap.targetId === targetId),
       beforeShare,
       todayShare: Math.min(total, target) / target - beforeShare,
     };
   };
 
-  const rows = groups
-    .filter((name) => (goals.setsPerMuscleGroup[name] ?? 0) > 0)
-    .map((name) => {
-      const done = before.setsByGroup[name] ?? 0;
-      return row(name, "strength", done, done + (today.setsByGroup[name] ?? 0), goals.setsPerMuscleGroup[name]);
-    });
+  const rows: SessionGoalRow[] = [];
+  for (const groupId of groups) {
+    const target = goals.setsPerMuscleGroup[groupId] ?? 0;
+    if (target <= 0) {
+      continue;
+    }
+
+    const done = before.setsByGroup[groupId] ?? 0;
+    const total = done + (today.setsByGroup[groupId] ?? 0);
+    rows.push(row(groupId, "strength", done, total, target));
+  }
 
   if (hasCardio && goals.cardio.minutesPerWeek > 0) {
-    rows.push(row(CARDIO_ROW_NAMES.minutes, "minutes", toMinutes(before.cardioSeconds), toMinutes(sum.cardioSeconds), goals.cardio.minutesPerWeek));
+    rows.push(row(CARDIO_TARGET_IDS.minutes, "minutes", toMinutes(before.cardioSeconds), toMinutes(sum.cardioSeconds), goals.cardio.minutesPerWeek));
   }
   if (hasCardio && goals.cardio.kilometresPerWeek > 0) {
-    rows.push(row(CARDIO_ROW_NAMES.km, "km", toKm(before.cardioMetres), toKm(sum.cardioMetres), goals.cardio.kilometresPerWeek));
+    rows.push(row(CARDIO_TARGET_IDS.km, "km", toKm(before.cardioMetres), toKm(sum.cardioMetres), goals.cardio.kilometresPerWeek));
   }
   return rows;
 };

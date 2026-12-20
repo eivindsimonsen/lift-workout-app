@@ -5,7 +5,7 @@
 import { computed, ref, watch } from 'vue'
 import SlideOver from '@/components/SlideOver.vue'
 import { useHybridData } from '@/composables/useHybridData'
-import * as muscleGroupsData from '@/data/muscle-groups.json'
+import { getMuscleGroupColor, getMuscleGroupLabel, MUSCLE_GROUP_IDS, type MuscleGroupId } from '@/data/muscleGroups'
 import type { ExerciseData } from '@/types/workout'
 
 // ---------------------------------------------------------------------------
@@ -32,7 +32,7 @@ const panelTitle = computed(() => props.title || 'Velg variant')
 const onClose = () => emit('close')
 
 const query = ref('')
-const selectedCategories = ref<string[]>([])
+const selectedCategories = ref<MuscleGroupId[]>([])
 
 /** Set of exercise IDs whose variant list is currently expanded. */
 const expandedIds = ref(new Set<number>())
@@ -40,15 +40,6 @@ const expandedIds = ref(new Set<number>())
 // ---------------------------------------------------------------------------
 // Computed
 // ---------------------------------------------------------------------------
-
-const availableCategories = computed(() =>
-  muscleGroupsData.muscleGroups.map((g) => g.name)
-)
-
-const getMuscleGroupColor = (category: string): string => {
-  const group = muscleGroupsData.muscleGroups.find((g) => g.name === category)
-  return group?.color || '#6b7280'
-}
 
 /**
  * Returns exercises filtered by category and search query.
@@ -85,28 +76,23 @@ const groupedResults = computed<ExerciseData[]>(() => {
   return results
 })
 
-// Derived from muscle-groups.json; "Annet" catches anything unrecognised.
-const CATEGORY_ORDER = [...muscleGroupsData.muscleGroups.map((g) => g.name), 'Annet']
-
-/** Exercises from groupedResults arranged into labelled category sections. */
+/** Exercises from groupedResults arranged into labelled category sections, in muscle group order. */
 const categorySections = computed(() => {
-  const map = new Map<string, ExerciseData[]>()
+  const map = new Map<MuscleGroupId, ExerciseData[]>()
 
   for (const exercise of groupedResults.value) {
-    const cat = exercise.category || 'Annet'
+    const cat = exercise.category
     if (!map.has(cat)) map.set(cat, [])
     map.get(cat)!.push(exercise)
   }
 
-  const sections: Array<{ category: string; exercises: ExerciseData[] }> = []
+  const sections: Array<{ category: MuscleGroupId; exercises: ExerciseData[] }> = []
 
-  // Emit in the standard muscle-group order first
-  for (const cat of CATEGORY_ORDER) {
-    if (map.has(cat)) sections.push({ category: cat, exercises: map.get(cat)! })
-  }
-  // Then any categories not in the standard order
-  for (const [cat, exercises] of map) {
-    if (!CATEGORY_ORDER.includes(cat)) sections.push({ category: cat, exercises })
+  for (const cat of MUSCLE_GROUP_IDS) {
+    const exercises = map.get(cat)
+    if (exercises) {
+      sections.push({ category: cat, exercises })
+    }
   }
 
   return sections
@@ -171,14 +157,14 @@ watch(
         <p class="ep-panel__filters-label">Muskelgruppe</p>
         <div class="ep-panel__filter-chips">
           <label
-            v-for="cat in availableCategories"
+            v-for="cat in MUSCLE_GROUP_IDS"
             :key="cat"
             class="ep-panel__chip"
             :class="{ 'ep-panel__chip--active': selectedCategories.includes(cat) }"
           >
             <input v-model="selectedCategories" type="checkbox" :value="cat" class="sr-only" />
             <span class="ep-panel__chip-dot" :style="{ background: getMuscleGroupColor(cat) }"></span>
-            {{ cat }}
+            {{ getMuscleGroupLabel(cat) }}
           </label>
         </div>
       </div>
@@ -203,7 +189,7 @@ watch(
               class="ep-panel__category-dot"
               :style="{ background: getMuscleGroupColor(section.category) }"
             ></span>
-            <span class="ep-panel__category-name">{{ section.category }}</span>
+            <span class="ep-panel__category-name">{{ getMuscleGroupLabel(section.category) }}</span>
           </div>
 
           <!-- Exercise accordions within this category -->

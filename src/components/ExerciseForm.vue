@@ -6,7 +6,12 @@ import { ref, computed, watch } from 'vue'
 import SlideOver from '@/components/SlideOver.vue'
 import { useExercises } from '@/composables/useExercises'
 import { useHybridData } from '@/composables/useHybridData'
-import { STRENGTH_MUSCLE_GROUP_NAMES, CARDIO_GROUP_NAME } from '@/composables/useTrainingGoals'
+import {
+  CARDIO_MUSCLE_GROUP_ID,
+  getMuscleGroupLabel,
+  STRENGTH_MUSCLE_GROUP_IDS,
+  type MuscleGroupId,
+} from '@/data/muscleGroups'
 import type { ExerciseData, ExerciseVariant, ExerciseTrackingType } from '@/types/workout'
 
 // ---------------------------------------------------------------------------
@@ -43,7 +48,14 @@ const isDeletingExercise = ref(false)
 const confirmDeleteId = ref<'exercise' | number | null>(null)
 
 // Main exercise form fields
-const exerciseForm = ref({ name: '', category: '', trackingType: 'strength' as ExerciseTrackingType })
+type ExerciseFormFields = {
+  name: string
+  /** Muscle group id; empty until one is picked. */
+  category: MuscleGroupId | ''
+  trackingType: ExerciseTrackingType
+}
+
+const exerciseForm = ref<ExerciseFormFields>({ name: '', category: '', trackingType: 'strength' })
 
 // ---- Pending variants (create mode: local list until user hits "Opprett") ----
 interface PendingVariant {
@@ -69,14 +81,28 @@ const editVariantName = ref('')
  * strength exercise filed under Kondisjon is skipped by the muscle-group stats
  * and not counted as cardio either, so its sets would vanish from the week.
  */
-const categoryOptionsFor = (type: ExerciseTrackingType) =>
-  type === 'cardio' ? [CARDIO_GROUP_NAME] : STRENGTH_MUSCLE_GROUP_NAMES
+const categoryOptionsFor = (type: ExerciseTrackingType): MuscleGroupId[] => {
+  if (type === 'cardio') {
+    return [CARDIO_MUSCLE_GROUP_ID]
+  }
+
+  return STRENGTH_MUSCLE_GROUP_IDS
+}
 
 const categoryOptions = computed(() => categoryOptionsFor(exerciseForm.value.trackingType))
 
 /** Cardio fills the category in; strength clears it if it no longer fits. */
-const defaultCategoryFor = (type: ExerciseTrackingType, category: string) =>
-  categoryOptionsFor(type).includes(category) ? category : type === 'cardio' ? CARDIO_GROUP_NAME : ''
+const defaultCategoryFor = (type: ExerciseTrackingType, category: MuscleGroupId | ''): MuscleGroupId | '' => {
+  if (category !== '' && categoryOptionsFor(type).includes(category)) {
+    return category
+  }
+
+  if (type === 'cardio') {
+    return CARDIO_MUSCLE_GROUP_ID
+  }
+
+  return ''
+}
 
 const selectTrackingType = (type: ExerciseTrackingType) => {
   exerciseForm.value.trackingType = type
@@ -126,12 +152,16 @@ const close = () => emit('update:visible', false)
 // ---------------------------------------------------------------------------
 
 const saveExercise = async () => {
-  if (!canSave.value) return
+  const category = exerciseForm.value.category
+  if (!canSave.value || category === '') {
+    return
+  }
+
   isSaving.value = true
   try {
     const payload = {
       name: exerciseForm.value.name.trim(),
-      category: exerciseForm.value.category,
+      category,
       trackingType: exerciseForm.value.trackingType,
     }
 
@@ -309,7 +339,7 @@ const deleteVariant = async (variant: ExerciseVariant) => {
             :disabled="exerciseForm.trackingType === 'cardio'"
           >
             <option value="" disabled>Velg muskelgruppe</option>
-            <option v-for="cat in categoryOptions" :key="cat" :value="cat">{{ cat }}</option>
+            <option v-for="groupId in categoryOptions" :key="groupId" :value="groupId">{{ getMuscleGroupLabel(groupId) }}</option>
           </select>
           <p v-if="exerciseForm.trackingType === 'cardio'" class="exercise-form__note">
             Kondisjonsøvelser havner alltid i Kondisjon.

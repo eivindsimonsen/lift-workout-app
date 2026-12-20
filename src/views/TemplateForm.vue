@@ -7,7 +7,7 @@ import ExerciseSearchPanel from '@/components/ExerciseSearchPanel.vue'
 import SwipeableCard from '@/components/SwipeableCard.vue'
 import { useLongPressReorder } from '@/composables/useLongPressReorder'
 import Breadcrumbs from '@/components/Breadcrumbs.vue'
-import * as muscleGroupsData from '@/data/muscle-groups.json'
+import { getMuscleGroupColor, getMuscleGroupLabel } from '@/data/muscleGroups'
 import { TEMPLATE_COLORS, DEFAULT_TEMPLATE_COLOR, templateColorOf } from '@/composables/templateColors'
 
 const router = useRouter()
@@ -121,11 +121,12 @@ const getExerciseGroupName = (id: number): string => {
 // Display helpers (UI only)
 const getExerciseCategory = (id: number): string => {
   if (!id) return ''
-  return workoutData.getExerciseById(id)?.category || ''
-}
-const getMuscleGroupColor = (muscleGroup: string): string => {
-  const group = (muscleGroupsData as any).muscleGroups.find((g: any) => g.name === muscleGroup)
-  return group?.color || '#6b7280'
+  const exercise = workoutData.getExerciseById(id)
+  if (!exercise) {
+    return ''
+  }
+
+  return getMuscleGroupLabel(exercise.category)
 }
 const getExerciseAccentColor = (exerciseId: number): string => {
   const exercise = workoutData.getExerciseById(exerciseId)

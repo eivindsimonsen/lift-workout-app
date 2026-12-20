@@ -4,7 +4,15 @@
   // ---------------------------------------------------------------------------
   import { ref, computed, watch } from "vue";
   import SlideOver from "@/components/SlideOver.vue";
-  import { useTrainingGoals, TRAINING_PLANS, STRENGTH_MUSCLE_GROUP_NAMES, MUSCLE_GROUP_COLORS, CARDIO_GROUP_NAME, type TrainingGoals, type TrainingPlanId } from "@/composables/useTrainingGoals";
+  import { useTrainingGoals, TRAINING_PLANS, type TrainingGoals, type TrainingPlanId } from "@/composables/useTrainingGoals";
+  import {
+    CARDIO_MUSCLE_GROUP_ID,
+    getMuscleGroupColor,
+    getMuscleGroupLabel,
+    STRENGTH_MUSCLE_GROUP_IDS,
+    sumMuscleGroupSets,
+    type StrengthMuscleGroupId,
+  } from "@/data/muscleGroups";
   import { getIsoWeekNumber, startOfIsoWeek } from "@/composables/useWeekStats";
 
   // ---------------------------------------------------------------------------
@@ -60,7 +68,7 @@
   // Computed
   // ---------------------------------------------------------------------------
 
-  const totalTargetSets = computed(() => Object.values(draft.value.setsPerMuscleGroup).reduce((sum, n) => sum + n, 0));
+  const totalTargetSets = computed(() => sumMuscleGroupSets(draft.value.setsPerMuscleGroup));
 
   const hasCardioTarget = computed(() => draft.value.cardio.minutesPerWeek > 0 || draft.value.cardio.kilometresPerWeek > 0);
   const hasAnyTarget = computed(() => totalTargetSets.value > 0 || hasCardioTarget.value);
@@ -92,11 +100,10 @@
   /** True when the draft's set or cardio targets differ from this week's goals. */
   const hasTargetChanges = computed(() => {
     const current = goals.value;
-    const groups = new Set([...Object.keys(current.setsPerMuscleGroup), ...Object.keys(draft.value.setsPerMuscleGroup)]);
 
-    for (const group of groups) {
-      const currentSets = current.setsPerMuscleGroup[group] ?? 0;
-      const draftSets = draft.value.setsPerMuscleGroup[group] ?? 0;
+    for (const groupId of STRENGTH_MUSCLE_GROUP_IDS) {
+      const currentSets = current.setsPerMuscleGroup[groupId] ?? 0;
+      const draftSets = draft.value.setsPerMuscleGroup[groupId] ?? 0;
 
       if (currentSets !== draftSets) {
         return true;
@@ -129,9 +136,7 @@
     return `Antall økter per uke gjelder med en gang. Resten gjelder fra ${monday}, siden du har trent denne uka.`;
   });
 
-  const getColor = (group: string): string => MUSCLE_GROUP_COLORS[group] ?? "#6b7280";
-
-  const getSets = (group: string): number => draft.value.setsPerMuscleGroup[group] ?? 0;
+  const getSets = (groupId: StrengthMuscleGroupId): number => draft.value.setsPerMuscleGroup[groupId] ?? 0;
 
   // ---------------------------------------------------------------------------
   // Methods
@@ -154,9 +159,9 @@
     if (draft.value.planId !== "custom") draft.value.planId = "custom";
   };
 
-  const adjustSets = (group: string, delta: number) => {
-    const next = Math.max(0, Math.min(MAX_SETS, getSets(group) + delta));
-    draft.value.setsPerMuscleGroup = { ...draft.value.setsPerMuscleGroup, [group]: next };
+  const adjustSets = (groupId: StrengthMuscleGroupId, delta: number) => {
+    const next = Math.max(0, Math.min(MAX_SETS, getSets(groupId) + delta));
+    draft.value.setsPerMuscleGroup = { ...draft.value.setsPerMuscleGroup, [groupId]: next };
     markCustom();
   };
 
@@ -270,29 +275,29 @@
 
         <div class="mt-3 space-y-2">
           <div
-            v-for="group in STRENGTH_MUSCLE_GROUP_NAMES"
-            :key="group"
+            v-for="groupId in STRENGTH_MUSCLE_GROUP_IDS"
+            :key="groupId"
             class="goals__row">
             <span
               class="goals__dot"
-              :style="{ backgroundColor: getColor(group) }"></span>
-            <span class="goals__row-label">{{ group }}</span>
+              :style="{ backgroundColor: getMuscleGroupColor(groupId) }"></span>
+            <span class="goals__row-label">{{ getMuscleGroupLabel(groupId) }}</span>
             <div class="goals__stepper">
               <button
                 type="button"
                 class="goals__step-btn"
-                :disabled="getSets(group) <= 0"
-                :aria-label="`Færre sett for ${group}`"
-                @click="adjustSets(group, -1)">
+                :disabled="getSets(groupId) <= 0"
+                :aria-label="`Færre sett for ${getMuscleGroupLabel(groupId)}`"
+                @click="adjustSets(groupId, -1)">
                 −
               </button>
-              <span class="goals__step-value">{{ getSets(group) || "–" }}</span>
+              <span class="goals__step-value">{{ getSets(groupId) || "–" }}</span>
               <button
                 type="button"
                 class="goals__step-btn"
-                :disabled="getSets(group) >= MAX_SETS"
-                :aria-label="`Flere sett for ${group}`"
-                @click="adjustSets(group, 1)">
+                :disabled="getSets(groupId) >= MAX_SETS"
+                :aria-label="`Flere sett for ${getMuscleGroupLabel(groupId)}`"
+                @click="adjustSets(groupId, 1)">
                 +
               </button>
             </div>
@@ -317,7 +322,7 @@
           <div class="goals__row">
             <span
               class="goals__dot"
-              :style="{ backgroundColor: getColor(CARDIO_GROUP_NAME) }"></span>
+              :style="{ backgroundColor: getMuscleGroupColor(CARDIO_MUSCLE_GROUP_ID) }"></span>
             <span class="goals__row-label">Minutter</span>
             <div class="goals__stepper">
               <button
@@ -343,7 +348,7 @@
           <div class="goals__row">
             <span
               class="goals__dot"
-              :style="{ backgroundColor: getColor(CARDIO_GROUP_NAME) }"></span>
+              :style="{ backgroundColor: getMuscleGroupColor(CARDIO_MUSCLE_GROUP_ID) }"></span>
             <span class="goals__row-label">Kilometer</span>
             <div class="goals__stepper">
               <button

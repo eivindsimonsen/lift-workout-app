@@ -9,7 +9,8 @@ import {
   setVolume,
   type LastLogged,
 } from "./useSetMetrics";
-import { sessionGoalRows, type GoalGapKind, type WeekTally } from "./goalStreak";
+import { sessionGoalRows, type GoalGapKind, type WeekTally, type WeekTargetId } from "./goalStreak";
+import { isStrengthMuscleGroupId, type MuscleGroupId, type StrengthMuscleGroupId } from "../data/muscleGroups";
 
 /**
  * The numbers on a template tile and its sheet: what the last session held (the
@@ -25,10 +26,7 @@ export type TemplateKind = "strength" | "cardio" | "mixed";
 export const AVERAGE_OVER = 8;
 
 /** What the tile needs from the exercise library for one exercise id. */
-export type LibraryEntry = { category: string; trackingType: ExerciseTrackingType };
-
-// Same name as Kondisjon in muscle-groups.json; kept local so this file stays free of JSON imports.
-const CARDIO_GROUP = "Kondisjon";
+export type LibraryEntry = { category: MuscleGroupId; trackingType: ExerciseTrackingType };
 
 // ---------------------------------------------------------------------------
 // History — what the template's sessions held
@@ -180,7 +178,7 @@ export interface TemplateEstimate {
   /** The session the template would start as: sets per group, cardio from last time. */
   tally: WeekTally;
   /** Strength muscle groups in the order the template first trains them. */
-  groups: string[];
+  groups: StrengthMuscleGroupId[];
   hasCardio: boolean;
   /** Sum of the strength sets the session starts with. */
   strengthSets: number;
@@ -198,7 +196,7 @@ export const templateEstimate = (
   lastLogged: Map<number, LastLogged>,
 ): TemplateEstimate => {
   const tally: WeekTally = { setsByGroup: {}, cardioSeconds: 0, cardioMetres: 0 };
-  const groups: string[] = [];
+  const groups: StrengthMuscleGroupId[] = [];
   let hasCardio = false;
   let strengthSets = 0;
 
@@ -220,16 +218,22 @@ export const templateEstimate = (
 
     const sets = last ? last.sets.filter((set) => isSetCounted(last, set)).length : DEFAULT_STRENGTH_SETS;
     strengthSets += sets;
-    if (entry.category === CARDIO_GROUP) continue;
-    tally.setsByGroup[entry.category] = (tally.setsByGroup[entry.category] ?? 0) + sets;
-    if (!groups.includes(entry.category)) groups.push(entry.category);
+    const groupId = entry.category;
+    if (!isStrengthMuscleGroupId(groupId)) {
+      continue;
+    }
+
+    tally.setsByGroup[groupId] = (tally.setsByGroup[groupId] ?? 0) + sets;
+    if (!groups.includes(groupId)) {
+      groups.push(groupId);
+    }
   }
 
   return { tally, groups, hasCardio, strengthSets };
 };
 
 export interface TemplateGoalRow {
-  name: string;
+  targetId: WeekTargetId;
   kind: GoalGapKind;
   /** This week so far, before the session. */
   done: number;
@@ -268,7 +272,7 @@ export const templateGoalPlan = (estimate: TemplateEstimate, week: WeekTally, go
     const metNow = row.before >= row.target;
     const added = metNow ? 0 : row.today;
     return {
-      name: row.name,
+      targetId: row.targetId,
       kind: row.kind,
       done: row.before,
       target: row.target,

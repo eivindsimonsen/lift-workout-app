@@ -1,6 +1,7 @@
 import { computed, unref, type ComputedRef, type Ref } from "vue";
 import { useHybridData } from "./useHybridData";
-import { useTrainingGoals, MUSCLE_GROUP_COLORS, STRENGTH_MUSCLE_GROUP_NAMES, CARDIO_GROUP_NAME } from "./useTrainingGoals";
+import { useTrainingGoals } from "./useTrainingGoals";
+import { getMuscleGroupColor, getMuscleGroupLabel, isStrengthMuscleGroupId, STRENGTH_MUSCLE_GROUP_IDS, type StrengthMuscleGroupId } from "@/data/muscleGroups";
 import type { WorkoutSession } from "@/types/workout";
 import { isSetCounted, setVolume, setReps, setDuration, setDistance, isCardioExercise } from "./useSetMetrics";
 
@@ -73,6 +74,8 @@ export interface WeekTotals {
 }
 
 export interface MuscleGroupWeekStat {
+  id: StrengthMuscleGroupId;
+  /** The group's name as shown. */
   name: string;
   color: string;
   sets: number;
@@ -261,18 +264,23 @@ export const useWeekStats = (weekOffset: Ref<number> | number = 0) => {
    * "sets" and could become the group every bar is scaled against.
    */
   const muscleGroups = computed<MuscleGroupWeekStat[]>(() => {
-    const acc: Record<string, { sets: number; reps: number; volume: number }> = {};
-    const emptyBucket = () => ({ sets: 0, reps: 0, volume: 0 });
-    STRENGTH_MUSCLE_GROUP_NAMES.forEach((name) => {
-      acc[name] = emptyBucket();
+    const acc = new Map<StrengthMuscleGroupId, { sets: number; reps: number; volume: number }>();
+    STRENGTH_MUSCLE_GROUP_IDS.forEach((groupId) => {
+      acc.set(groupId, { sets: 0, reps: 0, volume: 0 });
     });
 
     sessions.value.forEach((session) => {
       session.exercises?.forEach((exercise: any) => {
         if (isCardioExercise(exercise)) return;
         const entry = resolveExercise(exercise);
-        if (!entry || entry.category === CARDIO_GROUP_NAME) return;
-        const bucket = acc[entry.category] ?? (acc[entry.category] = emptyBucket());
+        if (!entry || !isStrengthMuscleGroupId(entry.category)) {
+          return;
+        }
+
+        const bucket = acc.get(entry.category);
+        if (!bucket) {
+          return;
+        }
 
         exercise.sets?.forEach((set: any) => {
           if (!isSetCounted(exercise, set)) return;
@@ -283,14 +291,15 @@ export const useWeekStats = (weekOffset: Ref<number> | number = 0) => {
       });
     });
 
-    const maxSets = Math.max(0, ...Object.values(acc).map((v) => v.sets));
+    const maxSets = Math.max(0, ...[...acc.values()].map((v) => v.sets));
 
-    return Object.entries(acc)
-      .map(([name, v]) => {
-        const targetSets = getTargetSets(name);
+    return [...acc.entries()]
+      .map(([groupId, v]) => {
+        const targetSets = getTargetSets(groupId);
         return {
-          name,
-          color: MUSCLE_GROUP_COLORS[name] ?? "#6b7280",
+          id: groupId,
+          name: getMuscleGroupLabel(groupId),
+          color: getMuscleGroupColor(groupId),
           sets: v.sets,
           reps: v.reps,
           volume: Math.round(v.volume),

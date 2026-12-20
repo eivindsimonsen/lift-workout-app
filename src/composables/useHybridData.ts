@@ -2,6 +2,7 @@ import { computed, watch } from "vue";
 import { useSupabaseData } from "./useSupabaseData";
 import { useExercises } from "./useExercises";
 import type { ExerciseData, ExerciseTrackingType } from "@/types/workout";
+import type { MuscleGroupId } from "@/data/muscleGroups";
 
 const logHybridAccess = (_operation: string, _details?: unknown) => {};
 
@@ -40,7 +41,7 @@ export type ExerciseIndexEntry = {
   /** Display name — the variant name when the id belongs to a variant. */
   name: string;
   /** Primary muscle group, inherited from the parent exercise group. */
-  category: string;
+  category: MuscleGroupId;
   /** Parent group name; equals `name` for standalone exercises. */
   groupName: string;
   /** How the exercise is measured; variants inherit their parent's type. */
@@ -128,8 +129,8 @@ export const useHybridData = () => {
     const flattened: Array<{
       id: number;
       name: string;
-      category?: string;
-      muscleGroups?: string[];
+      category?: MuscleGroupId;
+      muscleGroups?: MuscleGroupId[];
       equipment?: string;
     }> = [];
 

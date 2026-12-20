@@ -54,7 +54,7 @@ export const useTemplateStats = (weekTally: Ref<WeekTally>) => {
   const targetCounts = computed(() => {
     const g = goals.value;
     return {
-      strength: Object.values(g.setsPerMuscleGroup).filter((sets) => sets > 0).length,
+      strength: Object.values(g.setsPerMuscleGroup).filter((sets) => (sets ?? 0) > 0).length,
       cardio: (g.cardio.minutesPerWeek > 0 ? 1 : 0) + (g.cardio.kilometresPerWeek > 0 ? 1 : 0),
     };
   });

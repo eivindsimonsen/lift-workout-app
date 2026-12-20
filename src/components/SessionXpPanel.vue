@@ -2,7 +2,7 @@
   import { computed, ref } from "vue";
   import { useLevel } from "@/composables/useLevel";
   import { useHybridData } from "@/composables/useHybridData";
-  import { getLevelEntryText } from "@/composables/levelRules";
+  import { getAchievementTitle, getLevelEntryText } from "@/composables/levelRules";
   import { findLevelAchievement } from "@/composables/levelAchievements";
   import type { WorkoutSessionXpEntry } from "@/types/workout";
 
@@ -88,7 +88,7 @@
     return {
       key: `${entry.achievementId ?? "achievement"}-${index}`,
       icon: achievement?.icon ?? FALLBACK_ACHIEVEMENT_ICON,
-      title: entry.name,
+      title: getAchievementTitle(entry),
       xp: entry.xp,
     };
   };

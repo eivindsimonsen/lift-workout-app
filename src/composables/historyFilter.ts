@@ -13,14 +13,14 @@ const searchKey = (userId: string) => `lift-history-search:${userId}`;
 const sortKey = (userId: string) => `lift-history-sort:${userId}`;
 
 /** The saved groups that still exist (`known`); empty when there are none or storage can't be read. */
-export const loadHistoryGroups = (userId: string, known: string[]): string[] => {
+export const loadHistoryGroups = <T extends string>(userId: string, known: readonly T[]): T[] => {
   try {
     const parsed = JSON.parse(localStorage.getItem(groupsKey(userId)) ?? "[]");
     if (!Array.isArray(parsed)) {
       return [];
     }
 
-    return parsed.filter((name): name is string => typeof name === "string" && known.includes(name));
+    return parsed.filter((name): name is T => known.includes(name));
   } catch {
     return [];
   }

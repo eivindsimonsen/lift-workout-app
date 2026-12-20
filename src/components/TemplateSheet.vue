@@ -5,8 +5,9 @@
   import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
   import { isCardioExercise, isSetCounted, lastLoggedByExercise } from "@/composables/useSetMetrics";
   import { templateColorOf } from "@/composables/templateColors";
-  import { groupTemplateExercises } from "@/composables/templateGroups";
-  import { MUSCLE_GROUP_COLORS } from "@/composables/useTrainingGoals";
+  import { groupTemplateExercises, OTHER_GROUP } from "@/composables/templateGroups";
+  import { getWeekTargetColor, getWeekTargetLabel } from "@/composables/goalStreak";
+  import { getMuscleGroupColor, getMuscleGroupLabel, type MuscleGroupIdOrOther } from "@/data/muscleGroups";
   import { formatTotalTime } from "@/composables/useCardioActivities";
   import type { TemplateGoalRow } from "@/composables/templateStats";
   import type { TemplateTileStats } from "@/composables/useTemplateStats";
@@ -32,7 +33,6 @@
   const workoutData = useHybridData();
 
   const OTHER_COLOR = "#475569";
-  const CARDIO_COLOR = "#06b6d4";
 
   const kgFormat = new Intl.NumberFormat("no-NO");
   const kmFormat = new Intl.NumberFormat("no-NO", { maximumFractionDigits: 1 });
@@ -71,7 +71,6 @@
 
   const goal = computed(() => props.stats?.goal ?? null);
 
-  const rowColor = (row: TemplateGoalRow): string => (row.kind === "strength" ? (MUSCLE_GROUP_COLORS[row.name] ?? OTHER_COLOR) : CARDIO_COLOR);
   const formatValue = (row: TemplateGoalRow, value: number): string => (row.kind === "km" ? kmFormat.format(value) : String(value));
   const GOAL_UNIT: Record<TemplateGoalRow["kind"], string> = { strength: "", minutes: " min", km: " km" };
 
@@ -81,7 +80,13 @@
 
   const exercisesReady = computed(() => workoutData.exerciseIndex.value.size > 0);
   const lookup = (exerciseId: number) => workoutData.exerciseIndex.value.get(Number(exerciseId));
-  const groupColor = (group: string): string => MUSCLE_GROUP_COLORS[group] ?? OTHER_COLOR;
+  const groupColor = (group: MuscleGroupIdOrOther): string => {
+    if (group === OTHER_GROUP) {
+      return OTHER_COLOR;
+    }
+
+    return getMuscleGroupColor(group);
+  };
 
   const groups = computed(() =>
     props.template ? groupTemplateExercises(props.template.exercises, (id) => lookup(id)?.category) : [],
@@ -180,9 +185,9 @@
                 {{ goal.summary }}
               </span>
             </div>
-            <div v-for="row in goal.rows" :key="row.kind + row.name" :class="['tpl-sheet__goal-row', { 'tpl-sheet__goal-row--met': row.metNow }]">
-              <span class="tpl-sheet__dot" :style="{ background: rowColor(row) }" aria-hidden="true"></span>
-              <span class="tpl-sheet__goal-name">{{ row.name }}</span>
+            <div v-for="row in goal.rows" :key="row.kind + row.targetId" :class="['tpl-sheet__goal-row', { 'tpl-sheet__goal-row--met': row.metNow }]">
+              <span class="tpl-sheet__dot" :style="{ background: getWeekTargetColor(row.targetId) }" aria-hidden="true"></span>
+              <span class="tpl-sheet__goal-name">{{ getWeekTargetLabel(row.targetId) }}</span>
               <span class="tpl-sheet__goal-value">
                 <strong>{{ formatValue(row, row.done) }}</strong>/{{ formatValue(row, row.target) }}{{ GOAL_UNIT[row.kind] }}
               </span>
@@ -205,7 +210,7 @@
               <div v-for="group in groups" :key="group.group" class="tpl-sheet__group">
                 <h4 class="tpl-sheet__group-title">
                   <span class="tpl-sheet__dot" :style="{ background: groupColor(group.group) }" aria-hidden="true"></span>
-                  {{ group.group }}
+                  {{ getMuscleGroupLabel(group.group) }}
                 </h4>
                 <ul class="tpl-sheet__list">
                   <li v-for="(exercise, i) in group.exercises" :key="`${exercise.exerciseId}-${i}`" class="tpl-sheet__ex">

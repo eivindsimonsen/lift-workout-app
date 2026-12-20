@@ -1,3 +1,5 @@
+import type { MuscleGroupId } from "@/data/muscleGroups";
+
 // Core workout interfaces
 export interface Exercise {
   id: string;
@@ -51,8 +53,8 @@ export interface ExerciseData {
   id: number;
   userId: string | null;
   name: string;
-  /** Primary muscle group, e.g. "Bryst", "Rygg", "Ben" — "Kondisjon" for cardio */
-  category: string;
+  /** Primary muscle group id, e.g. `chest`; `cardio` for cardio. */
+  category: MuscleGroupId;
   /** Defaults to "strength"; variants inherit it from their parent. */
   trackingType: ExerciseTrackingType;
   variants?: ExerciseVariant[];
@@ -94,7 +96,7 @@ export type WorkoutSessionXpRecordKind = "weight" | "distance" | "duration" | "p
 /** One line of what a session earned. */
 export interface WorkoutSessionXpEntry {
   kind: WorkoutSessionXpKind;
-  /** Exercise, target («Bryst», «Kondisjon», «Distanse») or achievement title; "" otherwise. */
+  /** Exercise, target id (`chest`, `cardioMinutes`, `cardioKm`) or achievement title; "" otherwise. */
   name: string;
   /** Minutes, sets, kg, metres, seconds, seconds per km, the target or the week number — after `kind`. */
   amount: number;

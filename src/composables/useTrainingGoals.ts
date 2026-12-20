@@ -4,7 +4,7 @@ import { useSupabaseData } from "./useSupabaseData";
 import { useErrorHandler } from "./useErrorHandler";
 import { goalsForThisWeek, hasStreakTarget as goalsHaveStreakTarget, msUntilNextWeek, planGoalSave, weekKeyOf, type GoalHistoryEntry } from "./goalStreak";
 import { sessionHasCountedSets } from "./useSetMetrics";
-import muscleGroupsData from "@/data/muscle-groups.json";
+import { STRENGTH_MUSCLE_GROUP_IDS, sumMuscleGroupSets, type MuscleGroupSets, type StrengthMuscleGroupId } from "@/data/muscleGroups";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -25,8 +25,8 @@ export interface TrainingGoals {
   planId: TrainingPlanId;
   /** Target number of completed sessions per week. 0 = no target. */
   sessionsPerWeek: number;
-  /** Muscle group name → target sets per week, e.g. { Bryst: 16 }. Strength only. */
-  setsPerMuscleGroup: Record<string, number>;
+  /** Strength group id → target sets per week, e.g. { chest: 16 }. */
+  setsPerMuscleGroup: MuscleGroupSets;
   cardio: CardioGoals;
 }
 
@@ -35,25 +35,13 @@ export interface TrainingPlan {
   name: string;
   description: string;
   sessionsPerWeek: number;
-  setsPerMuscleGroup: Record<string, number>;
+  setsPerMuscleGroup: MuscleGroupSets;
   cardio: CardioGoals;
 }
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-/** Muscle group names, sourced from the same JSON the rest of the app uses. */
-export const MUSCLE_GROUP_NAMES: string[] = muscleGroupsData.muscleGroups.map((g) => g.name);
-
-/** The group cardio work belongs to. Kept out of the set targets. */
-export const CARDIO_GROUP_NAME = "Kondisjon";
-
-/** Groups that take a weekly *set* target — cardio is measured differently. */
-export const STRENGTH_MUSCLE_GROUP_NAMES: string[] = MUSCLE_GROUP_NAMES.filter((n) => n !== CARDIO_GROUP_NAME);
-
-/** Muscle group name → accent colour. */
-export const MUSCLE_GROUP_COLORS: Record<string, string> = Object.fromEntries(muscleGroupsData.muscleGroups.map((g) => [g.name, g.color]));
 
 /**
  * Weekly set targets per plan. Numbers sit inside the 10–20 sets/week band that
@@ -66,7 +54,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     name: "Push / Pull / Legs",
     description: "Bryst-skuldre-triceps, rygg-biceps og ben — hver muskelgruppe to ganger i uka.",
     sessionsPerWeek: 6,
-    setsPerMuscleGroup: { Bryst: 16, Rygg: 18, Ben: 18, Skuldre: 14, Biceps: 12, Triceps: 12, Kjerne: 6 },
+    setsPerMuscleGroup: { chest: 16, back: 18, legs: 18, shoulders: 14, biceps: 12, triceps: 12, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
   {
@@ -74,7 +62,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     name: "Upper / Lower",
     description: "Overkropp og underkropp annenhver økt.",
     sessionsPerWeek: 4,
-    setsPerMuscleGroup: { Bryst: 12, Rygg: 14, Ben: 14, Skuldre: 10, Biceps: 9, Triceps: 9, Kjerne: 6 },
+    setsPerMuscleGroup: { chest: 12, back: 14, legs: 14, shoulders: 10, biceps: 9, triceps: 9, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
   {
@@ -82,7 +70,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     name: "Full body",
     description: "Hele kroppen hver økt — færre økter, jevnere fordeling.",
     sessionsPerWeek: 3,
-    setsPerMuscleGroup: { Bryst: 9, Rygg: 10, Ben: 12, Skuldre: 8, Biceps: 6, Triceps: 6, Kjerne: 6 },
+    setsPerMuscleGroup: { chest: 9, back: 10, legs: 12, shoulders: 8, biceps: 6, triceps: 6, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
   {
@@ -90,7 +78,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     name: "Bro split",
     description: "Én muskelgruppe per økt, høyt volum per gang.",
     sessionsPerWeek: 5,
-    setsPerMuscleGroup: { Bryst: 16, Rygg: 16, Ben: 16, Skuldre: 14, Biceps: 12, Triceps: 12, Kjerne: 6 },
+    setsPerMuscleGroup: { chest: 16, back: 16, legs: 16, shoulders: 14, biceps: 12, triceps: 12, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
   {
@@ -98,7 +86,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     name: "Upper / Lower / Push / Pull / Legs",
     description: "ULPPL — starter uka med overkropp og underkropp, avslutter med PPL.",
     sessionsPerWeek: 5,
-    setsPerMuscleGroup: { Bryst: 14, Rygg: 16, Ben: 16, Skuldre: 12, Biceps: 10, Triceps: 10, Kjerne: 6 },
+    setsPerMuscleGroup: { chest: 14, back: 16, legs: 16, shoulders: 12, biceps: 10, triceps: 10, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
   {
@@ -106,7 +94,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     name: "Push / Pull / Legs / Upper / Lower",
     description: "PPLUL — samme fem økter som ULPPL, men PPL først mens du er ferskest.",
     sessionsPerWeek: 5,
-    setsPerMuscleGroup: { Bryst: 14, Rygg: 16, Ben: 16, Skuldre: 12, Biceps: 10, Triceps: 10, Kjerne: 6 },
+    setsPerMuscleGroup: { chest: 14, back: 16, legs: 16, shoulders: 12, biceps: 10, triceps: 10, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
   {
@@ -124,7 +112,7 @@ export const TRAINING_PLANS: TrainingPlan[] = [
     description: "Sett dine egne mål per muskelgruppe.",
     // No fixed session count — the user decides how often.
     sessionsPerWeek: 0,
-    setsPerMuscleGroup: { Bryst: 12, Rygg: 12, Ben: 12, Skuldre: 10, Biceps: 8, Triceps: 8, Kjerne: 6 },
+    setsPerMuscleGroup: { chest: 12, back: 12, legs: 12, shoulders: 10, biceps: 8, triceps: 8, core: 6 },
     cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 },
   },
 ];
@@ -157,8 +145,8 @@ const VALID_PLAN_IDS: TrainingPlanId[] = ["none", "ppl", "upper-lower", "full-bo
 
 /**
  * Coerces anything read from storage or `user_metadata` into a valid shape.
- * Unknown muscle group names are dropped so a renamed group in muscle-groups.json
- * can never leak a stale target into the UI.
+ * Keys that aren't strength group ids are dropped, so a stale or unknown key
+ * can never leak a target into the UI.
  */
 const normalizeGoals = (raw: unknown): TrainingGoals => {
   const empty = (): TrainingGoals => ({ planId: "none", sessionsPerWeek: 0, setsPerMuscleGroup: {}, cardio: { minutesPerWeek: 0, kilometresPerWeek: 0 } });
@@ -167,14 +155,16 @@ const normalizeGoals = (raw: unknown): TrainingGoals => {
   const input = raw as Partial<TrainingGoals>;
   const planId = VALID_PLAN_IDS.includes(input.planId as TrainingPlanId) ? (input.planId as TrainingPlanId) : "none";
 
-  const setsPerMuscleGroup: Record<string, number> = {};
+  const setsPerMuscleGroup: MuscleGroupSets = {};
   const rawSets = input.setsPerMuscleGroup;
   if (rawSets && typeof rawSets === "object") {
-    // Strength groups only: a set target for Kondisjon would be silently ignored
+    // Strength groups only: a set target for cardio would be silently ignored
     // by the UI, so drop it rather than keep a value nothing acts on.
-    for (const name of STRENGTH_MUSCLE_GROUP_NAMES) {
-      const target = clamp((rawSets as Record<string, unknown>)[name], MAX_SETS_PER_GROUP);
-      if (target > 0) setsPerMuscleGroup[name] = target;
+    for (const groupId of STRENGTH_MUSCLE_GROUP_IDS) {
+      const target = clamp((rawSets as Record<string, unknown>)[groupId], MAX_SETS_PER_GROUP);
+      if (target > 0) {
+        setsPerMuscleGroup[groupId] = target;
+      }
     }
   }
 
@@ -357,7 +347,7 @@ export const useTrainingGoals = () => {
   });
 
   /** Total target sets across every muscle group. */
-  const totalTargetSets = computed(() => Object.values(goals.value.setsPerMuscleGroup).reduce((sum, n) => sum + n, 0));
+  const totalTargetSets = computed(() => sumMuscleGroupSets(goals.value.setsPerMuscleGroup));
 
   const hasCardioGoal = computed(() => goals.value.cardio.minutesPerWeek > 0 || goals.value.cardio.kilometresPerWeek > 0);
 
@@ -370,7 +360,7 @@ export const useTrainingGoals = () => {
   const activePlan = computed<TrainingPlan | null>(() => TRAINING_PLANS.find((p) => p.id === goals.value.planId) ?? null);
 
   /** Target sets for a muscle group, or 0 when none is set. */
-  const getTargetSets = (muscleGroup: string): number => goals.value.setsPerMuscleGroup[muscleGroup] ?? 0;
+  const getTargetSets = (groupId: StrengthMuscleGroupId): number => goals.value.setsPerMuscleGroup[groupId] ?? 0;
 
   /** Builds a goals object from a preset without persisting it. */
   const buildFromPlan = (planId: TrainingPlanId): TrainingGoals => {

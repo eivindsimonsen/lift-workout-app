@@ -5,8 +5,14 @@
 import { ref, computed, watch } from 'vue'
 import SlideOver from '@/components/SlideOver.vue'
 import { useExercises } from '@/composables/useExercises'
-import { STRENGTH_MUSCLE_GROUP_NAMES, CARDIO_GROUP_NAME } from '@/composables/useTrainingGoals'
-import muscleGroupsData from '@/data/muscle-groups.json'
+import {
+  CARDIO_MUSCLE_GROUP_ID,
+  getMuscleGroupColor,
+  getMuscleGroupLabel,
+  MUSCLE_GROUP_IDS,
+  STRENGTH_MUSCLE_GROUP_IDS,
+  type MuscleGroupId,
+} from '@/data/muscleGroups'
 import type { ExerciseData, ExerciseVariant } from '@/types/workout'
 
 // ---------------------------------------------------------------------------
@@ -36,22 +42,6 @@ const emit = defineEmits<{
 }>()
 
 // ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-// Derived from muscle-groups.json so a new group (e.g. Kondisjon) shows up
-// everywhere at once instead of drifting out of sync with a hardcoded list.
-const CATEGORIES = muscleGroupsData.muscleGroups.map((g) => g.name)
-
-const CATEGORY_COLORS: Record<string, string> = {
-  ...Object.fromEntries(muscleGroupsData.muscleGroups.map((g) => [g.name, g.color])),
-  Annet: '#6b7280',
-}
-
-// Same category order used throughout the app (Exercises.vue, ExerciseSearchPanel.vue).
-const CATEGORY_ORDER = [...CATEGORIES, 'Annet']
-
-// ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
 
@@ -64,9 +54,13 @@ const isVariant = computed(() => props.variant != null)
  * ExerciseForm: a strength exercise under Kondisjon drops out of the week stats.
  */
 const isCardio = computed(() => props.exercise?.trackingType === 'cardio')
-const categoryOptions = computed(() =>
-  isCardio.value ? [CARDIO_GROUP_NAME] : STRENGTH_MUSCLE_GROUP_NAMES
-)
+const categoryOptions = computed<MuscleGroupId[]>(() => {
+  if (isCardio.value) {
+    return [CARDIO_MUSCLE_GROUP_ID]
+  }
+
+  return STRENGTH_MUSCLE_GROUP_IDS
+})
 
 /** All exercise groups available as parent options for variants. */
 const allGroups = computed<ExerciseData[]>(() => exercisesStore.exercises.value)
@@ -77,13 +71,13 @@ const allGroups = computed<ExerciseData[]>(() => exercisesStore.exercises.value)
  * specific group.
  */
 const groupedAllGroups = computed(() => {
-  const map = new Map<string, ExerciseData[]>()
+  const map = new Map<MuscleGroupId, ExerciseData[]>()
   for (const group of allGroups.value) {
-    const cat = group.category || 'Annet'
+    const cat = group.category
     if (!map.has(cat)) map.set(cat, [])
     map.get(cat)!.push(group)
   }
-  return CATEGORY_ORDER.filter((cat) => map.has(cat)).map((cat) => ({
+  return MUSCLE_GROUP_IDS.filter((cat) => map.has(cat)).map((cat) => ({
     category: cat,
     groups: map.get(cat)!.sort((a, b) => a.name.localeCompare(b.name, 'no')),
   }))
@@ -94,9 +88,6 @@ const selectedGroup = computed(() =>
 )
 
 const isGroupPickerOpen = ref(false)
-
-const getCategoryColor = (category: string): string =>
-  CATEGORY_COLORS[category] ?? '#6b7280'
 
 const toggleGroupPicker = () => {
   isGroupPickerOpen.value = !isGroupPickerOpen.value
@@ -110,7 +101,7 @@ const selectGroup = (groupId: number) => {
 // Form fields
 const name = ref('')
 const selectedParentId = ref<number | null>(null)
-const selectedCategory = ref('')
+const selectedCategory = ref<MuscleGroupId | ''>('')
 
 // Deletion
 const isSaving = ref(false)
@@ -139,7 +130,7 @@ watch(
       // fixes the mismatch instead of keeping it.
       selectedCategory.value = categoryOptions.value.includes(props.exercise.category)
         ? props.exercise.category
-        : isCardio.value ? CARDIO_GROUP_NAME : ''
+        : isCardio.value ? CARDIO_MUSCLE_GROUP_ID : ''
     }
   },
   { immediate: true }
@@ -164,7 +155,7 @@ const save = async () => {
     }
     const ok = await exercisesStore.updateVariant(props.variant.id, props.parentExerciseId, payload)
     if (ok) emit('saved')
-  } else if (!isVariant.value && props.exercise) {
+  } else if (!isVariant.value && props.exercise && selectedCategory.value !== '') {
     const ok = await exercisesStore.updateExercise(props.exercise.id, {
       name: trimmedName,
       category: selectedCategory.value,
@@ -215,7 +206,7 @@ const deleteItem = async () => {
             type="button"
             class="ef__selected-group"
             :class="{ 'ef__selected-group--open': isGroupPickerOpen }"
-            :style="selectedGroup ? { '--cat-color': getCategoryColor(selectedGroup.category) } : undefined"
+            :style="selectedGroup ? { '--cat-color': getMuscleGroupColor(selectedGroup.category) } : undefined"
             :aria-expanded="isGroupPickerOpen"
             aria-haspopup="listbox"
             @click="toggleGroupPicker"
@@ -231,7 +222,7 @@ const deleteItem = async () => {
               {{ selectedGroup?.name ?? 'Velg gruppe' }}
             </span>
             <span v-if="selectedGroup" class="ef__selected-group-category">
-              {{ selectedGroup.category }}
+              {{ getMuscleGroupLabel(selectedGroup.category) }}
             </span>
             <svg
               class="ef__selected-group-chevron"
@@ -254,10 +245,10 @@ const deleteItem = async () => {
             <div v-for="section in groupedAllGroups" :key="section.category" class="ef__group-section">
               <div
                 class="ef__group-section-header"
-                :style="{ '--cat-color': getCategoryColor(section.category) }"
+                :style="{ '--cat-color': getMuscleGroupColor(section.category) }"
               >
                 <span class="ef__group-section-dot"></span>
-                <span>{{ section.category }}</span>
+                <span>{{ getMuscleGroupLabel(section.category) }}</span>
               </div>
               <button
                 v-for="group in section.groups"
@@ -267,7 +258,7 @@ const deleteItem = async () => {
                 class="ef__group-option"
                 :class="{ 'ef__group-option--selected': group.id === selectedParentId }"
                 :aria-selected="group.id === selectedParentId"
-                :style="{ '--cat-color': getCategoryColor(group.category) }"
+                :style="{ '--cat-color': getMuscleGroupColor(group.category) }"
                 @click="selectGroup(group.id)"
               >
                 <span class="ef__group-option-dot"></span>
@@ -288,7 +279,7 @@ const deleteItem = async () => {
           :disabled="isCardio"
         >
           <option value="" disabled>Velg muskeltype</option>
-          <option v-for="cat in categoryOptions" :key="cat" :value="cat">{{ cat }}</option>
+          <option v-for="groupId in categoryOptions" :key="groupId" :value="groupId">{{ getMuscleGroupLabel(groupId) }}</option>
         </select>
         <p v-if="isCardio" class="ef__note">Kondisjonsøvelser havner alltid i Kondisjon.</p>
       </div>

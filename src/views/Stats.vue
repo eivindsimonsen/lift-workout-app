@@ -6,7 +6,13 @@
   import { useHybridData } from "@/composables/useHybridData";
   import type { WorkoutSession } from "@/types/workout";
   import { isCardioExercise, isSetCounted, setReps, setVolume, formatDuration, formatDistance } from "@/composables/useSetMetrics";
-  import { STRENGTH_MUSCLE_GROUP_NAMES, MUSCLE_GROUP_COLORS } from "@/composables/useTrainingGoals";
+  import {
+    getMuscleGroupColor,
+    getMuscleGroupLabel,
+    isStrengthMuscleGroupId,
+    STRENGTH_MUSCLE_GROUP_IDS,
+    type StrengthMuscleGroupId,
+  } from "@/data/muscleGroups";
   import { averageEffort, cardioRecords, cardioWeeks, collectCardioActivities, formatTotalTime, type CardioActivity } from "@/composables/useCardioActivities";
   import CardioWeeklyChart from "@/components/CardioWeeklyChart.vue";
   import { DEFAULT_TEMPLATE_COLOR, templateColorOf } from "@/composables/templateColors";
@@ -221,7 +227,7 @@
    * while a set counts the same everywhere, as in the weekly goals and on a session's details.
    */
   const muscleGroups = computed(() => {
-    const setsByGroup = new Map<string, number>(STRENGTH_MUSCLE_GROUP_NAMES.map((name) => [name, 0]));
+    const setsByGroup = new Map<StrengthMuscleGroupId, number>(STRENGTH_MUSCLE_GROUP_IDS.map((groupId) => [groupId, 0]));
 
     for (const session of filteredSessions.value) {
       for (const ex of session.exercises) {
@@ -230,7 +236,7 @@
         }
 
         const group = workoutData.exerciseIndex.value.get(Number(ex.exerciseId))?.category;
-        if (!group || !setsByGroup.has(group)) {
+        if (!isStrengthMuscleGroupId(group)) {
           continue;
         }
 
@@ -241,10 +247,10 @@
 
     const totalSets = [...setsByGroup.values()].reduce((sum, sets) => sum + sets, 0) || 1;
 
-    const rows = [...setsByGroup.entries()].map(([name, sets]) => {
+    const rows = [...setsByGroup.entries()].map(([groupId, sets]) => {
       return {
-        name,
-        color: MUSCLE_GROUP_COLORS[name] ?? "#6b7280",
+        name: getMuscleGroupLabel(groupId),
+        color: getMuscleGroupColor(groupId),
         sets,
         pct: Math.round((sets / totalSets) * 100),
       };

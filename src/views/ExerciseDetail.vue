@@ -23,7 +23,7 @@ import {
   setWeightParts,
 } from '@/composables/useSetMetrics'
 import { startOfIsoWeek, getIsoWeekNumber } from '@/composables/useWeekStats'
-import { MUSCLE_GROUP_COLORS } from '@/composables/useTrainingGoals'
+import { getMuscleGroupColor, getMuscleGroupLabel } from '@/data/muscleGroups'
 import { openGoogleSearch } from '@/composables/googleSearch'
 import {
   MIN_PACE_DISTANCE_M,
@@ -132,8 +132,6 @@ const formatSessionDate = (date: Date): string => {
     ...(sameYear ? {} : { year: 'numeric' }),
   }).format(d)
 }
-
-const groupColor = (name: string): string => MUSCLE_GROUP_COLORS[name] ?? '#6b7280'
 
 /**
  * Back to where the page was opened from: the session, Øvelser or a
@@ -582,8 +580,8 @@ onMounted(() => {
         <h1 class="ed-title">{{ exercise?.name }}</h1>
         <p v-if="exercise" class="ed-meta">
           <span v-for="group in exercise.muscleGroups ?? []" :key="group" class="ed-meta__group">
-            <span class="ed-meta__dot" :style="{ backgroundColor: groupColor(group) }"></span>
-            {{ group }}
+            <span class="ed-meta__dot" :style="{ backgroundColor: getMuscleGroupColor(group) }"></span>
+            {{ getMuscleGroupLabel(group) }}
           </span>
           <span>{{ sessionCountLabel }}</span>
         </p>

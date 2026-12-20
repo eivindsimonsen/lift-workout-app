@@ -2,6 +2,7 @@ import { ref } from "vue";
 import { useSupabase } from "./useSupabase";
 import { useErrorHandler } from "./useErrorHandler";
 import type { ExerciseData, ExerciseVariant, ExerciseTrackingType } from "@/types/workout";
+import type { MuscleGroupId } from "@/data/muscleGroups";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -9,13 +10,13 @@ import type { ExerciseData, ExerciseVariant, ExerciseTrackingType } from "@/type
 
 export interface CreateExercisePayload {
   name: string;
-  category: string;
+  category: MuscleGroupId;
   trackingType?: ExerciseTrackingType;
 }
 
 export interface UpdateExercisePayload {
   name?: string;
-  category?: string;
+  category?: MuscleGroupId;
   trackingType?: ExerciseTrackingType;
 }
 
@@ -90,7 +91,8 @@ export const useExercises = () => {
         id: row.id as number,
         userId: row.user_id as string | null,
         name: row.name as string,
-        category: row.category as string,
+        // The CHECK from 18_ keeps the column to the muscle group ids
+        category: row.category as MuscleGroupId,
         trackingType: (row.tracking_type ?? "strength") as ExerciseTrackingType,
         variants: ((row.exercise_variants ?? []) as any[])
           .map((v) => ({
@@ -182,7 +184,7 @@ export const useExercises = () => {
         id: data.id,
         userId: data.user_id,
         name: data.name,
-        category: data.category,
+        category: data.category as MuscleGroupId,
         trackingType: (data.tracking_type ?? "strength") as ExerciseTrackingType,
         variants: [],
       };

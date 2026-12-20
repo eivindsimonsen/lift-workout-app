@@ -11,7 +11,7 @@
   import SessionXpPanel from "@/components/SessionXpPanel.vue";
   import { isCardioExercise, isSetCounted, setReps, setVolume, setProgressKg, setWeightParts, setWeightText } from "@/composables/useSetMetrics";
   import { formatTotalTime } from "@/composables/useCardioActivities";
-  import { MUSCLE_GROUP_COLORS } from "@/composables/useTrainingGoals";
+  import { getMuscleGroupColor, getMuscleGroupLabel, type MuscleGroupId } from "@/data/muscleGroups";
 
   // ---------------------------------------------------------------------------
   // State
@@ -138,7 +138,7 @@
    * across groups (a leg press set outweighs a curl), while a set counts the same everywhere, as in the weekly goals.
    */
   const muscleGroups = computed(() => {
-    const setsByGroup = new Map<string, number>();
+    const setsByGroup = new Map<MuscleGroupId, number>();
 
     for (const ex of strengthExercises.value) {
       const group = workoutData.exerciseIndex.value.get(Number(ex.exerciseId))?.category;
@@ -152,10 +152,10 @@
 
     const totalSets = [...setsByGroup.values()].reduce((sum, sets) => sum + sets, 0) || 1;
 
-    const rows = [...setsByGroup.entries()].map(([name, sets]) => {
+    const rows = [...setsByGroup.entries()].map(([groupId, sets]) => {
       return {
-        name,
-        color: MUSCLE_GROUP_COLORS[name] ?? "#6b7280",
+        name: getMuscleGroupLabel(groupId),
+        color: getMuscleGroupColor(groupId),
         sets,
         pct: Math.round((sets / totalSets) * 100),
       };

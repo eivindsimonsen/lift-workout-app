@@ -10,10 +10,10 @@ const starredKey = (userId: string) => `lift-exercise-starred:${userId}`;
 const searchKey = (userId: string) => `lift-exercise-search:${userId}`;
 
 /** The saved groups that still exist (`known`); empty when there are none or storage can't be read. */
-export const loadExerciseCategories = (userId: string, known: string[]): string[] => {
+export const loadExerciseCategories = <T extends string>(userId: string, known: readonly T[]): T[] => {
   try {
     const parsed = JSON.parse(localStorage.getItem(categoriesKey(userId)) ?? "[]");
-    return Array.isArray(parsed) ? parsed.filter((name): name is string => typeof name === "string" && known.includes(name)) : [];
+    return Array.isArray(parsed) ? parsed.filter((name): name is T => known.includes(name)) : [];
   } catch {
     return [];
   }

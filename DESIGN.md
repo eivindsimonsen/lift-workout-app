@@ -46,7 +46,7 @@ Fargene er i dag hex-verdier i scoped CSS, ikke variabler. Bruk verdiene under, 
 | Sletting og nedgang | `#ef4444` / `#f87171` | trykket `#7f1d1d40` |
 | Pause | `#f59e0b` | Bare som tilstand på klokka |
 
-- **Muskelgrupper** har faste farger i [muscle-groups.json](src/data/muscle-groups.json). Hent fargene derfra, ikke hardkod dem.
+- **Muskelgrupper** har faste farger i [muscleGroups.ts](src/data/muscleGroups.ts). Hent fargene derfra, ikke hardkod dem.
 - **Malfarger** er de samme åtte kodene (`templateColors.ts` leser dem fra samme fil). Malfargen brukes på malflisa og i arket for malen, i nedtellingen ved start, i panelet for aktiv økt, som prikk i Historikk og under «Økter denne uken» på Ukesmål-siden, og i kalenderen i Statistikk. En mal uten farge, og en økt fra en slettet mal, er grå `#475569` — unntatt i kalenderen, der de blir oransje så en treningsdag aldri ser utrent ut, i startknappen og nedtellingen, som beholder oransje, og i panelet for aktiv økt, der de blir oransje (cyan for bare kondisjon) så panelet aldri ser dødt ut.
 - Bryst bruker samme oransje som styrkeaksenten. Det er greit, siden gruppen alltid står med navn ved siden av.
 - Grønt og rødt betyr status (fullført og opp, slett og ned). Bruk dem aldri til å vise størrelse, for eksempel anstrengelse.

@@ -18,7 +18,7 @@
   import { formatDistance, formatDuration, isCardioExercise, isSetCounted, setDistance, setDuration } from "@/composables/useSetMetrics";
   import { formatTotalTime } from "@/composables/useCardioActivities";
   import { templateColorOf } from "@/composables/templateColors";
-  import * as muscleGroupsData from "@/data/muscle-groups.json";
+  import { getMuscleGroupLabel, MUSCLE_GROUP_IDS, MUSCLE_GROUPS, type MuscleGroupId } from "@/data/muscleGroups";
 
   type SortOption = {
     value: string;
@@ -48,8 +48,8 @@
   const isLoading = computed(() => workoutData.isLoading.value);
 
   const searchQuery = ref("");
-  /** Muscle group names ("Bryst", "Kondisjon", …); a session must have all of them. */
-  const selectedGroups = ref<string[]>([]);
+  /** Muscle group ids (`chest`, `cardio`, …); a session must have all of them. */
+  const selectedGroups = ref<MuscleGroupId[]>([]);
   const sortBy = ref(DEFAULT_HISTORY_SORT);
   const showFilterModal = ref(false);
 
@@ -69,16 +69,13 @@
   const sessionColor = (session: WorkoutSession): string =>
     templateColorOf(session.templateId ? templatesById.value.get(session.templateId) : null);
 
-  const muscleGroups = muscleGroupsData.muscleGroups;
-  const muscleGroupNames = muscleGroups.map((group) => group.name);
-
   // The search, the groups and the sort are remembered per user (historyFilter.ts).
   const userId = computed(() => workoutData.currentUser.value?.id as string | undefined);
 
   watch(
     userId,
     (id) => {
-      selectedGroups.value = id ? loadHistoryGroups(id, muscleGroupNames) : [];
+      selectedGroups.value = id ? loadHistoryGroups(id, MUSCLE_GROUP_IDS) : [];
       searchQuery.value = id ? loadHistorySearch(id) : "";
       sortBy.value = id ? loadHistorySort(id, sortValues) : DEFAULT_HISTORY_SORT;
     },
@@ -110,9 +107,9 @@
    */
   const sessionGroups = computed(() => {
     const index = workoutData.exerciseIndex.value;
-    const result = new Map<string, Set<string>>();
+    const result = new Map<string, Set<MuscleGroupId>>();
     workoutData.completedSessions.value.forEach((session) => {
-      const groups = new Set<string>();
+      const groups = new Set<MuscleGroupId>();
       session.exercises.forEach((ex) => {
         if (!ex.sets.some((set) => isSetCounted(ex, set))) return;
         const category = index.get(Number(ex.exerciseId))?.category;
@@ -196,17 +193,17 @@
     sortBy.value = DEFAULT_HISTORY_SORT;
   };
 
-  const addGroup = (name: string) => {
-    if (!selectedGroups.value.includes(name)) selectedGroups.value = [...selectedGroups.value, name];
+  const addGroup = (groupId: MuscleGroupId) => {
+    if (!selectedGroups.value.includes(groupId)) selectedGroups.value = [...selectedGroups.value, groupId];
   };
 
-  const removeGroup = (name: string) => {
-    selectedGroups.value = selectedGroups.value.filter((g) => g !== name);
+  const removeGroup = (groupId: MuscleGroupId) => {
+    selectedGroups.value = selectedGroups.value.filter((g) => g !== groupId);
   };
 
-  const onGroupToggle = (event: Event, name: string) => {
-    if ((event.target as HTMLInputElement).checked) addGroup(name);
-    else removeGroup(name);
+  const onGroupToggle = (event: Event, groupId: MuscleGroupId) => {
+    if ((event.target as HTMLInputElement).checked) addGroup(groupId);
+    else removeGroup(groupId);
   };
 
   const clearAllFilters = () => {
@@ -339,8 +336,8 @@
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
-      <button v-for="name in selectedGroups" :key="name" type="button" class="hx-pill" @click="removeGroup(name)">
-        {{ name }}
+      <button v-for="groupId in selectedGroups" :key="groupId" type="button" class="hx-pill" @click="removeGroup(groupId)">
+        {{ getMuscleGroupLabel(groupId) }}
         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12" />
         </svg>
@@ -436,15 +433,15 @@
       <div>
         <label class="block text-sm font-medium text-white mb-2">Muskelgrupper</label>
         <div class="space-y-2">
-          <div v-for="group in muscleGroups" :key="group.id" class="flex items-center gap-2">
+          <div v-for="group in MUSCLE_GROUPS" :key="group.id" class="flex items-center gap-2">
             <label class="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
-                :checked="selectedGroups.includes(group.name)"
+                :checked="selectedGroups.includes(group.id)"
                 class="form-checkbox h-4 w-4 text-primary-500 rounded bg-dark-600 border-dark-500"
-                @change="(event) => onGroupToggle(event, group.name)" />
+                @change="(event) => onGroupToggle(event, group.id)" />
               <span class="h-2 w-2 flex-shrink-0 rounded-full" :style="{ backgroundColor: group.color }"></span>
-              <span class="text-dark-200">{{ group.name }}</span>
+              <span class="text-dark-200">{{ group.label }}</span>
             </label>
           </div>
         </div>
