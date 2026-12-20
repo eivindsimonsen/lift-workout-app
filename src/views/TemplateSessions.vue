@@ -446,6 +446,8 @@
     background: var(--lift-panel);
     border: 1px solid var(--lift-panel-edge);
     box-shadow: var(--lift-panel-shadow);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
     border-radius: 1rem;
     position: relative;
     display: flex;
@@ -822,6 +824,8 @@
     border: 1px solid #2d3a4f;
     border-radius: 0.875rem;
     box-shadow: var(--lift-panel-shadow);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
   }
 
   .tpl-ph__top {

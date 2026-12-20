@@ -40,6 +40,8 @@
     border-radius: 999px;
     background: var(--lift-panel);
     box-shadow: var(--lift-panel-shadow);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
     white-space: nowrap;
     transition: border-color 0.15s;
   }

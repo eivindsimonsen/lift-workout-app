@@ -19,14 +19,20 @@ Fargene er hex-verdier i scoped CSS, bortsett fra flatene: siden er `dark-900` i
 
 ### Flater
 
-Panelene skal skille seg tydelig fra siden. Siden er nesten svart, panelet er et hakk lysere, og panelet har en svak lys linje langs toppkanten og en myk skygge under. Kanten alene skal aldri være det eneste som viser hvor panelet slutter.
+Panelene er frostet glass. Siden er nesten svart med en svak glød bak, og panelet er mørkt, delvis gjennomsiktig glass som gjør det bak uskarpt. Det har en lys linje langs toppkanten og en myk skygge under. Kanten alene skal aldri være det eneste som viser hvor panelet slutter.
+
+- **Gløden** er `body::before` i [style.css](src/style.css): tre svake, mørke radialtoninger (blå øverst til venstre, blågrønn til høyre, varm nederst), `position: fixed`, så den står stille når siden ruller. `body` har `isolation: isolate`, ellers dekker bakgrunnen fra `index.html` gløden. Ingen beholder over `body` kan ha egen bakgrunn (derfor har omslaget i `App.vue` ingen), ellers forsvinner gløden. Gløden skal være svak: den er der for at glasset skal synes, ikke for å gi siden farge.
+- **Uskarpheten** står i hvert panels egen regel, rett under skyggen: `backdrop-filter: blur(20px) saturate(150%)` og det samme med `-webkit-`. Verdiene skrives rett inn, ikke som variabel, fordi eldre Safari ikke tar `var()` i `-webkit-backdrop-filter`.
+- **Glass i glass:** legg aldri et glasspanel inni et annet. Det blir mørkere for hvert lag. Ting inne i et panel bruker innfelt flate eller skillelinje.
+- **Ark og modaler utenfor panelene:** `backdrop-filter` gjør panelet til ramme for `position: fixed`, så et ark eller en modal inne i et panel blir fanget i panelet. Legg dem utenfor panelene, som i dag, eller bruk `<Teleport to="body">`.
+- **Bunnmenyen** (mobil, `App.vue`) er også glass: `bg-dark-900/65 backdrop-blur-xl backdrop-saturate-150`, toppkant `border-white/[0.08]`.
 
 | Rolle | Verdi | Brukes til |
 |---|---|---|
 | Side | `#080c16` (`dark-900`) | `body`, og alt som er sidebakgrunn (innlogging, feilside, splash i `index.html`) |
-| Panel | `var(--lift-panel)` `#111a2a`, kant `var(--lift-panel-edge)` `#1f2c43` | Paneler, malfliser, nøkkeltallsfliser og nivåmerket, alt som står rett på siden |
-| Panelskygge | `var(--lift-panel-shadow)`: `inset 0 1px 0 #ffffff0d, 0 2px 8px #00000080` | Alle panelflater over. Ikke på ting inne i et panel. |
-| Trykket rad | `var(--lift-panel-pressed)` `#172133` | Trykket og hover på rader som åpner en annen side |
+| Panel | `var(--lift-panel)` `#111a2a8c` (55 % dekning), kant `var(--lift-panel-edge)` `#ffffff14`, og `backdrop-filter` som over | Paneler, malfliser, nøkkeltallsfliser og nivåmerket, alt som står rett på siden |
+| Panelskygge | `var(--lift-panel-shadow)`: `inset 0 1px 0 #ffffff1f, 0 8px 24px #00000070` | Alle panelflater over. Ikke på ting inne i et panel. |
+| Trykket rad | `var(--lift-panel-pressed)` `#ffffff0a` (et lyst skjær oppå glasset) | Trykket og hover på rader som åpner en annen side |
 | Skillelinje | `#1f2937`, 1 px | Mellom rader og seksjoner i et panel |
 | Innfelt | `#0d1117` | Spor bak søyler, sett-brikker, notater |
 | Ark og felt (aktiv økt) | ark `#1a2233`, kant `#2d3a4f`, felt `#243044`, feltkant `#3d5068` | Bunnarket og inndatafelt |
@@ -86,6 +92,8 @@ Fonten er Inter (Google Fonts, se `index.html`) og brukes overalt. Tallene forma
   border: 1px solid var(--lift-panel-edge);
   border-radius: 1rem;
   box-shadow: var(--lift-panel-shadow);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
 }
 
 .section-title {
@@ -175,7 +183,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 ### Malfliser (forsiden)
 
 - **Fliser i rutenett** ([TemplateCard.vue](src/components/TemplateCard.vue)): to kolonner på telefon, også ved 320px, og flere på brede skjermer (`repeat(auto-fill, minmax(8.5rem, 1fr))`). Flisene på samme rad er like høye. Flisa er en panelflate med radius 0.875rem og har ingen startknapp: økta startes fra arket.
-- **Malfargen på flisa:** en prikk foran navnet, og en dempet toning som starter i øvre venstre hjørne og ender i et knapt synlig skjær nederst. Fargen skal skille malene, ikke fylle siden med farge. Toningen er `linear-gradient(155deg, color-mix(in srgb, <malfarge> 24%, var(--lift-panel)) 0%, color-mix(in srgb, <malfarge> 3%, var(--lift-panel)) 70%)`. Kanten er `color-mix(in srgb, <malfarge> 20%, #2d3a4f)`, og trykket `color-mix(in srgb, <malfarge> 45%, #3d5068)`. Flisa har panelskyggen. Plassholderflisene har grå kant `#2d3a4f`. De flate verdiene står i grunnregelen, og `color-mix` legges i en `@supports (color: color-mix(in srgb, red 50%, blue))`-blokk. En flat deklarasjon foran virker ikke som reserve når `color-mix` inneholder `var()`: eldre nettlesere ville da vist flisa gjennomsiktig. En mal uten farge toner i grått.
+- **Malfargen på flisa:** en prikk foran navnet, og en dempet toning som starter i øvre venstre hjørne og ender i et knapt synlig skjær nederst. Fargen skal skille malene, ikke fylle siden med farge. Toningen er `linear-gradient(155deg, color-mix(in srgb, <malfarge> 24%, var(--lift-panel)) 0%, color-mix(in srgb, <malfarge> 3%, var(--lift-panel)) 70%)`. Kanten er `color-mix(in srgb, <malfarge> 20%, #2d3a4f)`, og trykket `color-mix(in srgb, <malfarge> 45%, #3d5068)`. Flisa har panelskyggen og glasset. Plassholderflisene har grå kant `#2d3a4f`. De flate verdiene står i grunnregelen, og `color-mix` legges i en `@supports (color: color-mix(in srgb, red 50%, blue))`-blokk. En flat deklarasjon foran virker ikke som reserve når `color-mix` inneholder `var()`: eldre nettlesere ville da vist flisa gjennomsiktig. En mal uten farge toner i grått.
 - **Innhold, ovenfra:**
   - navnet, på én linje;
   - tre tall under hverandre i samme format, stort tall med liten etikett under, så flisene står likt:

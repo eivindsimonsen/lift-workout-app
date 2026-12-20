@@ -1,6 +1,7 @@
 <template>
   <ErrorBoundary>
-    <div class="min-h-screen bg-dark-900">
+    <!-- No background here: the page colour and its glow are on body (style.css) -->
+    <div class="min-h-screen">
       <!-- The installed app is drawn under the iPhone status bar (black-translucent), so this strip
            in the page colour keeps scrolled content from showing behind the clock. It also covers
            the band under the status bar that iOS blurs (--top-bar in style.css). Above sticky page
@@ -144,7 +145,7 @@
           <!-- Mobile Bottom Navigation - only show if authenticated AND not hidden -->
           <nav
             v-if="isAuthenticated && !hideBottomNav"
-            class="pwa-navigation fixed bottom-0 left-0 right-0 z-50 border-t border-dark-700 bg-dark-800 md:hidden"
+            class="pwa-navigation fixed bottom-0 left-0 right-0 z-50 border-t border-white/[0.08] bg-dark-900/65 backdrop-blur-xl backdrop-saturate-150 md:hidden"
           >
             <div class="flex">
               <router-link

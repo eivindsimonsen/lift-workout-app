@@ -102,6 +102,8 @@
     border: 1px solid #2d3a4f;
     border-radius: 0.875rem;
     box-shadow: var(--lift-panel-shadow);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
     text-align: left;
     cursor: pointer;
     transition: border-color 0.15s;
