@@ -266,7 +266,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 ### Panel for aktiv økt (forsiden)
 
 - [ActiveSessionButton.vue](src/components/ActiveSessionButton.vue): et eget panel med overskriften «Active session», mellom Ukesmål-panelet og «Templates». Det har full bredde, er et glasspanel som de andre på siden, og har radius 0.875rem. En ring fylles etter fullførte sett. Deretter kommer navn, tid som klokke og «N of M sets», og til slutt en pil. Bare kondisjon: hel ring og «Active time». Et trykk åpner økta.
-- **Malfargen i panelet:** ringen, den pulserende prikken og en tynn kant (1px) har fargen til malen økta ble startet fra. Kanten er `color-mix(in srgb, <farge> 60%, #2d3a4f)`, dempet litt så den ikke blir en skarp ramme, og ringsporet er 25 % i `#243044`. Bakgrunnen er panelglasset, uten toning. Ringen er maskert, så panelet synes midt i. Har malen ingen farge, eller er den slettet, er fargen oransje, eller cyan når økta bare har kondisjon.
+- **Malfargen i panelet:** ringen, den pulserende prikken og en tynn kant (1.5px, siden 1px så tynn og hakkete ut i hjørnene) har fargen til malen økta ble startet fra. Kanten er `color-mix(in srgb, <farge> 60%, #2d3a4f)`, dempet litt så den ikke blir en skarp ramme, og ringsporet er 25 % i `#243044`. Bakgrunnen er panelglasset, uten toning. Ringen er maskert, så panelet synes midt i. Har malen ingen farge, eller er den slettet, er fargen oransje, eller cyan når økta bare har kondisjon.
 - **Sveip til venstre for å avbryte** ([SwipeableCard.vue](src/components/SwipeableCard.vue)). Det spør først, og sletter så økta, som «Discard» inne i økta. Hintet «Swipe left to discard» står til høyre for overskriften, bare på mobil. På PC avbrytes økta med «Discard» i økta.
 - Bare på forsiden.
 

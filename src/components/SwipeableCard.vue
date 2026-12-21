@@ -1,35 +1,27 @@
 <template>
-  <div 
+  <div
     ref="cardRef"
     class="relative overflow-hidden"
+    :class="{ 'swipeable--swiping': isSwiping }"
     @touchstart="handleTouchStart"
     @touchmove="handleTouchMove"
     @touchend="handleTouchEnd"
     @touchcancel="handleTouchCancel"
   >
-    <!-- Main Card Content -->
-    <div 
-      class="transition-all duration-200 ease-out relative z-10"
-      :style="{ 
-        transform: `translateX(${translateX}px)`,
-        borderRadius: showDeleteAction ? '8px 0px 0px 8px' : '8px'
-      }"
-    >
+    <!-- Main Card Content: follows the finger exactly, and only animates back on release -->
+    <div class="swipeable__content relative z-10" :style="contentStyle">
       <slot />
     </div>
-    
-    <!-- Delete Action Background (shown when swiping). Only as wide as the gap the
-         card leaves, so it never shows through a see-through (glass) card. -->
+
+    <!-- Delete Action Background. Only as wide as the gap the card leaves, so it never
+         shows through a see-through (glass) card; the wrapper's rounded clip gives it
+         the card's right corners. -->
     <div
-      class="absolute right-0 top-0 bottom-0 flex items-center justify-end overflow-hidden delete-action text-white transition-opacity duration-200 ease-out shadow-lg pr-6 rounded-r-lg"
-      :class="{
-        'opacity-100': showDeleteAction,
-        'opacity-0': !showDeleteAction
-      }"
-      :style="{ width: swipe.gapWidth(CARD) }"
+      class="absolute right-0 top-0 bottom-0 flex items-center justify-end overflow-hidden delete-action text-white"
+      :style="deleteStyle"
     >
-      <!-- Delete Icon -->
-      <svg class="w-6 h-6 text-white delete-icon" :class="{ 'scale-110': showDeleteAction }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <!-- Delete Icon: fades in once the swipe has gone far enough -->
+      <svg class="w-6 h-6 text-white delete-icon" :class="{ 'delete-icon--shown': showDeleteAction }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
       </svg>
     </div>
@@ -95,6 +87,26 @@ const swipe = useSwipeToDelete({
 const translateX = computed(() => swipe.offset[CARD] ?? 0)
 const showDeleteAction = computed(() => swipe.revealed[CARD] ?? false)
 
+/** True while a finger is moving the card: no transitions then, so nothing lags behind. */
+const isSwiping = computed(() => translateX.value < 0)
+
+/** The card and the red gap share one transition when they spring back. */
+const SPRING_BACK = '0.2s ease-out'
+
+const contentStyle = computed(() => {
+  return {
+    transform: `translateX(${translateX.value}px)`,
+    transition: isSwiping.value ? 'none' : `transform ${SPRING_BACK}`,
+  }
+})
+
+const deleteStyle = computed(() => {
+  return {
+    width: swipe.gapWidth(CARD),
+    transition: isSwiping.value ? 'none' : `width ${SPRING_BACK}`,
+  }
+})
+
 // Touch handlers
 const handleTouchStart = (event: TouchEvent) => {
   swipe.onTouchStart(event, CARD)
@@ -150,21 +162,38 @@ onMounted(() => {
   transform: scale(0.95);
 }
 
-/* Enhanced delete action styling */
 .delete-action {
   background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
 }
 
-/* Smooth icon animation */
+/* The space to the right is a margin on the icon, not padding on the red layer:
+   padding would keep a red strip behind the card when the layer is 0px wide */
 .delete-icon {
-  transition: all 0.2s ease-out;
+  flex-shrink: 0;
+  margin-right: 1.5rem;
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 0.15s ease-out,
+    transform 0.15s ease-out;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .delete-icon:hover {
-    transform: scale(1.1);
-  }
+.delete-icon--shown {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* While swiping, the card's right corners are square, so the card and the red gap
+   read as one panel split by a straight line */
+.swipeable--swiping .swipeable__content > :deep(*) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Keeps the moving card on its own layer, so the glass behind it isn't repainted
+   with the page on every frame */
+.swipeable--swiping .swipeable__content {
+  will-change: transform;
 }
 </style>
 

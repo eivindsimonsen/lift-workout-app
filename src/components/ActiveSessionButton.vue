@@ -100,7 +100,8 @@
     min-height: 3.75rem;
     padding: 0.75rem 1rem 0.75rem 0.875rem;
     background: var(--lift-panel);
-    border: 1px solid var(--lift-panel-edge);
+    /* 1.5px: a 1px border in the tint looked thin and jagged in the rounded corners */
+    border: 1.5px solid var(--lift-panel-edge);
     border-radius: 0.875rem;
     box-shadow: var(--lift-panel-shadow);
     backdrop-filter: blur(20px) saturate(150%);

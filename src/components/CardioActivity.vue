@@ -323,7 +323,7 @@
           @touchend="roundSwipe.onTouchEnd(set.id)"
           @touchcancel="roundSwipe.onTouchCancel()">
           <!-- Revealed behind the row while swiping -->
-          <div class="cardio__swipe-bg" :class="{ 'cardio__swipe-bg--visible': roundSwipe.revealed[set.id] }" :style="{ width: roundSwipe.gapWidth(set.id) }" aria-hidden="true">
+          <div class="cardio__swipe-bg" :class="{ 'cardio__swipe-bg--visible': roundSwipe.revealed[set.id] }" :style="{ width: roundSwipe.gapWidth(set.id), transition: roundSwipe.offset[set.id] ? 'none' : 'width 0.2s ease-out' }" aria-hidden="true">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
@@ -682,15 +682,25 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding-right: 1.25rem;
     color: #fff;
     background: #dc2626;
-    opacity: 0;
-    transition: opacity 0.15s;
   }
 
-  .cardio__swipe-bg--visible {
+  /* The red shows in the gap at once; the icon fades in once the swipe has gone far enough */
+  /* A margin, not padding on the red layer, so nothing red is left at 0px wide */
+  .cardio__swipe-bg svg {
+    flex-shrink: 0;
+    margin-right: 1.25rem;
+    opacity: 0;
+    transform: scale(0.8);
+    transition:
+      opacity 0.15s ease-out,
+      transform 0.15s ease-out;
+  }
+
+  .cardio__swipe-bg--visible svg {
     opacity: 1;
+    transform: scale(1);
   }
 
   .cardio__rounds-foot {

@@ -2513,7 +2513,10 @@ watch(
                     <div
                       class="ex-set__swipe-bg"
                       :class="{ 'ex-set__swipe-bg--visible': setSwipe.revealed[set.id] }"
-                      :style="{ width: setSwipe.gapWidth(set.id) }"
+                      :style="{
+                        width: setSwipe.gapWidth(set.id),
+                        transition: setSwipe.offset[set.id] ? 'none' : 'width 0.2s ease-out',
+                      }"
                     >
                       <svg
                         class="h-4 w-4 text-white"
@@ -3164,13 +3167,23 @@ watch(
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 1.25rem;
-  opacity: 0;
-  transition: opacity 0.15s;
 }
 
-.ex-set__swipe-bg--visible {
+/* The red shows in the gap at once; the icon fades in once the swipe has gone far enough */
+/* A margin, not padding on the red layer, so nothing red is left at 0px wide */
+.ex-set__swipe-bg svg {
+  flex-shrink: 0;
+  margin-right: 1.25rem;
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 0.15s ease-out,
+    transform 0.15s ease-out;
+}
+
+.ex-set__swipe-bg--visible svg {
   opacity: 1;
+  transform: scale(1);
 }
 
 .ex-set__num {
