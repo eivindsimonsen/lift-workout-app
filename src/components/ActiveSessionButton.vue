@@ -91,7 +91,7 @@
 </template>
 
 <style scoped>
-  /* In the page's flow, full width; a glass panel like the others on the page */
+  /* In the page's flow, full width; the same plain glass as the other panels */
   .active-tile {
     display: flex;
     align-items: center;
@@ -100,8 +100,7 @@
     min-height: 3.75rem;
     padding: 0.75rem 1rem 0.75rem 0.875rem;
     background: var(--lift-panel);
-    /* 1.5px: a 1px border in the tint looked thin and jagged in the rounded corners */
-    border: 1.5px solid var(--lift-panel-edge);
+    border: 1px solid var(--lift-panel-edge);
     border-radius: 0.875rem;
     box-shadow: var(--lift-panel-shadow);
     backdrop-filter: blur(20px) saturate(150%);
@@ -143,14 +142,10 @@
     animation: active-tile-live 1.6s ease-in-out infinite;
   }
 
-  /* A thin border in the tint. Behind @supports, because a color-mix() with var() can't
-     fall back to an earlier declaration: unsupported, it would turn the border white and
-     drop the ring instead of the flat look above. */
+  /* The ring's track in the tint. Behind @supports, because a color-mix() with var()
+     can't fall back to an earlier declaration: unsupported, it would drop the ring
+     instead of the flat look above. */
   @supports (color: color-mix(in srgb, red 50%, blue)) {
-    .active-tile {
-      border-color: color-mix(in srgb, var(--tint) 60%, #2d3a4f);
-    }
-
     .active-tile__ring {
       background: conic-gradient(var(--tint) var(--progress), color-mix(in srgb, var(--tint) 25%, #243044) 0);
     }

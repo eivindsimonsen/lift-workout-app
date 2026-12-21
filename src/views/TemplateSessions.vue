@@ -821,7 +821,7 @@
     flex-direction: column;
     padding: 0.875rem 0.875rem 0.75rem;
     background: var(--lift-panel);
-    border: 1px solid #2d3a4f;
+    border: 1px solid var(--lift-panel-edge);
     border-radius: 0.875rem;
     box-shadow: var(--lift-panel-shadow);
     backdrop-filter: blur(20px) saturate(150%);

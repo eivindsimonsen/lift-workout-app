@@ -97,39 +97,20 @@
     display: flex;
     flex-direction: column;
     padding: 0.875rem 0.875rem 0.75rem;
+    /* The same plain glass as every panel; the template colour is only in the dot */
     background: var(--lift-panel);
-    /* The sheet's grey, as on the active-session panel, so the border reads on the fade */
-    border: 1px solid #2d3a4f;
+    border: 1px solid var(--lift-panel-edge);
     border-radius: 0.875rem;
     box-shadow: var(--lift-panel-shadow);
     backdrop-filter: blur(20px) saturate(150%);
     -webkit-backdrop-filter: blur(20px) saturate(150%);
     text-align: left;
     cursor: pointer;
-    transition: border-color 0.15s;
+    transition: background 0.15s;
   }
 
   .tpl-tile:active {
-    border-color: #3d5068;
-  }
-
-  /* The template's colour fades from the top-left down to a faint tint at the bottom,
-     and colours the border. Behind @supports, because a color-mix() with var() can't
-     fall back to an earlier declaration: unsupported, it would leave the tile
-     transparent instead of the flat look above. */
-  @supports (color: color-mix(in srgb, red 50%, blue)) {
-    .tpl-tile {
-      background: linear-gradient(
-        155deg,
-        color-mix(in srgb, var(--tpl-color) 24%, var(--lift-panel)) 0%,
-        color-mix(in srgb, var(--tpl-color) 3%, var(--lift-panel)) 70%
-      );
-      border-color: color-mix(in srgb, var(--tpl-color) 20%, #2d3a4f);
-    }
-
-    .tpl-tile:active {
-      border-color: color-mix(in srgb, var(--tpl-color) 45%, #3d5068);
-    }
+    background: linear-gradient(var(--lift-panel-pressed), var(--lift-panel-pressed)), var(--lift-panel);
   }
 
   .tpl-tile:focus-visible {
