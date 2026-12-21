@@ -27,16 +27,28 @@ Panelene er frostet glass. Siden er nesten svart med en svak glød bak, og panel
 - **Glass i glass:** legg aldri et glasspanel inni et annet. Det blir mørkere for hvert lag. Ting inne i et panel bruker innfelt flate eller skillelinje.
 - **Ark og modaler utenfor panelene:** `backdrop-filter` gjør panelet til ramme for `position: fixed`, så et ark eller en modal inne i et panel blir fanget i panelet. Legg dem utenfor panelene, som i dag, eller bruk `<Teleport to="body">`.
 - **Bunnmenyen** (mobil, `App.vue`) er også glass: `bg-dark-900/65 backdrop-blur-xl backdrop-saturate-150`, toppkant `border-white/[0.08]`.
+- **Sveip for å slette** og glass: den røde bakgrunnen er bare så bred som åpningen raden etterlater når den glir til venstre (`gapWidth` i [useSwipeToDelete.ts](src/composables/useSwipeToDelete.ts)), og ligger aldri under raden. Da kan radene være gjennomsiktige. Nye sveiperader bruker `gapWidth`, aldri en tett rad over en rød flate.
 
 | Rolle | Verdi | Brukes til |
 |---|---|---|
 | Side | `#080c16` (`dark-900`) | `body`, og alt som er sidebakgrunn (innlogging, feilside, splash i `index.html`) |
-| Panel | `var(--lift-panel)` `#111a2a8c` (55 % dekning), kant `var(--lift-panel-edge)` `#ffffff14`, og `backdrop-filter` som over | Paneler, malfliser, nøkkeltallsfliser og nivåmerket, alt som står rett på siden |
+| Panel | `var(--lift-panel)` `#111a2a8c` (55 % dekning), kant `var(--lift-panel-edge)` `#ffffff14`, og `backdrop-filter` som over | Paneler, malfliser, nøkkeltallsfliser, nivåmerket, panelet for aktiv økt og øvelsesradene i aktiv økt, alt som står rett på siden |
 | Panelskygge | `var(--lift-panel-shadow)`: `inset 0 1px 0 #ffffff1f, 0 8px 24px #00000070` | Alle panelflater over. Ikke på ting inne i et panel. |
 | Trykket rad | `var(--lift-panel-pressed)` `#ffffff0a` (et lyst skjær oppå glasset) | Trykket og hover på rader som åpner en annen side |
 | Skillelinje | `#1f2937`, 1 px | Mellom rader og seksjoner i et panel |
 | Innfelt | `#0d1117` | Spor bak søyler, sett-brikker, notater |
-| Ark og felt (aktiv økt) | ark `#1a2233`, kant `#2d3a4f`, felt `#243044`, feltkant `#3d5068` | Bunnarket og inndatafelt |
+| Overlegg (ark, dialoger, slide-overs) | `.overlay-glass`: panelglasset. Kant `var(--lift-overlay-edge)` `#ffffff1f`, skillelinje `var(--lift-overlay-divider)` `#ffffff12` | Alt som legger seg over siden, se [Ark, dialoger og slide-overs](#ark-dialoger-og-slide-overs) |
+| Bokser og knapper i overlegg | innfelt `var(--lift-overlay-inset)` `#0b1220b3`, kant `#ffffff0f`; knapp `var(--lift-overlay-control)` `#ffffff0d`, kant `#ffffff1a` | Historikkort i et overlegg, ikonknapper og sekundærknapper i arkene |
+| Felt (aktiv økt og ark) | felt `#243044`, feltkant `#3d5068`, i fokus `#2d3a4f` med oransje kant | Inndatafelt i arkene. De er tette, også på glasset. |
+
+### Ark, dialoger og slide-overs
+
+Alt som legger seg over siden, har samme glass som panelene: bunnarkene (malarket, streakarket, arket for lang økt og arket i aktiv økt), filterdialogen og andre dialoger, alle slide-overs ([SlideOver.vue](src/components/SlideOver.vue)), oppdateringsvarselet og fargevelgeren i malskjemaet.
+
+- **Flaten** er klassen `.overlay-glass` i [style.css](src/style.css). Uskarpheten står bare der, så en endring av glasset i alle overlegg er én endring. Kant og skygge settes der overlegget er, siden de avhenger av siden det kommer fra: ark får lys toppkant og skygge oppover (`inset 0 1px 0 #ffffff1f, 0 -8px 32px #00000080`), slide-overs lys venstrekant og skygge mot venstre, dialoger lys toppkant og skygge under.
+- **Bakteppet** bak et ark eller en dialog er fortsatt mørkt (`rgba(0, 0, 0, 0.6–0.65)`), så glasset viser en dempet side.
+- **Inni et overlegg** er det aldri nytt glass: skillelinjer i `var(--lift-overlay-divider)`, bokser i den innfelte fargen, ikonknapper og sekundærknapper i overleggets knappefarge, håndtaket i `#ffffff33`. Feltene beholder feltfargene. Bånd over og under en liste (kolonnetitlene og bunnlinja i arket i aktiv økt) er `#00000026`.
+- **Ingen egen bakgrunn i headeren** på en slide-over. Den står over glasset som resten.
 
 ### Tekst
 
@@ -196,7 +208,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 
   Flisa viser ikke ukesmålet. Det står i arket.
 - **Tallene** kommer fra [templateStats.ts](src/composables/templateStats.ts). Mål-delen i arket regner med samme regel (`sessionGoalRows`) som «Weekly goal» i aktiv økt. Da er arket, Ukesmål-siden og aktiv økt enige.
-- **Arket:** et trykk på flisa åpner et bunnark ([TemplateSheet.vue](src/components/TemplateSheet.vue)) i arkets farger. Det har:
+- **Arket:** et trykk på flisa åpner et bunnark ([TemplateSheet.vue](src/components/TemplateSheet.vue)) i overleggsglasset. Det har:
   - en blyant øverst til høyre (ikonknapp i feltfargene) som åpner malskjemaet;
   - fire nøkkeltall;
   - «This week» med «+N» per gruppe: alt økta legger til, også forbi målet (i motsetning til stolpene i aktiv økt, som stopper ved målet). En gruppe som alt er nådd viser «✓ met», og summen øverst er summen av «+N»-ene;
@@ -235,7 +247,7 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 - **Panelet heter «Weekly goals»** og har streaken (flamme, tall, «week streak», «Record N» når rekorden er høyere), kjeden og dagsporet. Et trykk hvor som helst i panelet åpner Ukesmål-siden. Lenka er et usynlig lag over hele panelet, og knappene i panelet ligger over laget, så de aldri havner inne i en lenke.
 - **Streaken teller økter:** en uke er nådd når den har like mange fullførte økter som «sessions per week» i ukas mål. Kjeden fylles med økter mot antallet, og feiringen kommer når antallet nås. Sett, minutter og km gir XP, men påvirker ikke streaken.
 - **(i) etter «week streak»** (eller «Start a new streak»): et info-merke på 12 px i `#64748b`, hevet som en fotnote. Trykkflaten er en usynlig sirkel på 44 px. Den vises bare når den ekte streaken står der, ikke på plassholderen.
-- **Arket «Week streak»** ([StreakInfoSheet.vue](src/components/StreakInfoSheet.vue)) er et bunnark i arkets farger:
+- **Arket «Week streak»** ([StreakInfoSheet.vue](src/components/StreakInfoSheet.vue)) er et bunnark i overleggsglasset:
   - to nøkkeltall, «Current» og «Record» (rekord 0 vises som «–»);
   - reglene: antall økter du har satt for uka innen søndag, alle økter med noe logget teller (styrke og kondisjon), og færre økter enn målet når uka er over starter streaken på nytt;
   - «Change weekly goals» i feltfargene, som lukker arket og åpner målinnstillingene.
@@ -253,8 +265,8 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 
 ### Panel for aktiv økt (forsiden)
 
-- [ActiveSessionButton.vue](src/components/ActiveSessionButton.vue): et eget panel med overskriften «Active session», mellom Ukesmål-panelet og «Templates». Det har full bredde, i arkets farger (`#1a2233`, kant `#2d3a4f`) og med radius 0.875rem. En ring fylles etter fullførte sett. Deretter kommer navn, tid som klokke og «N of M sets», og til slutt en pil. Bare kondisjon: hel ring og «Active time». Et trykk åpner økta.
-- **Malfargen i panelet:** ringen, den pulserende prikken og en tynn kant (1px) har fargen til malen økta ble startet fra. Kanten er `color-mix(in srgb, <farge> 60%, #2d3a4f)`, dempet litt så den ikke blir en skarp ramme, og ringsporet er 25 % i `#243044`. Bakgrunnen er arkets flate `#1a2233`, uten toning. Ringen er maskert, så panelet synes midt i. Har malen ingen farge, eller er den slettet, er fargen oransje, eller cyan når økta bare har kondisjon.
+- [ActiveSessionButton.vue](src/components/ActiveSessionButton.vue): et eget panel med overskriften «Active session», mellom Ukesmål-panelet og «Templates». Det har full bredde, er et glasspanel som de andre på siden, og har radius 0.875rem. En ring fylles etter fullførte sett. Deretter kommer navn, tid som klokke og «N of M sets», og til slutt en pil. Bare kondisjon: hel ring og «Active time». Et trykk åpner økta.
+- **Malfargen i panelet:** ringen, den pulserende prikken og en tynn kant (1px) har fargen til malen økta ble startet fra. Kanten er `color-mix(in srgb, <farge> 60%, #2d3a4f)`, dempet litt så den ikke blir en skarp ramme, og ringsporet er 25 % i `#243044`. Bakgrunnen er panelglasset, uten toning. Ringen er maskert, så panelet synes midt i. Har malen ingen farge, eller er den slettet, er fargen oransje, eller cyan når økta bare har kondisjon.
 - **Sveip til venstre for å avbryte** ([SwipeableCard.vue](src/components/SwipeableCard.vue)). Det spør først, og sletter så økta, som «Discard» inne i økta. Hintet «Swipe left to discard» står til høyre for overskriften, bare på mobil. På PC avbrytes økta med «Discard» i økta.
 - Bare på forsiden.
 
@@ -320,10 +332,10 @@ Siden har ingen kort øverst. Først kommer tilbakeknappen, så tittelen, så é
 - Arket har ingen egen knapp for å fullføre. Økta fullføres med «Finish session» på selve øktsiden, så det finnes bare én måte å avslutte på.
 - **Sett og runder virker likt:**
   - Nye legges til med den tonede oransje knappen med +-ikon («+ Set» / «+ Round») under lista, med en kort oppsummering til venstre.
-  - De slettes ved å sveipe raden til venstre, som viser en rød bakgrunn med søppelkasse.
+  - De slettes ved å sveipe raden til venstre. En rød bakgrunn med søppelkasse fyller åpningen raden etterlater, og radene selv er gjennomsiktige på glasset.
   - Sveiper du bort den siste raden, fjernes hele øvelsen, med bekreftelse.
 - **Lang økt ved fullføring** ([LongSessionSheet.vue](src/components/LongSessionSheet.vue)):
-  - Når «Finish session» trykkes mer enn 3 timer etter start, kommer et ark i arkets farger i stedet for «Finish the session?»-boksen.
+  - Når «Finish session» trykkes mer enn 3 timer etter start, kommer et ark i overleggsglasset i stedet for «Finish the session?»-boksen.
   - Arket har tittelen «This session has run for 24 hr 39 min» og under den «Push · started yesterday at 6:06 PM».
   - Så kommer en vennlig linje: «Whoa, that's an unusually long session! Is that right, or did you forget to finish it?»
   - Deretter kommer to felt for timer og minutter, fylt inn med snittet for malen ([longSession.ts](src/composables/longSession.ts)), og under dem «Save 1 hr 5 min» (`btn-primary`).

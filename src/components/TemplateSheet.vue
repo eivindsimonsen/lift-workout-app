@@ -141,7 +141,7 @@
       <div v-if="template" class="tpl-sheet" role="dialog" aria-modal="true" :aria-label="template.name">
         <div class="tpl-sheet__backdrop" :style="backdropStyle" @click="emit('close')"></div>
 
-        <div ref="panelEl" class="tpl-sheet__panel" :style="[{ '--tpl-color': color }, panelStyle]">
+        <div ref="panelEl" class="tpl-sheet__panel overlay-glass" :style="[{ '--tpl-color': color }, panelStyle]">
           <!-- The top (handle and header) pulls the sheet down; the click that ends a pull is stopped here -->
           <div class="tpl-sheet__grab" @pointerdown="onGrabPointerDown" @click.capture="onGrabClickCapture">
             <!-- The visible bar is 4px; the whole width of the top closes the sheet -->
@@ -274,9 +274,10 @@
     padding: 0 1.125rem calc(1.25rem + env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: #1a2233;
-    border-top: 1px solid #2d3a4f;
+    /* The glass surface is .overlay-glass (style.css) */
+    border-top: 1px solid var(--lift-overlay-edge);
     border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: inset 0 1px 0 #ffffff1f, 0 -8px 32px #00000080;
   }
 
   /* The top pulls the sheet down: the browser mustn't claim the gesture for scrolling */
@@ -297,7 +298,7 @@
     width: 2.25rem;
     height: 0.25rem;
     border-radius: 999px;
-    background: #3d5068;
+    background: #ffffff33;
   }
 
   .tpl-sheet__head {
@@ -343,7 +344,7 @@
     color: #94a3b8;
   }
 
-  /* Icon button in the sheet's field colours */
+  /* Icon button in the overlay's button colours */
   .tpl-sheet__edit {
     flex-shrink: 0;
     width: 2.75rem;
@@ -352,8 +353,8 @@
     align-items: center;
     justify-content: center;
     color: #94a3b8;
-    background: #243044;
-    border: 1px solid #3d5068;
+    background: var(--lift-overlay-control);
+    border: 1px solid var(--lift-overlay-control-edge);
     border-radius: 0.75rem;
     transition:
       color 0.15s,
@@ -362,7 +363,7 @@
 
   .tpl-sheet__edit:active {
     color: #fff;
-    background: #3d5068;
+    background: var(--lift-overlay-control-edge);
   }
 
   .tpl-sheet__edit svg {
@@ -376,7 +377,7 @@
     gap: 0.875rem 1rem;
     margin: 1rem 0 0;
     padding-top: 1rem;
-    border-top: 1px solid #2d3a4f;
+    border-top: 1px solid var(--lift-overlay-divider);
   }
 
   .tpl-sheet__fact-label {
@@ -404,7 +405,7 @@
   .tpl-sheet__section {
     margin-top: 1rem;
     padding-top: 1rem;
-    border-top: 1px solid #2d3a4f;
+    border-top: 1px solid var(--lift-overlay-divider);
   }
 
   .tpl-sheet__section-head {

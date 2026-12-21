@@ -365,7 +365,7 @@ onMounted(async () => {
                 >
                   <span class="name-color__chip" :style="{ background: templateColorOf(templateForm) }"></span>
                 </button>
-                <div v-if="isPaletteOpen" id="template-color-palette" class="name-color__palette" role="group" aria-label="Colors">
+                <div v-if="isPaletteOpen" id="template-color-palette" class="name-color__palette overlay-glass" role="group" aria-label="Colors">
                   <button
                     v-for="(color, i) in TEMPLATE_COLORS"
                     :key="color"
@@ -606,10 +606,10 @@ onMounted(async () => {
   grid-template-columns: repeat(4, 2.75rem);
   gap: 0.25rem;
   padding: 0.5rem;
-  background: #1a2233;
-  border: 1px solid #2d3a4f;
+  /* The glass surface is .overlay-glass (style.css) */
+  border: 1px solid var(--lift-overlay-edge);
   border-radius: 0.75rem;
-  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.8);
+  box-shadow: inset 0 1px 0 #ffffff1f, 0 10px 24px -10px rgb(0 0 0 / 0.8);
 }
 
 .name-color__option {
@@ -639,7 +639,7 @@ onMounted(async () => {
 }
 
 .name-color__dot--selected {
-  box-shadow: 0 0 0 2px #1a2233, 0 0 0 4px #f1f5f9;
+  box-shadow: 0 0 0 2px #111a2a, 0 0 0 4px #f1f5f9;
 }
 
 .template-form__actions {

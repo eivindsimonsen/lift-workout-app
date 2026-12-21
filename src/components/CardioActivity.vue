@@ -323,7 +323,7 @@
           @touchend="roundSwipe.onTouchEnd(set.id)"
           @touchcancel="roundSwipe.onTouchCancel()">
           <!-- Revealed behind the row while swiping -->
-          <div class="cardio__swipe-bg" :class="{ 'cardio__swipe-bg--visible': roundSwipe.revealed[set.id] }" aria-hidden="true">
+          <div class="cardio__swipe-bg" :class="{ 'cardio__swipe-bg--visible': roundSwipe.revealed[set.id] }" :style="{ width: roundSwipe.gapWidth(set.id) }" aria-hidden="true">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
@@ -558,7 +558,7 @@
   .cardio__section {
     margin-top: 0.875rem;
     padding-top: 0.75rem;
-    border-top: 1px solid #2d3a4f;
+    border-top: 1px solid var(--lift-overlay-divider);
   }
 
   /* Same as .ex-unit in WorkoutSession: underlined when on, a dot on the seam */
@@ -653,14 +653,13 @@
     margin-top: 0.5rem;
   }
 
-  /* Opaque row over the red delete background, so the red only shows while swiping. */
+  /* See-through: the delete background only fills the gap left by a swipe (gapWidth) */
   .cardio__round {
     position: relative;
     display: grid;
     grid-template-columns: 1.5rem 1fr;
     align-items: center;
     gap: 0.5rem;
-    background: #1a2233;
   }
 
   .cardio__round--km {
@@ -673,9 +672,13 @@
     border-radius: 0.625rem;
   }
 
+  /* Anchored right; its width is the gap the row leaves (gapWidth in useSwipeToDelete) */
   .cardio__swipe-bg {
     position: absolute;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: flex-end;

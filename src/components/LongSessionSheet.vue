@@ -102,7 +102,7 @@
       <div v-if="open" class="long-sheet" role="dialog" aria-modal="true" aria-labelledby="long-sheet-title">
         <div class="long-sheet__backdrop" :style="backdropStyle" @click="emit('close')"></div>
 
-        <div ref="panelEl" class="long-sheet__panel" :style="panelStyle">
+        <div ref="panelEl" class="long-sheet__panel overlay-glass" :style="panelStyle">
           <!-- The top (handle and header) pulls the sheet down; the click that ends a pull is stopped here -->
           <div class="long-sheet__grab" @pointerdown="onGrabPointerDown" @click.capture="onGrabClickCapture">
             <div class="long-sheet__handle" role="button" tabindex="0" aria-label="Close" @click="emit('close')" @keydown.enter="emit('close')"></div>
@@ -181,9 +181,10 @@
     padding: 0 1.125rem calc(1rem + env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: #1a2233;
-    border-top: 1px solid #2d3a4f;
+    /* The glass surface is .overlay-glass (style.css) */
+    border-top: 1px solid var(--lift-overlay-edge);
     border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: inset 0 1px 0 #ffffff1f, 0 -8px 32px #00000080;
   }
 
   /* The top pulls the sheet down: the browser mustn't claim the gesture for scrolling */
@@ -204,7 +205,7 @@
     width: 2.25rem;
     height: 0.25rem;
     border-radius: 999px;
-    background: #3d5068;
+    background: #ffffff33;
   }
 
   .long-sheet__title {
@@ -232,7 +233,7 @@
     margin: 1rem 0 0;
     padding: 1rem 0 0;
     border: 0;
-    border-top: 1px solid #2d3a4f;
+    border-top: 1px solid var(--lift-overlay-divider);
     min-width: 0;
   }
 

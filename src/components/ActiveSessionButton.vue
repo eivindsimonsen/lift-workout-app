@@ -91,7 +91,7 @@
 </template>
 
 <style scoped>
-  /* In the page's flow, full width; the look is the sheet colours the tile had */
+  /* In the page's flow, full width; a glass panel like the others on the page */
   .active-tile {
     display: flex;
     align-items: center;
@@ -99,16 +99,18 @@
     width: 100%;
     min-height: 3.75rem;
     padding: 0.75rem 1rem 0.75rem 0.875rem;
-    /* Opaque, so the swipe's red stays hidden */
-    background: #1a2233;
-    border: 1px solid #2d3a4f;
+    background: var(--lift-panel);
+    border: 1px solid var(--lift-panel-edge);
     border-radius: 0.875rem;
+    box-shadow: var(--lift-panel-shadow);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
     color: #f1f5f9;
     -webkit-tap-highlight-color: transparent;
   }
 
   .active-tile:active {
-    background: #243044;
+    background: linear-gradient(var(--lift-panel-pressed), var(--lift-panel-pressed)), var(--lift-panel);
   }
 
   .active-tile__ring-wrap {

@@ -6,9 +6,9 @@
 
       <!-- Modal -->
       <div class="absolute inset-0 flex items-center justify-center p-4">
-        <div class="w-full max-w-lg bg-dark-800 border border-dark-700 rounded-xl shadow-xl">
+        <div class="overlay-glass w-full max-w-lg border border-[var(--lift-overlay-edge)] rounded-xl shadow-[inset_0_1px_0_#ffffff1f,0_20px_48px_#00000090]">
           <!-- Header -->
-          <div class="flex items-center justify-between px-5 py-4 border-b border-dark-700">
+          <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--lift-overlay-divider)]">
             <h3 class="text-white font-semibold">{{ title }}</h3>
             <button type="button" class="text-dark-400 hover:text-white" @click="onClose" aria-label="Close">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -23,7 +23,7 @@
           </div>
 
           <!-- Footer -->
-          <div class="flex items-center justify-between px-5 py-4 border-t border-dark-700">
+          <div class="flex items-center justify-between px-5 py-4 border-t border-[var(--lift-overlay-divider)]">
             <button type="button" class="text-sm text-dark-400 hover:text-white" @click="onClearAll">
               Clear
             </button>

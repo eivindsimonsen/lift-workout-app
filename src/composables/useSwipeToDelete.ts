@@ -74,6 +74,17 @@ export const useSwipeToDelete = (options: SwipeToDeleteOptions) => {
   /** The system took over the touch — a lock, a notification, an app switch. Never a delete. */
   const onTouchCancel = () => resetAll();
 
+  /**
+   * Width of the delete background: only the gap the row leaves as it slides left.
+   * The background never lies under the row, so rows can be see-through (glass).
+   */
+  const gapWidth = (key: string): string => {
+    const rowOffset = offset[key] ?? 0;
+    const gap = Math.max(0, -rowOffset);
+
+    return `${gap}px`;
+  };
+
   // Locking the phone mid-gesture doesn't always deliver touchcancel; the page hiding always tells.
   const onVisibilityChange = () => {
     if (document.visibilityState === "hidden") resetAll();
@@ -91,5 +102,5 @@ export const useSwipeToDelete = (options: SwipeToDeleteOptions) => {
     window.removeEventListener("blur", resetAll);
   });
 
-  return { offset, revealed, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel };
+  return { offset, revealed, gapWidth, onTouchStart, onTouchMove, onTouchEnd, onTouchCancel };
 };

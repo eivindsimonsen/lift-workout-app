@@ -18,17 +18,15 @@
       <slot />
     </div>
     
-    <!-- Delete Action Background (shown when swiping) -->
-    <div 
-      class="absolute right-0 top-0 bottom-0 flex items-center justify-end delete-action text-white transition-opacity duration-200 ease-out shadow-lg pr-6 rounded-r-lg"
-      :class="{ 
-        'opacity-100': showDeleteAction, 
-        'opacity-0': !showDeleteAction 
+    <!-- Delete Action Background (shown when swiping). Only as wide as the gap the
+         card leaves, so it never shows through a see-through (glass) card. -->
+    <div
+      class="absolute right-0 top-0 bottom-0 flex items-center justify-end overflow-hidden delete-action text-white transition-opacity duration-200 ease-out shadow-lg pr-6 rounded-r-lg"
+      :class="{
+        'opacity-100': showDeleteAction,
+        'opacity-0': !showDeleteAction
       }"
-      :style="{ 
-        width: '100%',
-        left: '0'
-      }"
+      :style="{ width: swipe.gapWidth(CARD) }"
     >
       <!-- Delete Icon -->
       <svg class="w-6 h-6 text-white delete-icon" :class="{ 'scale-110': showDeleteAction }" fill="none" stroke="currentColor" viewBox="0 0 24 24">

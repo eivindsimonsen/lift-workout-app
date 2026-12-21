@@ -1,7 +1,7 @@
 <template>
   <div 
     v-if="showUpdatePrompt && !isDevelopment"
-    class="fixed z-50 bg-dark-800 border border-primary-500/20 rounded-lg p-4 shadow-xl left-1/2 -translate-x-1/2 w-[92%] sm:w-auto"
+    class="overlay-glass fixed z-50 border border-primary-500/20 rounded-lg p-4 shadow-[inset_0_1px_0_#ffffff1f,0_20px_48px_#00000090] left-1/2 -translate-x-1/2 w-[92%] sm:w-auto"
     style="bottom: calc(env(safe-area-inset-bottom) + 20px)"
   >
     <div class="flex items-center gap-3">

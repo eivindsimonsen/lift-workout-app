@@ -2072,11 +2072,11 @@ watch(
             <div
               v-for="group in exerciseQuickViewData.history"
               :key="group.date.getTime()"
-              class="overflow-hidden rounded-xl border border-dark-700/50 bg-dark-800/40"
+              class="overflow-hidden rounded-xl border border-[var(--lift-overlay-inset-edge)] bg-[var(--lift-overlay-inset)]"
             >
               <!-- Session Header -->
               <div
-                class="flex items-center gap-2 border-b border-dark-700/50 bg-dark-800/60 px-3 py-2"
+                class="flex items-center gap-2 border-b border-[var(--lift-overlay-inset-edge)] px-3 py-2"
               >
                 <svg
                   class="h-3.5 w-3.5 text-dark-400"
@@ -2142,7 +2142,7 @@ watch(
 
       <!-- Summary -->
       <div class="mt-4">
-        <div class="rounded-xl border border-dark-700 bg-dark-800/60 p-4">
+        <div class="rounded-xl border border-[var(--lift-panel-edge)] bg-[var(--lift-panel)] p-4 backdrop-blur-[20px] backdrop-saturate-150 [box-shadow:var(--lift-panel-shadow)]">
           <!-- Each kind of training only shows up when it's part of the session -->
           <div
             class="grid gap-3 text-center"
@@ -2160,7 +2160,7 @@ watch(
           </div>
 
           <!-- Weekly goal for the groups this session trains — before the session, plus today on top -->
-          <div v-if="goalRows.length" class="ws-goal mt-4 border-t border-dark-700 pt-3">
+          <div v-if="goalRows.length" class="ws-goal mt-4 border-t border-[#1f2937] pt-3">
             <p v-if="allGoalsMet" class="ws-goal__done">
               ✓ Weekly goal met for {{ metGroupNames }}
             </p>
@@ -2230,7 +2230,7 @@ watch(
         v-if="showAddExerciseModal"
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       >
-        <div class="mx-4 w-full max-w-md rounded-lg border border-dark-700 bg-dark-800 p-6">
+        <div class="overlay-glass mx-4 w-full max-w-md rounded-lg border border-[var(--lift-overlay-edge)] p-6 shadow-[inset_0_1px_0_#ffffff1f,0_20px_48px_#00000090]">
           <div class="mb-3 flex items-center justify-between">
             <h3 class="text-lg font-semibold text-white">Add exercise</h3>
             <button @click="showAddExerciseModal = false" class="text-dark-400 hover:text-white">
@@ -2291,7 +2291,7 @@ watch(
         ></div>
 
         <!-- Panel -->
-        <div ref="exSheetPanel" class="ex-sheet__panel" :style="exSheetPanelStyle">
+        <div ref="exSheetPanel" class="ex-sheet__panel overlay-glass" :style="exSheetPanelStyle">
           <!-- The top (handle and header) pulls the sheet down; the click that ends a pull is stopped here -->
           <div
             class="ex-sheet__grab"
@@ -2513,6 +2513,7 @@ watch(
                     <div
                       class="ex-set__swipe-bg"
                       :class="{ 'ex-set__swipe-bg--visible': setSwipe.revealed[set.id] }"
+                      :style="{ width: setSwipe.gapWidth(set.id) }"
                     >
                       <svg
                         class="h-4 w-4 text-white"
@@ -2690,9 +2691,11 @@ watch(
   align-items: center;
   gap: 0.75rem;
   padding: 0.8125rem 1rem;
-  background: #0d1117;
-  border: none;
-  border-bottom: none;
+  background: var(--lift-panel);
+  border: 1px solid var(--lift-panel-edge);
+  box-shadow: inset 0 1px 0 #ffffff1f;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
   cursor: pointer;
   text-align: left;
   width: 100%;
@@ -2716,26 +2719,27 @@ watch(
 }
 
 .ex-item--dragging .ex-row {
-  background: #16202f;
+  background: linear-gradient(var(--lift-panel-pressed), var(--lift-panel-pressed)), var(--lift-panel);
   transform: scale(1.02);
   box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.7);
   cursor: grabbing;
 }
 
 .ex-row:active {
-  background: #131c2b;
+  background: linear-gradient(var(--lift-panel-pressed), var(--lift-panel-pressed)), var(--lift-panel);
 }
 @media (hover: hover) and (pointer: fine) {
   .ex-row:hover {
-    background: #131c2b;
+    background: linear-gradient(var(--lift-panel-pressed), var(--lift-panel-pressed)), var(--lift-panel);
   }
 }
+/* Done: the glass with a faint green tint, like a done set row */
 .ex-row--done {
-  background: #052e160a;
+  background: linear-gradient(#16a34a0d, #16a34a0d), var(--lift-panel);
 }
 @media (hover: hover) and (pointer: fine) {
   .ex-row--done:hover {
-    background: #052e1612;
+    background: linear-gradient(#16a34a17, #16a34a17), var(--lift-panel);
   }
 }
 
@@ -2863,9 +2867,10 @@ watch(
 .ex-sheet__panel {
   position: relative;
   z-index: 1;
-  background: #1a2233;
-  border-top: 1px solid #2d3a4f;
+  /* The glass surface is .overlay-glass (style.css) */
+  border-top: 1px solid var(--lift-overlay-edge);
   border-radius: 1.25rem 1.25rem 0 0;
+  box-shadow: inset 0 1px 0 #ffffff1f, 0 -8px 32px #00000080;
   max-height: calc(100dvh * 3 / 4);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2887,7 +2892,7 @@ watch(
   content: '';
   width: 2.5rem;
   height: 0.25rem;
-  background: #4b5563;
+  background: #ffffff33;
   border-radius: 999px;
   transition: background 0.15s;
 }
@@ -2967,8 +2972,8 @@ watch(
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 0.625rem;
-  background: #243044;
-  border: 1px solid #3d5068;
+  background: var(--lift-overlay-control);
+  border: 1px solid var(--lift-overlay-control-edge);
   color: #9ca3af;
   cursor: pointer;
   flex-shrink: 0;
@@ -2979,7 +2984,7 @@ watch(
 
 @media (hover: hover) and (pointer: fine) {
   .ex-sheet__nav-btn:hover:not(:disabled) {
-    background: #2d3a4f;
+    background: var(--lift-overlay-control-edge);
     color: #f3f4f6;
   }
 }
@@ -3014,7 +3019,7 @@ watch(
 
 /* Sheet body scrollable area */
 .ex-sheet__body {
-  border-top: 1px solid #2d3a4f;
+  border-top: 1px solid var(--lift-overlay-divider);
 }
 
 /* ── Weight unit selector: plain text, so it stays quieter than the set fields ── */
@@ -3100,8 +3105,8 @@ watch(
   grid-template-columns: 2.25rem 1fr 1fr 3.75rem;
   gap: 0.5rem;
   padding: 0.375rem 1rem;
-  background: #131e2e;
-  border-bottom: 1px solid #2d3a4f;
+  background: #00000026;
+  border-bottom: 1px solid var(--lift-overlay-divider);
 }
 
 .ex-set__headers span {
@@ -3128,7 +3133,7 @@ watch(
   gap: 0.5rem;
   align-items: center;
   padding: 0.5rem 1rem;
-  background: #1a2233;
+  /* See-through: the delete background only fills the gap left by a swipe (gapWidth) */
   transition: background 0.15s;
 }
 
@@ -3141,16 +3146,20 @@ watch(
 .ex-set__swipe-wrapper {
   position: relative;
   overflow: hidden;
-  border-bottom: 1px solid #2d3a4f80;
+  border-bottom: 1px solid var(--lift-overlay-divider);
 }
 
 .ex-set__swipe-wrapper:last-child {
   border-bottom: none;
 }
 
+/* Anchored right; its width is the gap the row leaves (gapWidth in useSwipeToDelete) */
 .ex-set__swipe-bg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
   background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
   display: flex;
   align-items: center;
@@ -3238,8 +3247,8 @@ watch(
   justify-content: space-between;
   padding: 0.625rem 1rem;
   padding-bottom: calc(0.625rem + env(safe-area-inset-bottom));
-  background: #131e2e;
-  border-top: 1px solid #2d3a4f;
+  background: #00000026;
+  border-top: 1px solid var(--lift-overlay-divider);
 }
 
 .ex-card__footer-vol {

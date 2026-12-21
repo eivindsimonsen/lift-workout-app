@@ -7,13 +7,13 @@
       <!-- Panel -->
       <div class="absolute inset-y-0 right-0 flex h-full">
         <section
-          class="h-full w-[85vw] max-w-md bg-dark-800 border-l border-dark-700 shadow-2xl flex flex-col"
+          class="overlay-glass h-full w-[85vw] max-w-md border-l border-[var(--lift-overlay-edge)] shadow-[inset_1px_0_0_#ffffff14,-12px_0_40px_#00000090] flex flex-col"
           :style="safeAreaStyle"
           role="dialog"
           aria-modal="true"
         >
           <!-- Header -->
-          <div class="flex items-center justify-between px-4 pt-[calc(var(--top-bar)+0.75rem)] pb-3 border-b border-dark-700 sticky top-0 z-40 bg-dark-800">
+          <div class="flex items-center justify-between px-4 pt-[calc(var(--top-bar)+0.75rem)] pb-3 border-b border-[var(--lift-overlay-divider)] sticky top-0 z-40">
             <h3 class="text-white font-semibold text-base">{{ title }}</h3>
             <button type="button" class="text-dark-400 hover:text-white" @click="onClose" aria-label="Close">
               <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -28,7 +28,7 @@
           </div>
 
           <!-- Footer (optional slot) -->
-          <div v-if="$slots.footer" class="px-4 py-3 border-t border-dark-700">
+          <div v-if="$slots.footer" class="px-4 py-3 border-t border-[var(--lift-overlay-divider)]">
             <slot name="footer" />
           </div>
         </section>
